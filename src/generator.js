@@ -604,7 +604,7 @@
   function render0() {
     const w = $('#genWrap'); if (!w) return; const D = D0(), A = arms(D), k = K(D), gl = A.length >= 2 ? A : ['All patients'];
     if (!w.dataset.wired) { w.dataset.wired = 1; w.addEventListener('input', onInput); w.addEventListener('click', onClick);
-      w.addEventListener('change', e => { if (e.target.dataset && (e.target.dataset.gnarms || e.target.dataset.gvislist || e.target.dataset.gmean)) onInput(e); });
+      w.addEventListener('change', e => { if (e.target.dataset && (e.target.dataset.gnarms || e.target.dataset.gvislist || e.target.dataset.gmean || e.target.dataset.gpall)) onInput(e); });
       w.addEventListener('focusin', e => { const td = e.target.closest && e.target.closest('[data-gid][data-xc]'); if (td) td.dataset.was = td.textContent; });
       w.addEventListener('keydown', e => { const td = e.target.closest && e.target.closest('[data-gid][data-xc]'); if (!td) return; if (e.key === 'Enter') { e.preventDefault(); td.blur(); } if (e.key === 'Escape') { td.textContent = td.dataset.was || ''; td.blur(); } });
       w.addEventListener('focusout', e => { const td = e.target.closest && e.target.closest('[data-gid][data-xc]'); if (!td || td.textContent === td.dataset.was) return; if (caseEdit(td, D0())) { resStamp++; const y = scrollY; analyseOut(D0()); scrollTo(0, y); } });
@@ -757,13 +757,17 @@
       ${mode !== 'range' ? `<label class="gen-ctl">SD <input type="number" step="any" min="0" data-gsd="${v.id}" value="${esc(G.sds[v.id] ?? '')}" placeholder="${esc(e.sd ?? '')}" style="width:64px"></label>` : ''}
       ${mode !== 'msd' ? `<label class="gen-ctl">${mode === 'range' ? 'Default min' : 'Min'} <input type="number" step="any" data-grng="${v.id}|lo" value="${esc(R0.lo ?? '')}" placeholder="${esc(Lb.lo ?? '')}" style="width:64px"></label><label class="gen-ctl">${mode === 'range' ? 'max' : 'Max'} <input type="number" step="any" data-grng="${v.id}|hi" value="${esc(R0.hi ?? '')}" placeholder="${esc(Lb.hi ?? '')}" style="width:64px"></label>` : ''}
       ${mode !== 'range' ? `<span class="legend-note">${e.dist === 'skewed' ? 'skewed' : 'normal'}</span>` : ''}` : `<span class="legend-note">${v.type === 'yn' || v.cats.length === 2 ? `% ${esc(v.cats[0])}` : `% of ${esc(v.cats.join(' / '))}`}</span>`;
+    const pAll = ['yn', 'cat'].includes(v.type) && v.cats.length >= 2 ? (() => { const two = v.type === 'yn' || v.cats.length === 2, T = G.targets[v.id] || {}, keys = visitKeys(D, v), cells = [];
+      for (let g = 0; g < Math.max(1, K(D)); g++) keys.forEach(k => cells.push(((T[g] || {})[k])));
+      const same = cells.length && cells.every(c => Array.isArray(c) && JSON.stringify(c) === JSON.stringify(cells[0])) ? cells[0] : null, shown = same ? (two ? +(+same[0]).toFixed(1) : same.join(', ')) : '';
+      return `<label class="gen-ctl" title="One % for every group${keys.length > 1 ? ' and visit' : ''}: it fills all the group boxes below (empty: each group uses its expected values)">${K(D) >= 2 ? '% for all groups' : '%'} <input type="text" data-gpall="${v.id}" value="${esc(shown)}" placeholder="${esc(two ? `% ${v.cats[0]}` : v.cats.map(c => `% ${c}`).join(', '))}" style="width:${two ? 70 : 150}px"></label>`; })() : '';
     const sig = canSig ? `<label class="gen-ctl">${K(D) >= 2 ? 'Difference between groups' : 'Change over the visits'} <select data-gsig="${v.id}">${opt([['', 'As typed'], ['sig', 'Significant'], ['ns', 'Not significant']], GX('sig', v) || '')}</select></label><span class="gen-sigout" data-gsigout="${v.id}">${sigBadge(D, v, si)}</span>` : '';
     const linkI = (G.corr || []).findIndex(c => c.b === v.id && c.how && c.how !== 'corr' && c.how !== 'rescue'), srcs = D.vars.filter(x => x.id !== v.id && ['num', 'calc'].includes(x.type));
     const from = v.type === 'num' && srcs.length ? `<label class="gen-ctl" title="Drawn by the generator, or made from another variable (× ÷ + − a change)">Values <select data-gfrom="${v.id}" style="width:auto">${opt([['', 'drawn by the generator'], ...srcs.map(x => [x.id, `made from ${x.label}`])], linkI >= 0 ? G.corr[linkI].a : '')}</select></label>` : '';
     const myIfs = (G.ifs || []).map((r, i) => [r, i]).filter(([r]) => r.then && r.then.v === v.id);
     const tail = (linkI >= 0 ? `<div class="gen-vlink">${linkRow(D, D.vars.filter(x => ['num', 'calc', 'yn', 'cat'].includes(x.type)), G.corr[linkI], linkI)}<div class="legend-note">The settings above are replaced by this link (Values: drawn by the generator to undo).</div></div>` : '')
       + (myIfs.length ? `<div class="gen-vifs">${myIfs.map(([r, i]) => ifRow(D, r, i)).join('')}</div>` : '');
-    return `<div class="gen-vhead"><b>${esc(v.label)}</b>${v.unit ? ` <span class="legend-note">(${esc(v.unit)})</span>` : ''}${card ? '' : '<br>'}<span class="gen-ctls">${from} ${how} ${sig}
+    return `<div class="gen-vhead"><b>${esc(v.label)}</b>${v.unit ? ` <span class="legend-note">(${esc(v.unit)})</span>` : ''}${card ? '' : '<br>'}<span class="gen-ctls">${from} ${how} ${pAll} ${sig}
       ${[G.targets, G.sdt, G.rt].some(o => o && o[v.id] && Object.keys(o[v.id]).length) ? `<button class="btn ghost small" type="button" data-gfromexp="${v.id}" title="Clear the values typed here for this variable: it is drawn from the expected values (of each group if entered in 🧱 Build, else of the variable)">↺ Expected values</button>` : ''}
       <button class="btn ghost small" type="button" data-gifadd="${v.id}" title="If another variable has a value (e.g. Diabetes = Yes, Age ≥ 60), then this variable is set, drawn from a mean ± SD, changed, given a category in a % of patients, or left empty">＋ If…</button>
       <label class="gen-ctl">missing % <input type="number" min="0" max="100" step="any" data-gmiss="${v.id}" value="${esc(GX('miss', v) ?? '')}" placeholder="${esc(G.missAll)}" style="width:54px"></label>
@@ -1179,6 +1183,12 @@
     if (d.gtp) { if (val === '') set(d.gtp, ''); else { const p = Math.max(0, Math.min(100, +val)); set(d.gtp, [p, 100 - p]); } save(); return live(D0()); }
     if (d.gtc) { const ps = String(val).split(/[ ,;/]+/).map(Number).filter(x => isFinite(x)); set(d.gtc, ps.length ? ps : ''); save(); return live(D0()); }
     if (d.gsd) { G.sds[d.gsd] = val; save(); return live(D0()); }
+    if (d.gpall) { if (e.type !== 'change') return; const D = D0(), v = D.vars.find(x => x.id === d.gpall); if (!v) return; const two = v.type === 'yn' || v.cats.length === 2, ps = String(val).split(/[ ,;/]+/).map(Number).filter(x => isFinite(x));
+      if (!ps.length) delete G.targets[v.id];
+      else { const p = two ? (ps.length >= 2 ? ps.slice(0, 2) : [Math.max(0, Math.min(100, ps[0])), 100 - Math.max(0, Math.min(100, ps[0]))]) : ps, T = G.targets[v.id] = {};
+        for (let g = 0; g < Math.max(1, K(D)); g++) { T[g] = {}; visitKeys(D, v).forEach(k => { T[g][k] = [...p]; }); }
+        v.expect = { ...(v.expect || {}), pct: [...p] }; B.save(); }
+      save(); render(); return live(D); }
     if (d.gmean) { const v = D0().vars.find(x => x.id === d.gmean); if (v) { v.expect = v.expect || {}; v.expect.mean = val === '' ? '' : +val; B.save(); } save(); if (e.type === 'change') render(); return live(D0()); }
     if (d.gsdt) { const [id, g, key] = d.gsdt.split('|'); ((G.sdt[id] = G.sdt[id] || {})[g] = G.sdt[id][g] || {})[key] = val === '' ? '' : +val; save(); return live(D0()); }
     if (d.gmiss) { G.miss[d.gmiss] = val; save(); return live(D0()); }
