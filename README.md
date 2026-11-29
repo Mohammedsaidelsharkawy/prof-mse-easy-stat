@@ -250,6 +250,8 @@ This writes `Prof_MSE_Easy_Stat.html` at the repository root.
 
 ## Newest additions
 
+**Round to any number**: in 🎲 Generate (and 🎲 Generate this variable in Build), **Round to** takes any number — e.g. 3 (3, 6, 9 …), 0.25 (quarters), 25 — with suggestions (0.1 … 100); empty: the decimals of the design.
+
 **If … then … else**: a rule of 🎲 Generate has an **else** for the patients who do not meet the condition (a missing condition: neither); **then** and **else** can draw a number from **mean ± SD**, from a **range (min – max)**, or from **mean ± SD within min – max** (as well as set to, + a change, × a number, left empty, or a category in % of them). A variable measured at one visit no longer shows a choice of visits in its rules and links.
 
 **Calculated variables shown with their output**: in 🧱 Build (choosing e.g. BMI) and in 🎲 Generate the data (its table and its cards), a calculated variable shows its formula and the variables it comes from, its output on the simulated patients in each group (mean ± SD, min – max, n; or the % of each category, at each visit), and its results as in step 10.
