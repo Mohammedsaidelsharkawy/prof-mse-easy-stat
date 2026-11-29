@@ -42130,9 +42130,40 @@ document.getElementById('out').textContent=L?(100/(1+Math.exp(-z))).toFixed(1)+'
     cut: { name: 'Categories from cut-offs', a: 'Variable', cuts: true },
     sum: { name: 'Sum of items', list: 'num', rev: true }, mean: { name: 'Mean of items', list: 'num', rev: true }, pctsum: { name: 'Score as % of the maximum (e.g. Oswestry)', list: 'num' },
     rpct: { name: '100 − mean as % of the maximum (e.g. KOOS)', list: 'num' }, wsum: { name: 'Weighted score: points per item', list: 'any', weights: true },
+    custom: { name: 'Your own formula (e.g. 0.05 × [Weight] × count([NRS] > 3))', custom: true },
     uconv: { name: 'One unit (converted from the unit column)', a: 'Variable', b: 'Unit column' }, any: { name: 'Any of the items is Yes', list: 'yn' }, eligible: { name: 'Eligible: every inclusion Yes and every exclusion No', list: 'yn' }
   };
   const cutsOf = f => String(f.cuts || '').split(/[,;\s]+/).map(Number).filter(x => isFinite(x)), labsOf = f => String(f.labs || '').split(/\s*[,;\/]\s*/).map(x => x.trim()).filter(Boolean);
+  // your own formula, made into a function of the values of a patient: V(id, visit), AG(kind, visit => …) over the visits, IF(c, a, b)
+  const AGG = ['count', 'sum', 'mean', 'min', 'max', 'first', 'last', 'any'], FUN = { abs: 'Math.abs', sqrt: 'Math.sqrt', log: 'Math.log', ln: 'Math.log', log10: 'Math.log10', exp: 'Math.exp', round: 'RND', floor: 'Math.floor', ceil: 'Math.ceil', pow: 'Math.pow', if: 'IF' };
+  const exprCache = new Map();
+  function compileExpr(D, expr) { const key = expr + '§' + D.vars.map(v => v.id + ':' + v.label).join('|'); if (exprCache.has(key)) return exprCache.get(key);
+    let x = String(expr || '').trim(); if (!x) throw new Error('type the formula'); const strs = [], refs = new Set();
+    x = x.replace(/"([^"]*)"|'([^']*)'/g, (m, a, b) => { strs.push(a ?? b); return ` §${strs.length - 1}§ `; });
+    x = x.replace(/\[([^\]]+)\]/g, (m, nm) => { const n0 = nm.trim().toLowerCase(), v = D.vars.find(q => q.label.toLowerCase() === n0) || D.vars.find(q => (q.name || '').toLowerCase() === n0) || D.vars.find(q => q.label.toLowerCase().replace(/\s*\([^)]*\)\s*$/, '') === n0);
+      if (!v) throw new Error(`no variable named [${nm.trim()}]`); refs.add(v.id); return ` V(${JSON.stringify(v.id)},K) `; });
+    x = x.replace(/×/g, '*').replace(/÷/g, '/').replace(/≥/g, '>=').replace(/≤/g, '<=').replace(/≠/g, '!=').replace(/\band\b/gi, '&&').replace(/\bor\b/gi, '||').replace(/\bnot\b/gi, '!').replace(/<>/g, '!=');
+    x = x.replace(/([^<>!=])=(?!=)/g, '$1==');
+    // the functions over the visits: count(…) → AG("count", K => (…)), innermost first
+    for (let guard = 0; guard < 50; guard++) { const m = new RegExp(`\\b(${AGG.join('|')})\\s*\\(`, 'i').exec(x); if (!m) break; let dep = 1, j = m.index + m[0].length; for (; j < x.length && dep; j++) { if (x[j] === '(') dep++; else if (x[j] === ')') dep--; }
+      if (dep) throw new Error('a bracket is not closed'); x = x.slice(0, m.index) + `AG("${m[1].toLowerCase()}",K=>(` + x.slice(m.index + m[0].length, j - 1) + '))' + x.slice(j); }
+    x = x.replace(/\b([a-z][a-z0-9]*)\s*\(/gi, (m, f) => FUN[f.toLowerCase()] ? FUN[f.toLowerCase()] + '(' : m);
+    const rest = x.replace(/V\("[^"]*",K\)/g, '').replace(/AG\("[a-z]+",K=>\(/g, '').replace(/Math\.(abs|sqrt|log10|log|exp|floor|ceil|pow)|RND|IF/g, '').replace(/§\d+§/g, '').replace(/[0-9.eE\s+\-*/%()<>=!&|?:,]/g, '');
+    if (rest) throw new Error(`not understood: ${rest.slice(0, 30)}`);
+    x = x.replace(/§(\d+)§/g, (m, i) => JSON.stringify(strs[+i]));
+    let fn; try { fn = new Function('V', 'AG', 'IF', 'RND', 'K', `"use strict"; return (${x});`); } catch (e) { throw new Error('the formula is not complete'); }
+    const out = { fn, refs: [...refs] }; exprCache.set(key, out); return out; }
+  // its value for a patient (vals: the patient's values, key: the visit of the column)
+  function customEval(D, f, vals, key) { const c = compileExpr(D, f.expr), first = D.visits[0] && D.visits[0].id; let inAg = false;
+    const V = (id, k) => { const o = vals[id] || {}; let x = o[k]; if (x === undefined && (!inAg || k === first || k === 'once')) x = o.once ?? (inAg ? undefined : o[first] ?? Object.values(o)[0]);
+      if (x === null || x === undefined || x === '') return NaN; return typeof x === 'number' || !isFinite(+x) ? x : +x; };
+    const AG = (kind, fn) => { const was = inAg; inAg = true; const ks = D.visits.length ? D.visits.map(x => x.id) : ['once']; let ys; try { ys = ks.map(k => fn(k)); } finally { inAg = was; }
+      const ns = ys.filter(y => typeof y === 'number' && isFinite(y));
+      if (kind === 'count') return ys.filter(y => y === true).length;
+      if (kind === 'any') return ys.some(y => y === true); if (!ns.length) return NaN;
+      return kind === 'sum' ? ns.reduce((a, b) => a + b, 0) : kind === 'mean' ? ns.reduce((a, b) => a + b, 0) / ns.length : kind === 'min' ? Math.min(...ns) : kind === 'max' ? Math.max(...ns) : kind === 'first' ? ns[0] : ns[ns.length - 1]; };
+    const IF = (cnd, a, b) => cnd ? a : (b === undefined ? NaN : b), RND = (x, d) => { const p = 10 ** (+d || 0); return Math.round(x * p) / p; };
+    let r = c.fn(V, AG, IF, RND, key); if (r === true) r = 1; if (r === false) r = 0; return typeof r === 'number' && isFinite(r) ? r : null; }
   // a calculated column that gives categories (written as words)
   const calcCats = v => v.type !== 'calc' || !v.formula ? null : v.formula.kind === 'cut' ? (labsOf(v.formula).length === cutsOf(v.formula).length + 1 ? labsOf(v.formula) : null) : ['any', 'eligible'].includes(v.formula.kind) ? ['Yes', 'No'] : null;
   const yesCat = x => x ? (x.cats.find(c => /^(yes|present|positive|true)$/i.test(c)) || x.cats[0]) : 'Yes', femCat = x => x ? (x.cats.find(c => /^(f|female|woman|women|girl)/i.test(c)) || x.cats[1] || x.cats[0]) : 'Female';
@@ -43000,6 +43031,12 @@ Date of surgery">${esc(pasteTxt)}</textarea>
       ${v.type === 'cat' || v.type === 'yn' ? `<div style="grid-column:1/-1"><label class="f">Categories, one per line, in order${D.conv.catAs === 'codes' ? ' (coded 1, 2, 3 …)' : ''}</label><textarea data-mbv="cats" rows="${Math.max(2, v.cats.length)}">${esc(v.cats.join('\n'))}</textarea></div>` : ''}
       ${v.type === 'calc' ? (() => { const f = v.formula || { kind: 'bmi' }, K = FK[f.kind] || FK.bmi, pick = (k, lab, filt) => `<div><label class="f">${esc(lab)}</label>${sel2(k, f[k.slice(1)] || '', varOpt(filt))}</div>`;
         const lf = { num: x => x.type === 'num' || x.type === 'calc', yn: x => x.type === 'yn' || x.type === 'cat', any: x => ['num', 'calc', 'yn', 'cat'].includes(x.type) }[K.list];
+        if (K.custom) { let chk = ''; try { compileExpr(D, f.expr); chk = f.expr ? '<span style="color:var(--good)">✓ understood</span>' : ''; } catch (e) { chk = `<span style="color:var(--bad)">✗ ${esc(e.message)}</span>`; }
+          return `<div style="grid-column:1/-1"><label class="f">Formula</label>${sel2('fkind', f.kind, Object.entries(FK).map(([k, o]) => [k, o.name]))}</div>
+          <div style="grid-column:1/-1"><label class="f">Your formula ${chk}</label><textarea data-mbv="fexpr" rows="2" placeholder="0.05 * [Weight] * count([NRS] > 3)" style="font-family:monospace">${esc(f.expr || '')}</textarea>
+          <div class="row" style="gap:6px;margin-top:4px;flex-wrap:wrap;align-items:center"><select data-mbv="fins" style="width:auto"><option value="">＋ insert a variable…</option>${others.filter(x => ['num', 'calc', 'yn', 'cat'].includes(x.type)).map(x => `<option value="${esc(x.label)}">${esc(x.label)}</option>`).join('')}</select>
+          <select data-mbv="fins2" style="width:auto"><option value="">＋ insert…</option>${[['count([X] > 3)', 'count( ) — number of visits where …'], ['sum([X])', 'sum( ) over the visits'], ['mean([X])', 'mean( ) over the visits'], ['max([X])', 'max( ) over the visits'], ['min([X])', 'min( ) over the visits'], ['first([X])', 'first( ) value'], ['last([X])', 'last( ) value'], ['if([X] > 3, 1, 0)', 'if(condition, then, else)'], ['round(x, 1)', 'round(x, decimals)'], ['sqrt(x)', 'sqrt( )'], ['abs(x)', 'abs( )']].map(([a, b]) => `<option value="${esc(a)}">${esc(b)}</option>`).join('')}</select></div>
+          <div class="legend-note" style="margin-top:4px">Variables in square brackets, as named: <b>[Weight]</b>; + − * / and brackets; comparisons &gt; &gt;= &lt; &lt;= = != (and, or); categories in quotes: <b>[Diabetes] = "Yes"</b>. Over the visits: <b>count([NRS] &gt; 3)</b> (the number of visits where NRS &gt; 3), sum( ), mean( ), max( ), min( ), first( ), last( ). Also if(condition, a, b), round(x, 1), sqrt( ), abs( ), log( ), exp( ). Computed for the simulated patients (🎲 Generate); in Excel the column holds the values.</div></div>`; }
         return `<div style="grid-column:1/-1"><label class="f">Formula</label>${sel2('fkind', f.kind, Object.entries(FK).map(([k, o]) => [k, o.name]))}</div>`
           + (K.a ? pick('fa', K.a, x => x.type !== 'calc' || ['change', 'pct', 'cut'].includes(f.kind)) : '') + (K.b ? pick('fb', K.b, x => x.type !== 'calc') : '') + (K.c ? pick('fc', K.c, x => x.type === 'cat' || x.type === 'yn') : '')
           + (K.cuts ? `<div><label class="f">Cut-offs <span class="legend-note">(each starts the next category)</span></label><input type="text" data-mbv="fcuts" value="${esc(f.cuts || '')}" placeholder="18.5, 25, 30"></div><div><label class="f">Categories <span class="legend-note">(one more than the cut-offs)</span></label><input type="text" data-mbv="flabs" value="${esc(f.labs || '')}" placeholder="Underweight, Normal, Overweight, Obese"></div>` : '')
@@ -43276,6 +43313,8 @@ Date of surgery">${esc(pasteTxt)}</textarea>
       else if (k === 'whenC') v.when = { ...(v.when || {}), cat: val };
       else if (k === 'fkind') v.formula = { ...(v.formula || {}), kind: val };
       else if (k === 'fcuts' || k === 'flabs') v.formula = { ...(v.formula || {}), [k.slice(1)]: val };
+      else if (k === 'fexpr') { v.formula = { ...(v.formula || {}), expr: val }; save(); return; }
+      else if (k === 'fins' || k === 'fins2') { if (!val) return; const f = v.formula = { ...(v.formula || {}) }, add = k === 'fins' ? `[${val}]` : val; f.expr = ((f.expr || '').trim() + ' ' + add).trim(); save(); render(); setTimeout(() => { const ta = document.querySelector('[data-mbv="fexpr"]'); if (ta) { ta.focus(); ta.selectionStart = ta.selectionEnd = ta.value.length; } }, 30); return; }
       else if (k === 'fc') v.formula = { kind: 'bmi', ...(v.formula || {}), c: val };
       else if (k === 'fa' || k === 'fb') v.formula = { kind: 'bmi', ...(v.formula || {}), [k.slice(1)]: val };
       else if (k === 'type') { v.type = val; if (val === 'yn') v.cats = [...YN]; if (val === 'multi' && v.cats.length < 2) v.cats = ['Option 1', 'Option 2', 'Option 3']; if (val === 'calc' && !v.formula) v.formula = { kind: 'bmi' }; v.expect = expectOf(v.label, v.type, v.cats); }
@@ -43334,7 +43373,7 @@ Date of surgery">${esc(pasteTxt)}</textarea>
   // the entry on step 1
   const anchor = $('#btnTemplate'); if (anchor) { const b = document.createElement('button'); b.className = 'btn ghost small'; b.type = 'button'; b.id = 'btnBuilder'; b.title = 'Design the master sheet of a new study: variables, visits, groups, ranges, randomisation — then an Excel sheet, a case report form and a REDCap dictionary'; b.textContent = '🧱 Master sheet builder'; anchor.parentNode.insertBefore(b, anchor); b.onclick = open; }
   setPhase('analyse');
-  window.EasyBuilder = { setVisits: list => { const ok = setVisits(list); if (ok) save(); return ok; }, setLists: txt => { const ok = setLists(txt); if (ok) save(); return ok; }, listsOf: d => listsOf(d || D), EX_LISTS, get canUndo() { return undoS.length > 0; }, get canRedo() { return redoS.length > 0; }, buildCrf: (d, raw) => buildCrf(d || D, raw), open, close, setPhase, get phase() { return phase; }, buildWorkbook: (d, fill) => buildWorkbook(d || D, fill), setupFor, columns, visitsOf: v => visitsOf(D, v), baseName: v => baseName(D, v), tagOf, expectOf, prng, randomisation, redcap, fromTemplate, fileBase, save, render: () => render(), designFromDict, isRepeating: v => isRepeating(D, v), X, colL, sheetXml, xlsxBlob, secOrder, whenTxt, whenParent, xlOpts, SS_METHODS, LIB, TEMPLATES, findLib, uid, calcValue, calcCats, addSpec, addEligibility, SCALES, FK, nAnova, convert, ssCalc: d => ssCalc(d || D), designFromSheet, fromLine: (l, sec) => fromLine(D, l, sec || 'Other'), addScale: (n, it, lo, hi, def) => addScale(D, n, it, lo, hi, def), problems: d => problems(d || D), undo, get design() { return D; }, set design(x) { D = x; save(); } };
+  window.EasyBuilder = { compileExpr, customEval, setVisits: list => { const ok = setVisits(list); if (ok) save(); return ok; }, setLists: txt => { const ok = setLists(txt); if (ok) save(); return ok; }, listsOf: d => listsOf(d || D), EX_LISTS, get canUndo() { return undoS.length > 0; }, get canRedo() { return redoS.length > 0; }, buildCrf: (d, raw) => buildCrf(d || D, raw), open, close, setPhase, get phase() { return phase; }, buildWorkbook: (d, fill) => buildWorkbook(d || D, fill), setupFor, columns, visitsOf: v => visitsOf(D, v), baseName: v => baseName(D, v), tagOf, expectOf, prng, randomisation, redcap, fromTemplate, fileBase, save, render: () => render(), designFromDict, isRepeating: v => isRepeating(D, v), X, colL, sheetXml, xlsxBlob, secOrder, whenTxt, whenParent, xlOpts, SS_METHODS, LIB, TEMPLATES, findLib, uid, calcValue, calcCats, addSpec, addEligibility, SCALES, FK, nAnova, convert, ssCalc: d => ssCalc(d || D), designFromSheet, fromLine: (l, sec) => fromLine(D, l, sec || 'Other'), addScale: (n, it, lo, hi, def) => addScale(D, n, it, lo, hi, def), problems: d => problems(d || D), undo, get design() { return D; }, set design(x) { D = x; save(); } };
 })();
 
 /* Prof Easy Stat — phase 1, more from the design: a protocol and statistical analysis plan, the schedule of assessments,
@@ -44462,23 +44501,29 @@ function exportAll(){const a=all(),h=['id','date',...F.map(f=>f.lab)],csv=[h.joi
       ${how === 'rescue' && va && vb ? `<div class="legend-note" style="margin-top:2px">Each patient's ${esc(vb.label)} is high (${esc(c.lo ?? 4)}–${esc(c.hi ?? 8)}) at the visit nearest their ${esc(va.label)} (e.g. 4 → the 4h visit)${c.before !== false ? `, and below ${esc(c.lo ?? 4)} at the visits before it` : ''}; the other visits keep their own expected values.${c.auto ? ' <b>Set by default</b> — ✕ to remove it.' : ''}</div>` : ''}
       ${der && how !== 'rescue' && va && vb ? `<div class="legend-note" style="margin-top:2px">${esc(vb.label)} = ${esc(va.label)} ${how === 'mul' ? '×' : how === 'div' ? '÷' : how === 'inc' ? '+' : '−'} ${how === 'mul' || how === 'div' ? 'the number' : c.diffAs === 'mean' ? 'a change drawn from the mean ± SD' : 'a change drawn evenly between the two values'}${byG ? ' of each group' : ''}, ${c.at ? (String(c.at).startsWith('list:') ? `at all the visits of “${esc(String(c.at).slice(5))}”` : `at ${esc(visitName(D, c.at))}`) : 'at each visit'}; its own expected values are replaced, a missing ${esc(va.label)} gives a missing ${esc(vb.label)}.</div>` : ''}</div>`; }
   // If … then …: one rule (its condition and its result), edited in the section or in the card of its variable
-  function ifRow(D, r, i) { const vs = D.vars.filter(x => ['num', 'calc', 'yn', 'cat', 'date'].includes(x.type)), arm = arms(D), cv = r.if.v === '__group' ? { type: 'cat', cats: arm } : D.vars.find(x => x.id === r.if.v), tv = D.vars.find(x => x.id === r.then.v), num = cv && ['num', 'calc'].includes(cv.type), tnum = tv && ['num', 'calc'].includes(tv.type);
+  function ifRow(D, r, i) { const vs = D.vars.filter(x => ['num', 'calc', 'yn', 'cat', 'date'].includes(x.type)), arm = arms(D), tv = D.vars.find(x => x.id === r.then.v), tnum = tv && ['num', 'calc'].includes(tv.type);
     const ni = (k, val, ph, w = 64) => `<input type="number" step="any" data-gif="${i}|${k}" value="${esc(val ?? '')}" placeholder="${esc(ph)}" style="width:${w}px">`;
-    const kinds = tnum ? [['msd', 'drawn from mean ± SD'], ['range', 'drawn from a range (min – max)'], ['msdr', 'drawn from mean ± SD within min – max'], ['set', 'set to'], ['add', 'changed by +'], ['mul', 'multiplied by'], ['missing', 'left empty']] : [['cat', 'is'], ['missing', 'left empty']], k = r.then.kind || kinds[0][0];
+    const kinds = tnum ? [['msd', 'drawn from mean ± SD'], ['range', 'drawn from a range (min – max)'], ['msdr', 'drawn from mean ± SD within min – max'], ['set', 'set to'], ['add', 'changed by +'], ['mul', 'multiplied by'], ['missing', 'left empty']] : [['cat', 'is'], ['missing', 'left empty']];
     const fields = (o, pre, k) => k === 'msd' ? `${ni(pre + '.m', o.m, 'mean')} ± ${ni(pre + '.s', o.s, 'SD')}` : k === 'range' ? `${ni(pre + '.lo', o.lo, 'min')} – ${ni(pre + '.hi', o.hi, 'max')}`
       : k === 'msdr' ? `${ni(pre + '.m', o.m, 'mean')} ± ${ni(pre + '.s', o.s, 'SD')} <span class="legend-note">within</span> ${ni(pre + '.lo', o.lo, 'min')} – ${ni(pre + '.hi', o.hi, 'max')}`
       : k === 'set' || k === 'add' || k === 'mul' ? ni(pre + '.val', o.val, k === 'mul' ? '1.2' : 'value') : k === 'cat' ? `<select data-gif="${i}|${pre}.cat" style="width:auto">${opt([['', '—'], ...tv.cats.map(c => [c, c])], o.cat)}</select> in ${ni(pre + '.pct', o.pct, '100', 56)}% of them` : '';
-    const el = r.else || {}, ek = el.kind || '';
-    return `<div class="gen-if row" style="gap:6px;flex-wrap:wrap;align-items:center;margin:4px 0;padding:4px 8px;border:1px solid var(--line);border-radius:8px"><b>If</b>
-      <select data-gif="${i}|if.v" style="width:auto">${opt([['', '—'], ...(arm.length >= 2 ? [['__group', 'Group']] : []), ...vs.map(x => [x.id, x.label])], r.if.v)}</select>
-      ${cv ? (num ? `<select data-gif="${i}|if.op" style="width:auto">${opt([['>=', '≥'], ['>', '>'], ['<=', '≤'], ['<', '<'], ['=', '='], ['!=', '≠']], r.if.op || '>=')}</select>${ni('if.val', r.if.val, 'value', 80)}`
-        : `<span>=</span><select data-gif="${i}|if.val" style="width:auto">${opt([['', '—'], ...cv.cats.map(c => [c, c])], r.if.val)}</select>`) : ''}
-      ${cv && r.if.v !== '__group' && D.visits.length > 1 && visitKeys(D, cv).length > 1 ? `<select data-gif="${i}|if.at" style="width:auto" title="Where the condition is read">${opt([['', 'at the same visit'], ...D.visits.map(x => [x.id, `at ${x.name}`])], r.if.at || '')}</select>` : ''}
+    // a condition (the variable, its test, the visit where it is read)
+    const cond = (c, pre) => { c = c || {}; const cv = c.v === '__group' ? { type: 'cat', cats: arm } : D.vars.find(x => x.id === c.v), num = cv && ['num', 'calc'].includes(cv.type);
+      return `<select data-gif="${i}|${pre}.v" style="width:auto">${opt([['', '—'], ...(arm.length >= 2 ? [['__group', 'Group']] : []), ...vs.map(x => [x.id, x.label])], c.v)}</select>
+      ${cv ? (num ? `<select data-gif="${i}|${pre}.op" style="width:auto">${opt([['>=', '≥'], ['>', '>'], ['<=', '≤'], ['<', '<'], ['=', '='], ['!=', '≠']], c.op || '>=')}</select>${ni(pre + '.val', c.val, 'value', 80)}`
+        : `<span>=</span><select data-gif="${i}|${pre}.val" style="width:auto">${opt([['', '—'], ...cv.cats.map(x => [x, x])], c.val)}</select>`) : ''}
+      ${cv && c.v !== '__group' && D.visits.length > 1 && visitKeys(D, cv).length > 1 ? `<select data-gif="${i}|${pre}.at" style="width:auto" title="Where the condition is read">${opt([['', 'at the same visit'], ...D.visits.map(x => [x.id, `at ${x.name}`])], c.at || '')}</select>` : ''}`; };
+    // else: its own values, a result, or another if … then … else (nested)
+    const elseHtml = (e, pre, depth) => { e = e || {}; const ek = e.kind || '';
+      return `<span class="gen-else" style="display:inline-flex;gap:6px;flex-wrap:wrap;align-items:center${depth ? ';border-left:3px solid var(--line);padding-left:6px' : ''}"><b title="For the patients who do not meet the condition">else</b><select data-gif="${i}|${pre}.kind" style="width:auto">${opt([['', 'its own values (unchanged)'], ...kinds, ...(depth < 5 ? [['if', 'if … (another condition)']] : [])], ek)}</select>${ek === 'if'
+        ? `<b>if</b>${cond(e.if, pre + '.if')}<b>then</b><select data-gif="${i}|${pre}.then.kind" style="width:auto">${opt(kinds, (e.then || {}).kind || kinds[0][0])}</select>${fields(e.then || {}, pre + '.then', (e.then || {}).kind || kinds[0][0])}${elseHtml(e.else, pre + '.else', depth + 1)}`
+        : ek ? fields(e, pre, ek) : ''}</span>`; };
+    const k = r.then.kind || kinds[0][0];
+    return `<div class="gen-if row" style="gap:6px;flex-wrap:wrap;align-items:center;margin:4px 0;padding:4px 8px;border:1px solid var(--line);border-radius:8px">${arm.length >= 2 ? `<select data-gif="${i}|grp" style="width:auto" title="The patients of the rule: every group, or one group only (a rule for each group: one rule per group)">${opt([['', 'In every group'], ...arm.map((a, g) => [String(g), `In ${a}`])], r.grp ?? '')}</select>` : ''}<b>If</b>${cond(r.if, 'if')}
       <b>then</b><select data-gif="${i}|then.v" style="width:auto">${opt([['', '—'], ...vs.filter(x => x.type !== 'date').map(x => [x.id, x.label])], r.then.v)}</select>
       ${tv && D.visits.length > 1 && visitKeys(D, tv).length > 1 ? `<select data-gif="${i}|then.at" style="width:auto" title="The visits of ${esc(tv.label)} the rule changes">${opt(atOpts(D, 'at every visit'), r.then.at || '')}</select>` : ''}
-      ${tv ? `<select data-gif="${i}|then.kind" style="width:auto">${opt(kinds, k)}</select>${fields(r.then, 'then', k)}
-        <b title="For the patients who do not meet the condition">else</b><select data-gif="${i}|else.kind" style="width:auto">${opt([['', 'its own values (unchanged)'], ...kinds], ek)}</select>${ek ? fields(el, 'else', ek) : ''}` : ''}
-      <span class="spacer"></span><button class="btn ghost small" type="button" data-gifdel="${i}">✕</button></div>`; }
+      ${tv ? `<select data-gif="${i}|then.kind" style="width:auto">${opt(kinds, k)}</select>${fields(r.then, 'then', k)}${elseHtml(r.else, 'else', 0)}` : ''}
+      <span class="spacer"></span>${arm.length >= 2 ? `<button class="btn ghost small" type="button" data-gifgrp="${i}" title="Copy this rule for each group (one rule per group, to give each its own values)">⧉ For each group</button>` : ''}<button class="btn ghost small" type="button" data-gifdel="${i}">✕</button></div>`; }
   // the rules applied to the drawn patients (after the links, before the calculated columns)
   function applyIfs(D, P, opt, which = () => true) { const R = (G.ifs || []).filter(r => r.if && r.if.v && r.then && r.then.v && r.then.v !== r.if.v && which(r)); if (!R.length) return;
     const rs = B.prng(((+opt.seed || +G.seed || 1) + 91003) >>> 0), nz = () => { let u = 0; while (!u) u = rs(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rs()); }, A = arms(D), codes = D.conv.catAs === 'codes';
@@ -44486,9 +44531,11 @@ function exportAll(){const a=all(),h=['id','date',...F.map(f=>f.lab)],csv=[h.joi
     R.forEach(r => { const tv = D.vars.find(x => x.id === r.then.v), cv = r.if.v === '__group' ? null : D.vars.find(x => x.id === r.if.v); if (!tv || (r.if.v !== '__group' && !cv)) return;
       const cnum = cv && ['num', 'calc'].includes(cv.type), tnum = ['num', 'calc'].includes(tv.type), kind = r.then.kind || (tnum ? 'msd' : 'cat'), sd0 = +(expect(tv).sd) || 1, dec = tnum ? decOf(tv, sd0) : 0;
       const lo = tv.min !== '' && tv.min !== undefined && isFinite(+tv.min) ? +tv.min : -Infinity, hi = tv.max !== '' && tv.max !== undefined && isFinite(+tv.max) ? +tv.max : Infinity, cl = x => +Math.min(hi, Math.max(lo, x)).toFixed(dec);
-      const meets = (p, key0) => { if (r.if.v === '__group') return A[p.g] === r.if.val; const key = r.if.at || key0, V = p.vals[cv.id] || {}, x = V[key] ?? V.once ?? V[D.visits[0] && D.visits[0].id]; if (x === null || x === undefined || x === '') return null;
-        if (!cnum) return String(x) === String(catVal(cv, r.if.val)); const a = +x, b = +r.if.val; if (!isFinite(a) || !isFinite(b)) return null; return ({ '>=': a >= b, '>': a > b, '<=': a <= b, '<': a < b, '=': a === b, '!=': a !== b })[r.if.op || '>='];
+      const test = (c, p, key0) => { if (!c || !c.v) return null; if (c.v === '__group') return A[p.g] === c.val; const qv = D.vars.find(x => x.id === c.v); if (!qv) return null; const qnum = ['num', 'calc'].includes(qv.type);
+        const key = c.at || key0, V = p.vals[qv.id] || {}, x = V[key] ?? V.once ?? V[D.visits[0] && D.visits[0].id]; if (x === null || x === undefined || x === '') return null;
+        if (!qnum) return String(x) === String(catVal(qv, c.val)); const a = +x, b = +c.val; if (!isFinite(a) || !isFinite(b) || c.val === '') return null; return ({ '>=': a >= b, '>': a > b, '<=': a <= b, '<': a < b, '=': a === b, '!=': a !== b })[c.op || '>='];
       };
+      void cnum;
       const has = (o, k) => o[k] !== '' && o[k] !== undefined && o[k] !== null && isFinite(+o[k]);
       const put = (T, key, o, kind) => { const x = T[key];
           if (kind === 'missing') { T[key] = null; return; }
@@ -44498,9 +44545,11 @@ function exportAll(){const a=all(),h=['id','date',...F.map(f=>f.lab)],csv=[h.joi
             else if (kind === 'add' && isFinite(+x) && x !== null) T[key] = cl(+x + (+o.val || 0)); else if (kind === 'mul' && isFinite(+x) && x !== null) T[key] = cl(+x * (o.val === '' || o.val === undefined ? 1 : +o.val)); return; }
           if (!o.cat) return; const pc = o.pct === '' || o.pct === undefined ? 100 : +o.pct;
           if (rs() * 100 < pc) T[key] = catVal(tv, o.cat); else if (tv.cats.length === 2) T[key] = catVal(tv, tv.cats.find(c => c !== o.cat)); };
-      const ek = r.else && r.else.kind;
-      P.forEach(p => { const T = p.vals[tv.id] = p.vals[tv.id] || {}, keys = atKeys(D, r.then.at, Object.keys(T).length ? Object.keys(T) : visitKeys(D, tv));
-        keys.forEach(key => { const m = meets(p, key); if (m) return put(T, key, r.then, kind); if (ek && m === false) put(T, key, r.else, ek); }); }); }); }
+      const dk = tnum ? 'msd' : 'cat', grp = r.grp === undefined || r.grp === '' ? null : +r.grp;
+      const run = (node, p, T, key, top) => { const m = test(node.if, p, key); if (m) return put(T, key, node.then || {}, top ? kind : ((node.then || {}).kind || dk)); const e = node.else || {};
+        if (m === false && e.kind) { if (e.kind === 'if') return run(e, p, T, key, false); put(T, key, e, e.kind); } };
+      P.forEach(p => { if (grp !== null && p.g !== grp) return; const T = p.vals[tv.id] = p.vals[tv.id] || {}, keys = atKeys(D, r.then.at, Object.keys(T).length ? Object.keys(T) : visitKeys(D, tv));
+        keys.forEach(key => run(r, p, T, key, true)); }); }); }
   function exactMatch(D, P, opt) { const rx = B.prng(((+opt.seed || +G.seed || 1) + 61001) >>> 0), k = K(D), skip = specialIds();
     D.vars.forEach(v => { if (!['num', 'yn', 'cat'].includes(v.type) || skip.has(v.id) || GX('dist', v) === 'poisson' || GX('dist', v) === 'negbin' || !exOf(v)) return;
       visitKeys(D, v).forEach(key => { for (let g = 0; g < k; g++) { const ps = P.filter(p => p.g === g && p.vals[v.id] && p.vals[v.id][key] != null && p.vals[v.id][key] !== ''); if (ps.length < 2) continue;
@@ -44599,7 +44648,7 @@ function exportAll(){const a=all(),h=['id','date',...F.map(f=>f.lab)],csv=[h.joi
   function generate(D, opt = {}) { const P = generate0(D, opt); if (opt.stage1 || opt.plain || opt.noCalcSig || K(D) < 2) return P;
     const CS = D.vars.filter(v => v.type === 'calc' && v.formula && GX('sig', v)); if (!CS.length) return P; let out = P; const CI = {};
     CS.forEach(v => { const want = GX('sig', v), key = sigKey(D, { ...v, type: 'num' }), pOf = Q => pTest(D, { ...v, type: 'num' }, key, Q), ok = p => want === 'sig' ? p < 0.05 : !(p < 0.05);
-      const f = v.formula, ins = [f.a, f.b, ...(f.list || [])].map(id => D.vars.find(x => x.id === id)).filter(x => x && x.type === 'num'); let p = pOf(out);
+      const ins = calcInsV(D, v).filter(x => x.type === 'num'); let p = pOf(out);
       if (!ins.length || !isFinite(p) || ok(p)) { CI[v.id] = { p, ok: isFinite(p) && ok(p), key, want, calc: true }; return; }
       const keepT = JSON.stringify(G.targets), keepS = JSON.stringify(G.vseed), k = K(D), src = ins[0];
       if (G.calcKeep[v.id]) { const first = (o, kk) => (o || {})[kk] ?? (o || {}).once ?? Object.values(o || {})[0];
@@ -44711,7 +44760,8 @@ function exportAll(){const a=all(),h=['id','date',...F.map(f=>f.lab)],csv=[h.joi
         if (f.kind === 'days') { const a = at(f.a, key), b = at(f.b, key); if (a && b) r = Math.round(days(a, b)); }
         if (f.kind === 'age') { const a = at(f.a, key), b = f.b ? at(f.b, key) : new Date().toISOString().slice(0, 10); if (a && b) r = Math.floor(days(a, b) / 365.25); }
         if (f.kind === 'pct') { const x = p.vals[f.a] || {}, ks = Object.keys(x); if (ks.length > 1) { const a = num(x[ks[0]]), b = num(x[ks[ks.length - 1]]); if (isFinite(a) && isFinite(b) && a !== 0) r = +((b - a) / a * 100).toFixed(1); } }
-        if (!['bmi', 'days', 'age', 'change', 'pct'].includes(f.kind) && !((f.kind === 'sum' || f.kind === 'mean') && !(f.rev || []).length)) { const r2 = B.calcValue(D, v, f, id => at(id, key)); if (r2 !== undefined) r = r2; }
+        if (f.kind === 'custom') { try { const x = B.customEval(D, f, p.vals, key); if (x !== null) { const dd = v.dec !== '' && v.dec !== undefined && isFinite(+v.dec) ? +v.dec : 2; r = +x.toFixed(dd); } } catch (e) { r = null; } }
+        if (!['bmi', 'days', 'age', 'change', 'pct', 'custom'].includes(f.kind) && !((f.kind === 'sum' || f.kind === 'mean') && !(f.rev || []).length)) { const r2 = B.calcValue(D, v, f, id => at(id, key)); if (r2 !== undefined) r = r2; }
         if (f.kind === 'change') { const x = p.vals[f.a] || {}, ks = Object.keys(x); if (ks.length > 1) { const a = num(x[ks[0]]), b = num(x[ks[ks.length - 1]]); if (isFinite(a) && isFinite(b)) r = +(b - a).toFixed(2); } }
         if ((f.kind === 'sum' || f.kind === 'mean') && (f.list || []).length && !(f.rev || []).length) { const xs = f.list.map(id => num(at(id, key))); if (xs.every(isFinite)) { const s = xs.reduce((a, b) => a + b, 0); r = +(f.kind === 'sum' ? s : s / xs.length).toFixed(2); } }
         o[key] = r; }); }));
@@ -45057,7 +45107,7 @@ function exportAll(){const a=all(),h=['id','date',...F.map(f=>f.lab)],csv=[h.joi
   function applyPattern(D, v, g, pat, by) { const keys = visitKeys(D, v), T = G.targets[v.id] = G.targets[v.id] || {}, m0 = target(v, g, keys[0]), f = PAT[pat]; if (!f) return; (T[g] = T[g] || {});
     keys.forEach((key, i) => { if (!i) return; const t = i / (keys.length - 1); T[g][key] = +(m0 + by * f(t)).toFixed(3); }); }
   const sigBadge = (D, v, si) => !si ? '' : `<span class="chip ${si.ok ? '' : 'warn'}" title="${esc(`${si.want === 'sig' ? 'Asked: significant' : 'Asked: not significant'}${si.key !== 'once' ? ` at ${visitName(D, si.key)}` : ''}`)}">P ${isFinite(si.p) ? (si.p < 0.001 ? '< 0.001' : '= ' + si.p.toFixed(3)) : '—'} ${si.ok ? '✓' : '✗ not reached'}</span>`;
-  const calcFormula = (D, v) => { const f = v.formula || {}, K0 = (B.FK || {})[f.kind] || {}, lab = id => (D.vars.find(x => x.id === id) || {}).label;
+  const calcFormula = (D, v) => { const f = v.formula || {}; if (f.kind === 'custom') return `Your formula: ${f.expr || '—'}`; const K0 = (B.FK || {})[f.kind] || {}, lab = id => (D.vars.find(x => x.id === id) || {}).label;
     const ins = [f.a, f.b, f.c].map(lab).filter(Boolean).concat((f.list || []).map(lab).filter(Boolean)); return `${K0.name || 'Formula'}${ins.length ? ` — from ${ins.join(', ')}` : ''}`; };
   function calcOut(D, v, g) { if (!last) return '<span class="legend-note">🎲 Generate to see its values</span>';
     const ps = last.filter(p => p.g === g), keys = [...new Set(ps.flatMap(p => Object.keys(p.vals[v.id] || {})))].sort((a, b) => D.visits.findIndex(x => x.id === a) - D.visits.findIndex(x => x.id === b));
@@ -45073,9 +45123,9 @@ function exportAll(){const a=all(),h=['id','date',...F.map(f=>f.lab)],csv=[h.joi
     <button class="btn ghost small" type="button" data-gcre="${v.id}" title="Draw its variables (${esc(calcIns(D, v).join(', '))}) again">🎲 Redraw</button>
     <label class="gen-ctl" title="${esc(calcIns(D, v).join(', '))}: the tables show exactly the values entered (mean, SD, %)"><input type="checkbox" data-gcexact="${v.id}" ${calcInsV(D, v).length && calcInsV(D, v).every(x => exOf(x)) ? 'checked' : ''}> its variables exactly as entered</label>
     <br><span class="legend-note">${esc(calcFormula(D, v))} — its output on the simulated patients (not drawn: it follows its variables${GX('sig', v) ? `; ${esc(calcIns(D, v).join(', '))} drawn again for the difference asked` : ''})</span></div>`;
-  const calcInsV = (D, v) => { const f = v.formula || {}; return [f.a, f.b, ...(f.list || [])].map(id => D.vars.find(x => x.id === id)).filter(x => x && ['num', 'yn', 'cat'].includes(x.type)); };
+  const calcInsV = (D, v) => { const f = v.formula || {}; if (f.kind === 'custom') { let r = []; try { r = B.compileExpr(D, f.expr).refs; } catch (e) { /* not understood */ } return r.map(id => D.vars.find(x => x.id === id)).filter(x => x && ['num', 'yn', 'cat'].includes(x.type)); } return [f.a, f.b, ...(f.list || [])].map(id => D.vars.find(x => x.id === id)).filter(x => x && ['num', 'yn', 'cat'].includes(x.type)); };
   const exOf = v => G.exactV[v.id] !== undefined ? !!G.exactV[v.id] : !!G.exact;
-  const calcIns = (D, v) => { const f = v.formula || {}; return [f.a, f.b, ...(f.list || [])].map(id => D.vars.find(x => x.id === id)).filter(x => x && x.type === 'num').map(x => x.label); };
+  const calcIns = (D, v) => { const f = v.formula || {}; if (f.kind === 'custom') return calcInsV(D, v).filter(x => x.type === 'num').map(x => x.label); return [f.a, f.b, ...(f.list || [])].map(id => D.vars.find(x => x.id === id)).filter(x => x && x.type === 'num').map(x => x.label); };
   // the targets: one table of every variable, or a card per variable with its results
   function targetsHtml(D, vs, gl, block, calcs = []) {
     const view = G.view === 'cards' ? 'cards' : 'table', tog = `<div class="row" style="gap:6px;align-items:center;margin:4px 0 8px"><span class="legend-note">Show</span><button class="btn ${view === 'table' ? 'primary' : 'ghost'} small" type="button" data-gview="table">▤ All variables in one table</button><button class="btn ${view === 'cards' ? 'primary' : 'ghost'} small" type="button" data-gview="cards">▦ Each variable with its results</button></div>`;
@@ -45424,6 +45474,7 @@ function exportAll(){const a=all(),h=['id','date',...F.map(f=>f.lab)],csv=[h.joi
     if (b.id === 'genSend' || b.id === 'genSend2') { send(D); return; }
     if (b.dataset.gfromexp) { const id = b.dataset.gfromexp; [G.targets, G.sdt, G.rt].forEach(o => { if (o) delete o[id]; }); save(); U.toast('Drawn from the expected values again'); render(); live(D0()); return; }
     if (b.dataset.gifadd !== undefined) { (G.ifs = G.ifs || []).push({ if: { v: '', op: '>=', val: '' }, then: { v: b.dataset.gifadd || '', kind: '' } }); save(); return render(); }
+    if (b.dataset.gifgrp !== undefined) { const i = +b.dataset.gifgrp, r = G.ifs[i], A = arms(D); if (!r) return; const copies = A.map((_, g) => ({ ...JSON.parse(JSON.stringify(r)), grp: String(g) })); G.ifs.splice(i, 1, ...copies); save(); render(); live(D); return toast(`${A.length} rules: one for each group — give each its own values`); }
     if (b.dataset.gifdel !== undefined) { G.ifs.splice(+b.dataset.gifdel, 1); save(); render(); live(D0()); return; }
     if (b.id === 'genCorrAdd') { (G.corr = G.corr || []).push({ a: '', b: '', r: 0.4 }); save(); return render(); }
     if (b.dataset.gcdel !== undefined) { const c = G.corr[+b.dataset.gcdel]; if (c && c.how === 'rescue') G.noAutoRescue = true; G.corr.splice(+b.dataset.gcdel, 1); save(); return render(); }
@@ -45480,8 +45531,8 @@ function exportAll(){const a=all(),h=['id','date',...F.map(f=>f.lab)],csv=[h.joi
     if (d.gnarms) { const D = D0(), n = Math.max(1, Math.min(12, Math.round(+val) || 1)), A = arms(D); if (n <= 1) D.arms = []; else { while (A.length < n) { let k = A.length, nm; do { nm = `Group ${String.fromCharCode(65 + k++)}`; } while (A.includes(nm)); A.push(nm); } D.arms = A.slice(0, n); }
       if (G.nBy) G.nBy = G.nBy.slice(0, Math.max(n, 0)); B.save(); if (e.type === 'change') { if (last) { try { last = generate(D); resStamp++; } catch (err) { console.error(err); } } render(); } return; }
     if (d.gfrom) { const vid = d.gfrom; G.corr = (G.corr || []).filter(c => !(c.b === vid && c.how && c.how !== 'corr' && c.how !== 'rescue')); if (val) G.corr.push({ a: val, b: vid, how: 'inc', diffAs: 'range', lo: 0, hi: 0 }); save(); return render(); }
-    if (d.gif) { const [i, path] = d.gif.split('|'), r = G.ifs[+i], [o, k] = path.split('.'); r[o] = r[o] || {}; r[o][k] = t.type === 'number' ? (val === '' ? '' : +val) : val;
-      if (path === 'if.v') { r.if.val = ''; r.if.op = '>='; } if (path === 'then.v') { r.then = { v: val, kind: '' }; delete r.else; } save(); if (t.tagName === 'SELECT') return render(); return live(D0()); }
+    if (d.gif) { const [i, path] = d.gif.split('|'), r = G.ifs[+i], ks = path.split('.'), last0 = ks.pop(); let o = r; ks.forEach(k0 => { o = o[k0] = o[k0] || {}; }); o[last0] = t.type === 'number' ? (val === '' ? '' : +val) : val;
+      if (last0 === 'v' && ks[ks.length - 1] === 'if') { o.val = ''; o.op = '>='; } if (last0 === 'kind' && val === 'if' && !o.if) { o.if = { v: '', op: '>=', val: '' }; o.then = { kind: '' }; } if (path === 'then.v') { r.then = { v: val, kind: '' }; delete r.else; } save(); if (t.tagName === 'SELECT') return render(); return live(D0()); }
     if (d.gnby !== undefined) { const A = arms(D0()); G.nBy = A.map((_, i) => (G.nBy || [])[i] ?? ''); G.nBy[+d.gnby] = val === '' ? '' : +val; if (!G.nBy.some(x => +x > 0)) delete G.nBy; save(); const ni = document.querySelector('#genWrap [data-g="n"]'); if (ni) { ni.value = groupNs(D0()) ? nTot(D0()) : (G.n ?? ''); ni.disabled = !!groupNs(D0()); } return live(D0()); }
     if (d.gc) { const [i, k] = d.gc.split('|'), c = G.corr[+i];
       if (k.startsWith('G.')) { const [, g, kk] = k.split('.'); c.G = c.G || {}; (c.G[g] = c.G[g] || {})[kk] = val === '' ? '' : +val; save(); return live(D0()); }

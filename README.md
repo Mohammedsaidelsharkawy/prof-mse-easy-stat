@@ -250,6 +250,10 @@ This writes `Prof_MSE_Easy_Stat.html` at the repository root.
 
 ## Newest additions
 
+**Your own formula for a calculated variable**: 🧱 Build → a calculated variable → Formula **Your own formula**, e.g. `0.05 * [Weight] * count([NRS] > 3)` (morphine = 0.05 × weight × the number of visits with a pain score above 3). Variables in square brackets; + − * /, comparisons (> >= < <= = !=, and, or), categories in quotes (`[Diabetes] = "Yes"`); over the visits **count( )**, **sum( )**, **mean( )**, **max( )**, **min( )**, **first( )**, **last( )**; also **if(condition, a, b)**, round(x, 1), sqrt, abs, log, exp. Menus insert a variable or a function; the box says ✓ understood or what is wrong. Computed for the simulated patients and shown with its output in Build and 🎲 Generate (significant or not, keeping its variables' significance, also work with it).
+
+**If … then … else if …, and rules for each group**: **else** can be **if …** another condition, with its own then and else, as deep as needed; each rule can apply **In every group** or in one group only, and **⧉ For each group** copies a rule into one per group, to give each group its own values.
+
 **Calculated variable significant while its variables keep theirs**: with *Significant / Not significant* chosen for a calculated variable (e.g. BMI), **keep the significance of Weight and Height** moves them only a little, in the directions that move BMI, and draws them again until BMI is as asked while Weight and Height stay significant or not as they were (or as asked for them). The card of a calculated variable also has **🎲 Redraw** (its variables drawn again) and **its variables exactly as entered**.
 
 **Drawn or exactly the entered values, per variable**: each variable of 🎲 Generate has **exactly the entered values** (the tables show exactly the mean and SD, or the %, entered — values rescaled after drawing) beside **🎲 Redraw** (another random draw); unchecked, the setting for every variable applies.

@@ -276,9 +276,40 @@
     cut: { name: 'Categories from cut-offs', a: 'Variable', cuts: true },
     sum: { name: 'Sum of items', list: 'num', rev: true }, mean: { name: 'Mean of items', list: 'num', rev: true }, pctsum: { name: 'Score as % of the maximum (e.g. Oswestry)', list: 'num' },
     rpct: { name: '100 − mean as % of the maximum (e.g. KOOS)', list: 'num' }, wsum: { name: 'Weighted score: points per item', list: 'any', weights: true },
+    custom: { name: 'Your own formula (e.g. 0.05 × [Weight] × count([NRS] > 3))', custom: true },
     uconv: { name: 'One unit (converted from the unit column)', a: 'Variable', b: 'Unit column' }, any: { name: 'Any of the items is Yes', list: 'yn' }, eligible: { name: 'Eligible: every inclusion Yes and every exclusion No', list: 'yn' }
   };
   const cutsOf = f => String(f.cuts || '').split(/[,;\s]+/).map(Number).filter(x => isFinite(x)), labsOf = f => String(f.labs || '').split(/\s*[,;\/]\s*/).map(x => x.trim()).filter(Boolean);
+  // your own formula, made into a function of the values of a patient: V(id, visit), AG(kind, visit => …) over the visits, IF(c, a, b)
+  const AGG = ['count', 'sum', 'mean', 'min', 'max', 'first', 'last', 'any'], FUN = { abs: 'Math.abs', sqrt: 'Math.sqrt', log: 'Math.log', ln: 'Math.log', log10: 'Math.log10', exp: 'Math.exp', round: 'RND', floor: 'Math.floor', ceil: 'Math.ceil', pow: 'Math.pow', if: 'IF' };
+  const exprCache = new Map();
+  function compileExpr(D, expr) { const key = expr + '§' + D.vars.map(v => v.id + ':' + v.label).join('|'); if (exprCache.has(key)) return exprCache.get(key);
+    let x = String(expr || '').trim(); if (!x) throw new Error('type the formula'); const strs = [], refs = new Set();
+    x = x.replace(/"([^"]*)"|'([^']*)'/g, (m, a, b) => { strs.push(a ?? b); return ` §${strs.length - 1}§ `; });
+    x = x.replace(/\[([^\]]+)\]/g, (m, nm) => { const n0 = nm.trim().toLowerCase(), v = D.vars.find(q => q.label.toLowerCase() === n0) || D.vars.find(q => (q.name || '').toLowerCase() === n0) || D.vars.find(q => q.label.toLowerCase().replace(/\s*\([^)]*\)\s*$/, '') === n0);
+      if (!v) throw new Error(`no variable named [${nm.trim()}]`); refs.add(v.id); return ` V(${JSON.stringify(v.id)},K) `; });
+    x = x.replace(/×/g, '*').replace(/÷/g, '/').replace(/≥/g, '>=').replace(/≤/g, '<=').replace(/≠/g, '!=').replace(/\band\b/gi, '&&').replace(/\bor\b/gi, '||').replace(/\bnot\b/gi, '!').replace(/<>/g, '!=');
+    x = x.replace(/([^<>!=])=(?!=)/g, '$1==');
+    // the functions over the visits: count(…) → AG("count", K => (…)), innermost first
+    for (let guard = 0; guard < 50; guard++) { const m = new RegExp(`\\b(${AGG.join('|')})\\s*\\(`, 'i').exec(x); if (!m) break; let dep = 1, j = m.index + m[0].length; for (; j < x.length && dep; j++) { if (x[j] === '(') dep++; else if (x[j] === ')') dep--; }
+      if (dep) throw new Error('a bracket is not closed'); x = x.slice(0, m.index) + `AG("${m[1].toLowerCase()}",K=>(` + x.slice(m.index + m[0].length, j - 1) + '))' + x.slice(j); }
+    x = x.replace(/\b([a-z][a-z0-9]*)\s*\(/gi, (m, f) => FUN[f.toLowerCase()] ? FUN[f.toLowerCase()] + '(' : m);
+    const rest = x.replace(/V\("[^"]*",K\)/g, '').replace(/AG\("[a-z]+",K=>\(/g, '').replace(/Math\.(abs|sqrt|log10|log|exp|floor|ceil|pow)|RND|IF/g, '').replace(/§\d+§/g, '').replace(/[0-9.eE\s+\-*/%()<>=!&|?:,]/g, '');
+    if (rest) throw new Error(`not understood: ${rest.slice(0, 30)}`);
+    x = x.replace(/§(\d+)§/g, (m, i) => JSON.stringify(strs[+i]));
+    let fn; try { fn = new Function('V', 'AG', 'IF', 'RND', 'K', `"use strict"; return (${x});`); } catch (e) { throw new Error('the formula is not complete'); }
+    const out = { fn, refs: [...refs] }; exprCache.set(key, out); return out; }
+  // its value for a patient (vals: the patient's values, key: the visit of the column)
+  function customEval(D, f, vals, key) { const c = compileExpr(D, f.expr), first = D.visits[0] && D.visits[0].id; let inAg = false;
+    const V = (id, k) => { const o = vals[id] || {}; let x = o[k]; if (x === undefined && (!inAg || k === first || k === 'once')) x = o.once ?? (inAg ? undefined : o[first] ?? Object.values(o)[0]);
+      if (x === null || x === undefined || x === '') return NaN; return typeof x === 'number' || !isFinite(+x) ? x : +x; };
+    const AG = (kind, fn) => { const was = inAg; inAg = true; const ks = D.visits.length ? D.visits.map(x => x.id) : ['once']; let ys; try { ys = ks.map(k => fn(k)); } finally { inAg = was; }
+      const ns = ys.filter(y => typeof y === 'number' && isFinite(y));
+      if (kind === 'count') return ys.filter(y => y === true).length;
+      if (kind === 'any') return ys.some(y => y === true); if (!ns.length) return NaN;
+      return kind === 'sum' ? ns.reduce((a, b) => a + b, 0) : kind === 'mean' ? ns.reduce((a, b) => a + b, 0) / ns.length : kind === 'min' ? Math.min(...ns) : kind === 'max' ? Math.max(...ns) : kind === 'first' ? ns[0] : ns[ns.length - 1]; };
+    const IF = (cnd, a, b) => cnd ? a : (b === undefined ? NaN : b), RND = (x, d) => { const p = 10 ** (+d || 0); return Math.round(x * p) / p; };
+    let r = c.fn(V, AG, IF, RND, key); if (r === true) r = 1; if (r === false) r = 0; return typeof r === 'number' && isFinite(r) ? r : null; }
   // a calculated column that gives categories (written as words)
   const calcCats = v => v.type !== 'calc' || !v.formula ? null : v.formula.kind === 'cut' ? (labsOf(v.formula).length === cutsOf(v.formula).length + 1 ? labsOf(v.formula) : null) : ['any', 'eligible'].includes(v.formula.kind) ? ['Yes', 'No'] : null;
   const yesCat = x => x ? (x.cats.find(c => /^(yes|present|positive|true)$/i.test(c)) || x.cats[0]) : 'Yes', femCat = x => x ? (x.cats.find(c => /^(f|female|woman|women|girl)/i.test(c)) || x.cats[1] || x.cats[0]) : 'Female';
@@ -1146,6 +1177,12 @@ Date of surgery">${esc(pasteTxt)}</textarea>
       ${v.type === 'cat' || v.type === 'yn' ? `<div style="grid-column:1/-1"><label class="f">Categories, one per line, in order${D.conv.catAs === 'codes' ? ' (coded 1, 2, 3 …)' : ''}</label><textarea data-mbv="cats" rows="${Math.max(2, v.cats.length)}">${esc(v.cats.join('\n'))}</textarea></div>` : ''}
       ${v.type === 'calc' ? (() => { const f = v.formula || { kind: 'bmi' }, K = FK[f.kind] || FK.bmi, pick = (k, lab, filt) => `<div><label class="f">${esc(lab)}</label>${sel2(k, f[k.slice(1)] || '', varOpt(filt))}</div>`;
         const lf = { num: x => x.type === 'num' || x.type === 'calc', yn: x => x.type === 'yn' || x.type === 'cat', any: x => ['num', 'calc', 'yn', 'cat'].includes(x.type) }[K.list];
+        if (K.custom) { let chk = ''; try { compileExpr(D, f.expr); chk = f.expr ? '<span style="color:var(--good)">✓ understood</span>' : ''; } catch (e) { chk = `<span style="color:var(--bad)">✗ ${esc(e.message)}</span>`; }
+          return `<div style="grid-column:1/-1"><label class="f">Formula</label>${sel2('fkind', f.kind, Object.entries(FK).map(([k, o]) => [k, o.name]))}</div>
+          <div style="grid-column:1/-1"><label class="f">Your formula ${chk}</label><textarea data-mbv="fexpr" rows="2" placeholder="0.05 * [Weight] * count([NRS] > 3)" style="font-family:monospace">${esc(f.expr || '')}</textarea>
+          <div class="row" style="gap:6px;margin-top:4px;flex-wrap:wrap;align-items:center"><select data-mbv="fins" style="width:auto"><option value="">＋ insert a variable…</option>${others.filter(x => ['num', 'calc', 'yn', 'cat'].includes(x.type)).map(x => `<option value="${esc(x.label)}">${esc(x.label)}</option>`).join('')}</select>
+          <select data-mbv="fins2" style="width:auto"><option value="">＋ insert…</option>${[['count([X] > 3)', 'count( ) — number of visits where …'], ['sum([X])', 'sum( ) over the visits'], ['mean([X])', 'mean( ) over the visits'], ['max([X])', 'max( ) over the visits'], ['min([X])', 'min( ) over the visits'], ['first([X])', 'first( ) value'], ['last([X])', 'last( ) value'], ['if([X] > 3, 1, 0)', 'if(condition, then, else)'], ['round(x, 1)', 'round(x, decimals)'], ['sqrt(x)', 'sqrt( )'], ['abs(x)', 'abs( )']].map(([a, b]) => `<option value="${esc(a)}">${esc(b)}</option>`).join('')}</select></div>
+          <div class="legend-note" style="margin-top:4px">Variables in square brackets, as named: <b>[Weight]</b>; + − * / and brackets; comparisons &gt; &gt;= &lt; &lt;= = != (and, or); categories in quotes: <b>[Diabetes] = "Yes"</b>. Over the visits: <b>count([NRS] &gt; 3)</b> (the number of visits where NRS &gt; 3), sum( ), mean( ), max( ), min( ), first( ), last( ). Also if(condition, a, b), round(x, 1), sqrt( ), abs( ), log( ), exp( ). Computed for the simulated patients (🎲 Generate); in Excel the column holds the values.</div></div>`; }
         return `<div style="grid-column:1/-1"><label class="f">Formula</label>${sel2('fkind', f.kind, Object.entries(FK).map(([k, o]) => [k, o.name]))}</div>`
           + (K.a ? pick('fa', K.a, x => x.type !== 'calc' || ['change', 'pct', 'cut'].includes(f.kind)) : '') + (K.b ? pick('fb', K.b, x => x.type !== 'calc') : '') + (K.c ? pick('fc', K.c, x => x.type === 'cat' || x.type === 'yn') : '')
           + (K.cuts ? `<div><label class="f">Cut-offs <span class="legend-note">(each starts the next category)</span></label><input type="text" data-mbv="fcuts" value="${esc(f.cuts || '')}" placeholder="18.5, 25, 30"></div><div><label class="f">Categories <span class="legend-note">(one more than the cut-offs)</span></label><input type="text" data-mbv="flabs" value="${esc(f.labs || '')}" placeholder="Underweight, Normal, Overweight, Obese"></div>` : '')
@@ -1422,6 +1459,8 @@ Date of surgery">${esc(pasteTxt)}</textarea>
       else if (k === 'whenC') v.when = { ...(v.when || {}), cat: val };
       else if (k === 'fkind') v.formula = { ...(v.formula || {}), kind: val };
       else if (k === 'fcuts' || k === 'flabs') v.formula = { ...(v.formula || {}), [k.slice(1)]: val };
+      else if (k === 'fexpr') { v.formula = { ...(v.formula || {}), expr: val }; save(); return; }
+      else if (k === 'fins' || k === 'fins2') { if (!val) return; const f = v.formula = { ...(v.formula || {}) }, add = k === 'fins' ? `[${val}]` : val; f.expr = ((f.expr || '').trim() + ' ' + add).trim(); save(); render(); setTimeout(() => { const ta = document.querySelector('[data-mbv="fexpr"]'); if (ta) { ta.focus(); ta.selectionStart = ta.selectionEnd = ta.value.length; } }, 30); return; }
       else if (k === 'fc') v.formula = { kind: 'bmi', ...(v.formula || {}), c: val };
       else if (k === 'fa' || k === 'fb') v.formula = { kind: 'bmi', ...(v.formula || {}), [k.slice(1)]: val };
       else if (k === 'type') { v.type = val; if (val === 'yn') v.cats = [...YN]; if (val === 'multi' && v.cats.length < 2) v.cats = ['Option 1', 'Option 2', 'Option 3']; if (val === 'calc' && !v.formula) v.formula = { kind: 'bmi' }; v.expect = expectOf(v.label, v.type, v.cats); }
@@ -1480,5 +1519,5 @@ Date of surgery">${esc(pasteTxt)}</textarea>
   // the entry on step 1
   const anchor = $('#btnTemplate'); if (anchor) { const b = document.createElement('button'); b.className = 'btn ghost small'; b.type = 'button'; b.id = 'btnBuilder'; b.title = 'Design the master sheet of a new study: variables, visits, groups, ranges, randomisation — then an Excel sheet, a case report form and a REDCap dictionary'; b.textContent = '🧱 Master sheet builder'; anchor.parentNode.insertBefore(b, anchor); b.onclick = open; }
   setPhase('analyse');
-  window.EasyBuilder = { setVisits: list => { const ok = setVisits(list); if (ok) save(); return ok; }, setLists: txt => { const ok = setLists(txt); if (ok) save(); return ok; }, listsOf: d => listsOf(d || D), EX_LISTS, get canUndo() { return undoS.length > 0; }, get canRedo() { return redoS.length > 0; }, buildCrf: (d, raw) => buildCrf(d || D, raw), open, close, setPhase, get phase() { return phase; }, buildWorkbook: (d, fill) => buildWorkbook(d || D, fill), setupFor, columns, visitsOf: v => visitsOf(D, v), baseName: v => baseName(D, v), tagOf, expectOf, prng, randomisation, redcap, fromTemplate, fileBase, save, render: () => render(), designFromDict, isRepeating: v => isRepeating(D, v), X, colL, sheetXml, xlsxBlob, secOrder, whenTxt, whenParent, xlOpts, SS_METHODS, LIB, TEMPLATES, findLib, uid, calcValue, calcCats, addSpec, addEligibility, SCALES, FK, nAnova, convert, ssCalc: d => ssCalc(d || D), designFromSheet, fromLine: (l, sec) => fromLine(D, l, sec || 'Other'), addScale: (n, it, lo, hi, def) => addScale(D, n, it, lo, hi, def), problems: d => problems(d || D), undo, get design() { return D; }, set design(x) { D = x; save(); } };
+  window.EasyBuilder = { compileExpr, customEval, setVisits: list => { const ok = setVisits(list); if (ok) save(); return ok; }, setLists: txt => { const ok = setLists(txt); if (ok) save(); return ok; }, listsOf: d => listsOf(d || D), EX_LISTS, get canUndo() { return undoS.length > 0; }, get canRedo() { return redoS.length > 0; }, buildCrf: (d, raw) => buildCrf(d || D, raw), open, close, setPhase, get phase() { return phase; }, buildWorkbook: (d, fill) => buildWorkbook(d || D, fill), setupFor, columns, visitsOf: v => visitsOf(D, v), baseName: v => baseName(D, v), tagOf, expectOf, prng, randomisation, redcap, fromTemplate, fileBase, save, render: () => render(), designFromDict, isRepeating: v => isRepeating(D, v), X, colL, sheetXml, xlsxBlob, secOrder, whenTxt, whenParent, xlOpts, SS_METHODS, LIB, TEMPLATES, findLib, uid, calcValue, calcCats, addSpec, addEligibility, SCALES, FK, nAnova, convert, ssCalc: d => ssCalc(d || D), designFromSheet, fromLine: (l, sec) => fromLine(D, l, sec || 'Other'), addScale: (n, it, lo, hi, def) => addScale(D, n, it, lo, hi, def), problems: d => problems(d || D), undo, get design() { return D; }, set design(x) { D = x; save(); } };
 })();
