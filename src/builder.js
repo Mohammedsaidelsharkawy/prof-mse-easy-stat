@@ -1119,11 +1119,11 @@ Date of surgery">${esc(pasteTxt)}</textarea>
   // 🎲 Generate this variable: the options of 🎲 Generate the data for it (the same card) and its results on the simulated patients
   let genOpenV = true, genResT = 0, genPanel = false;
   const genPanelHtml = v => `<div class="mb-genpanel" id="mbGenPanel" style="margin-top:14px;border:1px solid var(--line);border-left:5px solid var(--accent, #7c3aed);border-radius:12px;padding:10px 14px"><div class="row" style="gap:8px;align-items:center"><h3 style="margin:0">🎲 Generate — ${esc(v.label)}</h3><span class="legend-note">${esc(v.section || '')}</span><span class="spacer"></span><button class="btn ghost small" type="button" data-mbgenpanel="1" title="Hide this section">✕</button></div>
-    ${groupExpect(v) || '<p class="legend-note">Expected values in each group: for two groups or more, and for numbers, yes / no and categories.</p>'}${genBox(v)}</div>`;
+    ${genBox(v)}</div>`;
   function genBox(v) { if (!window.EasyGen || !window.EasyGen.cardFor) return '';
     return `<details class="mb-genv" data-mbgenv="${v.id}" ${genOpenV ? 'open' : ''} style="grid-column:1/-1;margin-top:10px;border:1px solid var(--line);border-radius:10px;padding:6px 10px"><summary style="cursor:pointer"><b>🎲 Generate this variable</b> <span class="legend-note">— every option of 🎲 Generate the data for it, and its results on the simulated patients</span></summary>
       <div class="gen-embed" style="margin-top:6px">${window.EasyGen.cardFor(v.id)}</div><div class="row" style="gap:6px;margin:6px 0"><button class="btn primary small" type="button" data-mbgenrun="${v.id}">🎲 Generate and show its results</button><span class="legend-note">The same patients as in 🎲 Generate the data (same seed).</span></div><div class="gen-embed-res" data-mbgenres="${v.id}"></div></details>`; }
-  function genRefresh(vid, card = true) { const box = document.querySelector(`[data-mbgenv="${vid}"]`); if (!box || !window.EasyGen) return; const c = box.querySelector('.gen-embed'); if (card && c && !c.contains(document.activeElement)) c.innerHTML = window.EasyGen.cardFor(vid);
+  function genRefresh(vid, card = true, force = false) { const box = document.querySelector(`[data-mbgenv="${vid}"]`); if (!box || !window.EasyGen) return; const c = box.querySelector('.gen-embed'); if (card && c && (force || !c.contains(document.activeElement))) { const a = document.activeElement, key = a && c.contains(a) && a.tagName === 'SELECT' ? [...a.attributes].filter(x => x.name.startsWith('data-')).map(x => `[${x.name}="${x.value}"]`).join('') : ''; c.innerHTML = window.EasyGen.cardFor(vid); if (key) { const n = c.querySelector(key); if (n) n.focus({ preventScroll: true }); } }
     clearTimeout(genResT); const out = box.querySelector('[data-mbgenres]'); if (!out || !box.open || !out.dataset.on) return; out.innerHTML = '<p class="legend-note">Analysing…</p>'; genResT = setTimeout(async () => { const h = await window.EasyGen.resultFor(vid); const o2 = document.querySelector(`[data-mbgenres="${vid}"]`); if (o2) o2.innerHTML = h; }, 500); }
   function editor(v) {
     const others = D.vars.filter(x => x.id !== v.id), sel2 = (k, cur, list) => `<select data-mbv="${k}">${opt(list, cur)}</select>`, varOpt = (filter) => [['', '—'], ...others.filter(filter).map(x => [x.id, x.label])];
@@ -1158,7 +1158,7 @@ Date of surgery">${esc(pasteTxt)}</textarea>
       <div style="grid-column:1/-1"><label class="f">Asked only when <span class="legend-note">(skip logic — greyed in Excel otherwise, “if …” in the CRF, branching logic in REDCap)</span></label><div class="row" style="gap:6px;flex-wrap:wrap">${(() => { const pw = whenParent(D, v), cands = others.filter(x => (x.type === 'yn' || x.type === 'cat') && x.cats.length);
         return `<select data-mbv="whenV" style="width:auto">${opt([['', '— always asked —'], ...cands.map(x => [x.id, x.label])], pw ? pw.id : '')}</select>${pw ? `<span>is</span><select data-mbv="whenC" style="width:auto">${opt(pw.cats.map(c => [c, c]), v.when.cat)}</select>` : ''}`; })()}</div></div>
       <div><label class="check" style="margin-top:6px"><input type="checkbox" data-mbv="required" ${v.required ? 'checked' : ''}><span>Required</span></label></div></div>
-      ${expectBox0(v)}<div class="row" style="gap:6px;margin-top:8px;align-items:center;flex-wrap:wrap"><button class="btn ${genPanel ? 'ghost' : 'primary'} small" type="button" data-mbgenpanel="1">🎲 Generate${genPanel ? ' ▾ (hide)' : ''}</button><span class="legend-note">${genPanel ? 'Expected values in each group and 🎲 Generate this variable are in the section below.' : 'Expected values in each group and 🎲 Generate this variable, in a section under these columns.'}</span></div>`;
+      ${expectBox0(v)}<div class="row" style="gap:6px;margin-top:8px;align-items:center;flex-wrap:wrap"><button class="btn ${genPanel ? 'ghost' : 'primary'} small" type="button" data-mbgenpanel="1">🎲 Generate${genPanel ? ' ▾ (hide)' : ''}</button><span class="legend-note">${genPanel ? '🎲 Generate this variable is in the section below.' : '🎲 Generate this variable (the values of each group, If rules, links, its results), in a section under these columns.'}</span></div>`;
   }
   // expected values (for the generator, phase 2): the same fields are in the generator
   // the unit conversions of a variable (by its library name)
@@ -1275,7 +1275,7 @@ Date of surgery">${esc(pasteTxt)}</textarea>
   function setArms(n) { const A = D.arms.filter(Boolean); if (n <= 1) { D.arms = []; return; } while (A.length < n) { let k = A.length, nm; do { nm = `Group ${String.fromCharCode(65 + k++)}`; } while (A.includes(nm)); A.push(nm); } D.arms = A.slice(0, n); if (D.nBy) D.nBy = D.nBy.slice(0, n); }
   async function onClick(e) {
     { const run = e.target.closest('[data-mbgenrun]'); if (run) { const out = document.querySelector(`[data-mbgenres="${run.dataset.mbgenrun}"]`); if (out) out.dataset.on = '1'; genRefresh(run.dataset.mbgenrun, false); return; } }
-    if (inGen(e)) { if (e.target.closest('.gen-embed') && e.target.closest('button')) { window.EasyGen.onClick(e); const vid = genVid(e); setTimeout(() => genRefresh(vid, true), 0); } return; }
+    if (inGen(e)) { if (e.target.closest('.gen-embed') && e.target.closest('button')) { window.EasyGen.onClick(e); const vid = genVid(e); setTimeout(() => genRefresh(vid, true, true), 0); } return; }
     { const vl = e.target.closest('[data-mbvislistgo]'); if (vl) { const inp = document.querySelector('[data-mbvislist]'); if (inp && setVisits(inp.value)) { save(); render(); toast(`${D.visits.length} visits`); } return; } }
     { const lg = e.target.closest('[data-mblistsgo], [data-mblistsex]'); if (lg) { const inp = document.querySelector('[data-mblists]'); const txt = lg.dataset.mblistsex !== undefined ? EX_LISTS : lg.dataset.mblistsgo === 'rows' ? rowsText() : inp ? inp.value : '';
       const ok = setLists(txt); if (ok) { save(); render(); toast(`${listsOf(D).length} list${listsOf(D).length === 1 ? '' : 's'}, ${D.visits.length} visits`); } else if (ok === false) toast('Type at least one list, e.g. Postoperative: PACU, 2h, 4h'); return; } }
@@ -1378,7 +1378,7 @@ Date of surgery">${esc(pasteTxt)}</textarea>
   }
   const inGen = e => e.target && e.target.closest && e.target.closest('.gen-embed, .gen-embed-res'), genVid = e => { const b = e.target.closest('[data-mbgenv]'); return b && b.dataset.mbgenv; };
   function onInput(e) {
-    if (inGen(e)) { if (e.target.closest('.gen-embed')) { window.EasyGen.onInput(e); const t0 = e.target; genRefresh(genVid(e), t0.tagName === 'SELECT' || t0.type === 'checkbox'); } return; }
+    if (inGen(e)) { if (e.target.closest('.gen-embed')) { window.EasyGen.onInput(e); const t0 = e.target, ch = t0.tagName === 'SELECT' || t0.type === 'checkbox'; genRefresh(genVid(e), ch, ch); } return; }
     const t = e.target, d = t.dataset, val = t.type === 'checkbox' ? t.checked : t.value;
     if (window.EasyBuilderExt && window.EasyBuilderExt.onInput && window.EasyBuilderExt.onInput(e, D)) return;
     if (t.id === 'mbPasteTxt') { pasteTxt = t.value; return; }
@@ -1448,7 +1448,7 @@ Date of surgery">${esc(pasteTxt)}</textarea>
     n.addEventListener('keydown', k => { if (k.key === 'Enter') { k.preventDefault(); end(true); } else if (k.key === 'Escape') { k.preventDefault(); end(false); } k.stopPropagation(); });
     n.addEventListener('click', k => k.stopPropagation()); n.addEventListener('blur', () => end(true), { once: true }); }
   function onChange(e) {
-    if (inGen(e)) { if (e.target.closest('.gen-embed')) genRefresh(genVid(e), true); return; }
+    if (inGen(e)) { if (e.target.closest('.gen-embed')) { const t0 = e.target; genRefresh(genVid(e), true, t0.tagName === 'SELECT' || t0.type === 'checkbox'); } return; }
     const t = e.target; if (window.EasyBuilderExt && window.EasyBuilderExt.onChange && window.EasyBuilderExt.onChange(e, D)) return;
     if (t.id === 'mbTpl' && t.value) { if (D.vars.length && !confirm('Replace the current design?')) { t.value = ''; return; } D = t.value === '__blank' ? blank() : fromTemplate(t.value); sel = null; tab = 'study'; save(); return render(); }
     if (t.id === 'mbMine' && t.value) { const all = ls.get('designs', {}); if (all[t.value] && (!D.vars.length || confirm(`Open “${t.value}” (the current design is replaced)?`))) { D = JSON.parse(JSON.stringify(all[t.value])); sel = null; save(); render(); } else t.value = ''; return; }
