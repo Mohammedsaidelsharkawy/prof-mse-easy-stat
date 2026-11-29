@@ -604,7 +604,7 @@
   function render0() {
     const w = $('#genWrap'); if (!w) return; const D = D0(), A = arms(D), k = K(D), gl = A.length >= 2 ? A : ['All patients'];
     if (!w.dataset.wired) { w.dataset.wired = 1; w.addEventListener('input', onInput); w.addEventListener('click', onClick);
-      w.addEventListener('change', e => { if (e.target.dataset && (e.target.dataset.gnarms || e.target.dataset.gvislist)) onInput(e); });
+      w.addEventListener('change', e => { if (e.target.dataset && (e.target.dataset.gnarms || e.target.dataset.gvislist || e.target.dataset.gmean)) onInput(e); });
       w.addEventListener('focusin', e => { const td = e.target.closest && e.target.closest('[data-gid][data-xc]'); if (td) td.dataset.was = td.textContent; });
       w.addEventListener('keydown', e => { const td = e.target.closest && e.target.closest('[data-gid][data-xc]'); if (!td) return; if (e.key === 'Enter') { e.preventDefault(); td.blur(); } if (e.key === 'Escape') { td.textContent = td.dataset.was || ''; td.blur(); } });
       w.addEventListener('focusout', e => { const td = e.target.closest && e.target.closest('[data-gid][data-xc]'); if (!td || td.textContent === td.dataset.was) return; if (caseEdit(td, D0())) { resStamp++; const y = scrollY; analyseOut(D0()); scrollTo(0, y); } });
@@ -753,6 +753,7 @@
   function varHead(D, v, card) {
     const e = expect(v), mode = v.type === 'num' ? modeOf(v) : '', R0 = G.rng[v.id] || {}, Lb = limits(v, 'both'), canSig = K(D) >= 2 || visitKeys(D, v).length > 1, si = sigInfo[v.id];
     const how = v.type === 'num' ? `<label class="gen-ctl">Generate by <select data-gmode="${v.id}">${opt([['msd', 'Mean & SD'], ['range', 'Min & Max'], ['both', 'Both (mean & SD within min–max)']], mode)}</select></label>
+      ${mode !== 'range' ? `<label class="gen-ctl" title="The expected mean of the variable (the same as in 🧱 Build): the groups and visits left empty use it">Mean <input type="number" step="any" data-gmean="${v.id}" value="${esc(e.mean ?? '')}" placeholder="mean" style="width:70px"></label>` : ''}
       ${mode !== 'range' ? `<label class="gen-ctl">SD <input type="number" step="any" min="0" data-gsd="${v.id}" value="${esc(G.sds[v.id] ?? '')}" placeholder="${esc(e.sd ?? '')}" style="width:64px"></label>` : ''}
       ${mode !== 'msd' ? `<label class="gen-ctl">${mode === 'range' ? 'Default min' : 'Min'} <input type="number" step="any" data-grng="${v.id}|lo" value="${esc(R0.lo ?? '')}" placeholder="${esc(Lb.lo ?? '')}" style="width:64px"></label><label class="gen-ctl">${mode === 'range' ? 'max' : 'Max'} <input type="number" step="any" data-grng="${v.id}|hi" value="${esc(R0.hi ?? '')}" placeholder="${esc(Lb.hi ?? '')}" style="width:64px"></label>` : ''}
       ${mode !== 'range' ? `<span class="legend-note">${e.dist === 'skewed' ? 'skewed' : 'normal'}</span>` : ''}` : `<span class="legend-note">${v.type === 'yn' || v.cats.length === 2 ? `% ${esc(v.cats[0])}` : `% of ${esc(v.cats.join(' / '))}`}</span>`;
@@ -1178,6 +1179,7 @@
     if (d.gtp) { if (val === '') set(d.gtp, ''); else { const p = Math.max(0, Math.min(100, +val)); set(d.gtp, [p, 100 - p]); } save(); return live(D0()); }
     if (d.gtc) { const ps = String(val).split(/[ ,;/]+/).map(Number).filter(x => isFinite(x)); set(d.gtc, ps.length ? ps : ''); save(); return live(D0()); }
     if (d.gsd) { G.sds[d.gsd] = val; save(); return live(D0()); }
+    if (d.gmean) { const v = D0().vars.find(x => x.id === d.gmean); if (v) { v.expect = v.expect || {}; v.expect.mean = val === '' ? '' : +val; B.save(); } save(); if (e.type === 'change') render(); return live(D0()); }
     if (d.gsdt) { const [id, g, key] = d.gsdt.split('|'); ((G.sdt[id] = G.sdt[id] || {})[g] = G.sdt[id][g] || {})[key] = val === '' ? '' : +val; save(); return live(D0()); }
     if (d.gmiss) { G.miss[d.gmiss] = val; save(); return live(D0()); }
     if (d.gtitle) { D0().title = val; B.save(); return; } // one study title: Build, Generate, the file names and the project in Analyse
