@@ -250,6 +250,10 @@ This writes `Prof_MSE_Easy_Stat.html` at the repository root.
 
 ## Newest additions
 
+**Calculated variable significant while its variables keep theirs**: with *Significant / Not significant* chosen for a calculated variable (e.g. BMI), **keep the significance of Weight and Height** moves them only a little, in the directions that move BMI, and draws them again until BMI is as asked while Weight and Height stay significant or not as they were (or as asked for them). The card of a calculated variable also has **🎲 Redraw** (its variables drawn again) and **its variables exactly as entered**.
+
+**Drawn or exactly the entered values, per variable**: each variable of 🎲 Generate has **exactly the entered values** (the tables show exactly the mean and SD, or the %, entered — values rescaled after drawing) beside **🎲 Redraw** (another random draw); unchecked, the setting for every variable applies.
+
 **Calculated variables in ▦ Each variable with its results, significant or not**: in 🎲 Generate the data a calculated variable (e.g. BMI) has its card among the others, in the order of the design (and its row in the table), with its output and results; **Difference between groups: Significant / Not significant** draws its variables again (e.g. weight moved apart between the groups, or weight and height alike in every group and redrawn) until the P value asked is reached, shown with ✓. Also in 🎲 Generate this variable in Build.
 
 **Round to any number**: in 🎲 Generate (and 🎲 Generate this variable in Build), **Round to** takes any number — e.g. 3 (3, 6, 9 …), 0.25 (quarters), 25 — with suggestions (0.1 … 100); empty: the decimals of the design.

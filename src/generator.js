@@ -13,7 +13,7 @@
     clus: { on: false, n: 8, icc: 0.05, v: '' }, sw: { on: false, v: '', ind: '', eff: 0, trend: 0, icc: 0.05 }, xo: { on: false, v: '', seq: '', eff: 0, period: 0, carry: 0, r: 0.6 }, ni: { v: '', margin: '', better: 'higher', scen: 'noninf' },
     quirk: { season: 0, weekday: false, device: 0, deviceAt: 50, v: '', roundSite: '', roundTo: 5 } });
   let G = { ...defaults(), ...ls.get('settings', {}) }, last = null, powerOut = '', resKey = '', resOut = null, liveT = 0;
-  G.res = { ...defaults().res, ...(G.res || {}) }; ['mode', 'rng', 'rt', 'sig', 'vseed', 'dist', 'round', 'subg', 'more'].forEach(k => { G[k] = G[k] || {}; }); G.curve = { from: '', to: '', reps: 100, ...(G.curve || {}) }; G.pack = { n: 10, ...(G.pack || {}) }; G.missType = G.missType || 'mcar';
+  G.res = { ...defaults().res, ...(G.res || {}) }; ['mode', 'rng', 'rt', 'sig', 'vseed', 'dist', 'round', 'subg', 'more', 'exactV', 'calcKeep'].forEach(k => { G[k] = G[k] || {}; }); G.curve = { from: '', to: '', reps: 100, ...(G.curve || {}) }; G.pack = { n: 10, ...(G.pack || {}) }; G.missType = G.missType || 'mcar';
   { const d0 = defaults(); ['zpct', 'slope', 'alpha', 'risk', 'reg', 'sdt', 'ordOR'].forEach(k => { G[k] = G[k] || {}; }); ['tte', 'conf', 'diag', 'agree', 'recruit', 'dev', 'err', 'oper', 'match', 'ex', 'clus', 'sw', 'xo', 'ni', 'quirk'].forEach(k => { G[k] = { ...d0[k], ...(G[k] || {}) }; }); if (G.freeText === undefined) G.freeText = true; }
   let lastConsort = null, lastErrors = [], devKeep = new Set(); G.power = { test: 'auto', multi: [], adj: 'none', ...G.power }; G.interim = { looks: 2, ...(G.interim || {}) };
   // settings kept from an earlier version: the old defaults of missing values (2%) and dropouts (5%) become 0
@@ -288,7 +288,7 @@
       P.forEach(p => { const T = p.vals[tv.id] = p.vals[tv.id] || {}, keys = atKeys(D, r.then.at, Object.keys(T).length ? Object.keys(T) : visitKeys(D, tv));
         keys.forEach(key => { const m = meets(p, key); if (m) return put(T, key, r.then, kind); if (ek && m === false) put(T, key, r.else, ek); }); }); }); }
   function exactMatch(D, P, opt) { const rx = B.prng(((+opt.seed || +G.seed || 1) + 61001) >>> 0), k = K(D), skip = specialIds();
-    D.vars.forEach(v => { if (!['num', 'yn', 'cat'].includes(v.type) || skip.has(v.id) || GX('dist', v) === 'poisson' || GX('dist', v) === 'negbin') return;
+    D.vars.forEach(v => { if (!['num', 'yn', 'cat'].includes(v.type) || skip.has(v.id) || GX('dist', v) === 'poisson' || GX('dist', v) === 'negbin' || !exOf(v)) return;
       visitKeys(D, v).forEach(key => { for (let g = 0; g < k; g++) { const ps = P.filter(p => p.g === g && p.vals[v.id] && p.vals[v.id][key] != null && p.vals[v.id][key] !== ''); if (ps.length < 2) continue;
         if (v.type === 'num') { const np = numParams(v, g, key), xs = ps.map(p => +p.vals[v.id][key]), m = xs.reduce((a, b) => a + b, 0) / xs.length, sd = Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / (xs.length - 1)); if (!(sd > 0)) continue;
           const dd = decOf(v, np.sd), u = 10 ** -dd, raw = xs.map(x0 => np.m + (x0 - m) * np.sd / sd), ys = raw.map(x0 => +x0.toFixed(dd));
@@ -388,6 +388,20 @@
       const f = v.formula, ins = [f.a, f.b, ...(f.list || [])].map(id => D.vars.find(x => x.id === id)).filter(x => x && x.type === 'num'); let p = pOf(out);
       if (!ins.length || !isFinite(p) || ok(p)) { CI[v.id] = { p, ok: isFinite(p) && ok(p), key, want, calc: true }; return; }
       const keepT = JSON.stringify(G.targets), keepS = JSON.stringify(G.vseed), k = K(D), src = ins[0];
+      if (G.calcKeep[v.id]) { const first = (o, kk) => (o || {})[kk] ?? (o || {}).once ?? Object.values(o || {})[0];
+        const st0 = ins.map(x => { const kx = sigKey(D, x), w = GX('sig', x); return { x, kx, want: w || (pTest(D, x, kx, out) < 0.05 ? 'sig' : 'ns'), sd: sdOf(x), base: visitKeys(D, x).map(kk => [kk, [...Array(k)].map((_, g) => target(x, g, kk))]) }; });
+        const keepOk = Q => st0.every(o => { const q = pTest(D, o.x, o.kx, Q); return !isFinite(q) || (o.want === 'sig' ? q < 0.05 : !(q < 0.05)); });
+        // the direction of each variable on the calculated one (its correlation across the patients)
+        st0.forEach(o => { const xy = out.map(pp => [+first(pp.vals[o.x.id], key), +first(pp.vals[v.id], key)]).filter(([a, b]) => isFinite(a) && isFinite(b)), mx = xy.reduce((a, c) => a + c[0], 0) / (xy.length || 1), my = xy.reduce((a, c) => a + c[1], 0) / (xy.length || 1);
+          o.dir = Math.sign(xy.reduce((a, c) => a + (c[0] - mx) * (c[1] - my), 0)) || 1; });
+        const cm = g => { const xs = out.filter(pp => pp.g === g).map(pp => +first(pp.vals[v.id], key)).filter(isFinite); return xs.reduce((a, c) => a + c, 0) / (xs.length || 1); }, sgn = want === 'sig' ? (cm(k - 1) >= cm(0) ? 1 : -1) : -(Math.sign(cm(k - 1) - cm(0)) || 1);
+        let done = ok(p) && keepOk(out), best = null;
+        try { for (let t = 0; t <= 20 && !done; t++) for (let r = 0; r <= 3 && !done; r++) { if (!t && !r) continue;
+            st0.forEach(o => { const T = G.targets[o.x.id] = JSON.parse(JSON.stringify((JSON.parse(keepT) || {})[o.x.id] || {})); o.base.forEach(([kk, ms]) => ms.forEach((m, g) => { (T[g] = T[g] || {})[kk] = +(m + sgn * o.dir * 0.08 * t * o.sd * g / (k - 1)).toFixed(3); }));
+              G.vseed[o.x.id] = (+JSON.parse(keepS)[o.x.id] || 0) + (r ? 300 + 7 * t + r : 0); });
+            const Q = generate0(D, { ...opt, noCalcSig: true }), q = pOf(Q); if (ok(q) && keepOk(Q)) { out = Q; p = q; done = true; } else if (!best && ok(q)) best = [Q, q]; } }
+        finally { G.targets = JSON.parse(keepT); G.vseed = JSON.parse(keepS); }
+        CI[v.id] = { p, ok: done, key, want, calc: true, kept: done, by: ins.map(x => x.label) }; return; }
       try { if (want === 'sig') { // the first variable of the formula moved apart between the groups, a little more each time
           const sd = sdOf(src), base = visitKeys(D, src).map(kk => [kk, [...Array(k)].map((_, g) => target(src, g, kk))]);
           for (let t = 1; t <= 24 && !ok(p); t++) { const T = G.targets[src.id] = JSON.parse(JSON.stringify((JSON.parse(keepT) || {})[src.id] || {}));
@@ -471,7 +485,7 @@
     P.forEach((p, i) => { p.__cl = clOf(i); });
     if (opt.stage1) return P;
     adjust(D, P, opt);
-    if (G.exact && !opt.plain) exactMatch(D, P, opt);
+    if ((G.exact || Object.values(G.exactV || {}).some(Boolean)) && !opt.plain) exactMatch(D, P, opt);
     { const made = new Set((G.corr || []).filter(c => c.how && c.how !== 'corr' && c.a && c.b).map(c => c.b)); applyIfs(D, P, opt, r => !made.has(r.then.v)); deriveLinks(D, P, opt); applyIfs(D, P, opt, r => made.has(r.then.v)); } // rules on the sources first, then the variables made from them, then the rules on those
     // round 18: rules on the generated values (sex and age differences, clinical profiles, real columns kept)
     if (window.EasyGenHooks && !opt.plain) window.EasyGenHooks.forEach(h => { try { h(D, P, opt); } catch (e) { console.error(e); } });
@@ -798,6 +812,7 @@
       <button class="btn ghost small" type="button" data-gifadd="${v.id}" title="If another variable has a value (e.g. Diabetes = Yes, Age ≥ 60), then this variable is set, drawn from a mean ± SD, changed, given a category in a % of patients, or left empty">＋ If…</button>
       <label class="gen-ctl">missing % <input type="number" min="0" max="100" step="any" data-gmiss="${v.id}" value="${esc(GX('miss', v) ?? '')}" placeholder="${esc(G.missAll)}" style="width:54px"></label>
       
+      <label class="gen-ctl" title="Checked: the tables show exactly the values entered for this variable (mean and SD, or %) — the values are rescaled after drawing. Unchecked: drawn at random around them (🎲 Redraw for another draw)."><input type="checkbox" data-gexact="${v.id}" ${exOf(v) ? 'checked' : ''}> exactly the entered values</label>
       <button class="btn ghost small" type="button" data-gre="${v.id}" title="Draw this variable again (the others stay as they are)">🎲 Redraw${+G.vseed[v.id] ? ` (${G.vseed[v.id]})` : ''}</button>${+G.vseed[v.id] ? `<button class="btn ghost small" type="button" data-greset="${v.id}" title="Back to the first draw">↺</button>` : ''}</span></div>${tail}${moreOpen(v) ? morePanel(D, v) : ''}`;
   }
   // open when asked, or by default while every option is shown (html.r21-all); a closed one stays closed
@@ -839,8 +854,13 @@
         return `<div class="gen-cell" title="The calculated values of this group (n = ${nums.length}): mean ± SD, and min – max">${lbl}<b>${m.toFixed(d)}</b> ± ${sd.toFixed(d)} <span class="legend-note">(${Math.min(...nums)} – ${Math.max(...nums)}, n ${nums.length})</span></div>`; }
       const cnt = {}; xs.forEach(x => { cnt[x] = (cnt[x] || 0) + 1; }); return `<div class="gen-cell">${lbl}${Object.entries(cnt).map(([c, n]) => `${esc(c)} <b>${Math.round(100 * n / xs.length)}%</b>`).join(' · ')} <span class="legend-note">(n ${xs.length})</span></div>`; }).join(''); }
   const calcHead = (D, v) => `<div class="gen-vhead"><b>${esc(v.label)}</b>${v.unit ? ` <span class="legend-note">(${esc(v.unit)})</span>` : ''} <span class="chip">🧮 calculated</span>
-    ${K(D) >= 2 ? `<label class="gen-ctl" title="Its variables (${esc(calcIns(D, v).join(', ') || '—')}) are drawn again until the calculated variable is (or is not) significantly different between the groups">Difference between groups <select data-gsig="${v.id}">${opt([['', 'As it comes'], ['sig', 'Significant'], ['ns', 'Not significant']], GX('sig', v) || '')}</select></label><span class="gen-sigout" data-gsigout="${v.id}">${sigBadge(D, v, sigInfo[v.id])}</span>` : ''}
+    ${K(D) >= 2 ? `<label class="gen-ctl" title="Its variables (${esc(calcIns(D, v).join(', ') || '—')}) are drawn again until the calculated variable is (or is not) significantly different between the groups">Difference between groups <select data-gsig="${v.id}">${opt([['', 'As it comes'], ['sig', 'Significant'], ['ns', 'Not significant']], GX('sig', v) || '')}</select></label><span class="gen-sigout" data-gsigout="${v.id}">${sigBadge(D, v, sigInfo[v.id])}</span>
+      ${GX('sig', v) ? `<label class="gen-ctl" title="The significance of ${esc(calcIns(D, v).join(' and '))} between the groups stays as it is (or as asked for them): they are moved only a little, in the directions that move ${esc(v.label)}, and drawn again until both hold"><input type="checkbox" data-gckeep="${v.id}" ${G.calcKeep[v.id] ? 'checked' : ''}> keep the significance of ${esc(calcIns(D, v).join(' and '))}</label>` : ''}` : ''}
+    <button class="btn ghost small" type="button" data-gcre="${v.id}" title="Draw its variables (${esc(calcIns(D, v).join(', '))}) again">🎲 Redraw</button>
+    <label class="gen-ctl" title="${esc(calcIns(D, v).join(', '))}: the tables show exactly the values entered (mean, SD, %)"><input type="checkbox" data-gcexact="${v.id}" ${calcInsV(D, v).length && calcInsV(D, v).every(x => exOf(x)) ? 'checked' : ''}> its variables exactly as entered</label>
     <br><span class="legend-note">${esc(calcFormula(D, v))} — its output on the simulated patients (not drawn: it follows its variables${GX('sig', v) ? `; ${esc(calcIns(D, v).join(', '))} drawn again for the difference asked` : ''})</span></div>`;
+  const calcInsV = (D, v) => { const f = v.formula || {}; return [f.a, f.b, ...(f.list || [])].map(id => D.vars.find(x => x.id === id)).filter(x => x && ['num', 'yn', 'cat'].includes(x.type)); };
+  const exOf = v => G.exactV[v.id] !== undefined ? !!G.exactV[v.id] : !!G.exact;
   const calcIns = (D, v) => { const f = v.formula || {}; return [f.a, f.b, ...(f.list || [])].map(id => D.vars.find(x => x.id === id)).filter(x => x && x.type === 'num').map(x => x.label); };
   // the targets: one table of every variable, or a card per variable with its results
   function targetsHtml(D, vs, gl, block, calcs = []) {
@@ -1180,6 +1200,7 @@
         pts.push([ns[i], powerAt(D, ns[i], reps)]); out.innerHTML = `<p class="legend-note">Simulating… ${i + 1} of ${ns.length}</p>`; setTimeout(() => step(i + 1), 20); };
       setTimeout(() => step(0), 20); return; }
     if (b.dataset.gview) { G.view = b.dataset.gview; save(); return render(); }
+    if (b.dataset.gcre) { const v = D.vars.find(x => x.id === b.dataset.gcre); if (v) calcInsV(D, v).forEach(x => { G.vseed[x.id] = (+G.vseed[x.id] || 0) + 1; }); save(); try { last = generate(D); resStamp++; } catch (err) { console.error(err); } return render(); }
     if (b.dataset.gre || b.dataset.greset) { const id = b.dataset.gre || b.dataset.greset; if (b.dataset.gre) G.vseed[id] = (+G.vseed[id] || 0) + 1; else delete G.vseed[id]; save();
       try { last = generate(D); resStamp++; } catch (err) { console.error(err); toast('Could not generate: ' + err.message); } render(); const v = D.vars.find(x => x.id === id); if (v) toast(`${v.label}: ${b.dataset.gre ? 'drawn again' : 'back to its first draw'}`); return; }
     if (b.dataset.gtab === 'build') return B.setPhase('build');
@@ -1217,6 +1238,10 @@
     if (d.gcv) { G.curve[d.gcv] = val; save(); return; }
     if (d.geff || d.gpat || d.gpatby) return;
     if (d.gmode) { G.mode[d.gmode] = val; save(); if (last) { try { last = generate(D0()); resStamp++; } catch (err) { console.error(err); } } const y0 = scrollY; render(); scrollTo(0, y0); requestAnimationFrame(() => scrollTo(0, y0)); return; }
+    if (d.gexact !== undefined || d.gcexact !== undefined || d.gckeep !== undefined) { const D = D0();
+      if (d.gexact !== undefined) G.exactV[d.gexact] = !!t.checked; if (d.gckeep !== undefined) G.calcKeep[d.gckeep] = !!t.checked;
+      if (d.gcexact !== undefined) { const v = D.vars.find(x => x.id === d.gcexact); if (v) calcInsV(D, v).forEach(x => { G.exactV[x.id] = !!t.checked; }); }
+      save(); try { last = generate(D); resStamp++; } catch (err) { console.error(err); } return render(); }
     if (d.gsig !== undefined) { if (val) G.sig[d.gsig] = val; else delete G.sig[d.gsig]; save(); if (last) { try { last = generate(D0()); resStamp++; } catch (err) { console.error(err); } } return render(); }
     if (d.grng) { const [id, k] = d.grng.split('|'); (G.rng[id] = G.rng[id] || {})[k] = val === '' ? '' : +val; save(); return live(D0()); }
     if (d.grt) { const [id, g, key, k] = d.grt.split('|'); (((G.rt[id] = G.rt[id] || {})[g] = G.rt[id][g] || {})[key] = G.rt[id][g][key] || {})[k] = val === '' ? '' : +val; save(); return live(D0()); }
