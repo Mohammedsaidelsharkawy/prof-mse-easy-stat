@@ -39,6 +39,14 @@
   const atKeys = (D, at, keys) => { if (!at) return keys; const id = k => k === 'once' ? D.visits[0] && D.visits[0].id : k;
     return String(at).startsWith('list:') ? keys.filter(k => ((D.visits.find(x => x.id === id(k)) || {}).list || '') === String(at).slice(5)) : keys.filter(k => id(k) === at); };
   const atOpts = (D, every) => [['', every], ...(B.listsOf ? B.listsOf(D) : []).map(l => ['list:' + l, `at all of “${l}”`]), ...D.visits.map(x => [x.id, `at ${x.name}`])];
+  const hoursOf = x => { if (!x) return null; const nm = String(x.name).toLowerCase(), li = String(x.list || '').toLowerCase(); if (/pre|intra|baseline|before/.test(li) || /baseline|pre-?op|before|induction|intra/.test(nm)) return null;
+    if (/pacu|recovery|arrival/.test(nm)) return 0.5; let m = nm.match(/(\d+(?:\.\d+)?)\s*(?:h|hr|hrs|hours?)\b/); if (m) return +m[1]; m = nm.match(/(\d+(?:\.\d+)?)\s*min/); if (m) return +m[1] / 60;
+    m = nm.match(/(?:day|d)\s*(\d+)|(\d+)\s*(?:days?|d)\b/); if (m) return 24 * +(m[1] || m[2]); return null; };
+  // the default link: Time to first rescue analgesia → the pain score (NRS, VAS …) high at that time (and lower before it)
+  const isRescue = v => v && ['num', 'calc'].includes(v.type) && /rescue/i.test(v.label) && /time|duration|interval/i.test(v.label);
+  const isPain = (D, v) => v && v.type === 'num' && /\b(nrs|vas|vrs|pain)\b/i.test(v.label) && (v.visits || []).filter(id => hoursOf(D.visits.find(x => x.id === id)) !== null).length >= 2;
+  function autoLinks(D) { if (G.noAutoRescue || !D || !D.vars) return; const a = D.vars.find(isRescue), b = D.vars.find(v => isPain(D, v)); if (!a || !b) return;
+    if ((G.corr || []).some(c => c.how === 'rescue' && D.vars.some(v => v.id === c.a) && D.vars.some(v => v.id === c.b))) return; (G.corr = G.corr || []).push({ a: a.id, b: b.id, how: 'rescue', lo: 4, hi: 8, before: true, auto: true }); }
   const visitName = (D, key) => key === 'once' ? '' : (D.visits.find(x => x.id === key) || {}).name || key;
   const expect = v => v.expect && Object.keys(v.expect).length ? v.expect : B.expectOf(v.label, v.type, v.cats);
   // the target of a variable for a group at a visit: a mean (numbers) or the % of each category
@@ -204,6 +212,14 @@
   function deriveLinks(D, P, opt) { const L = (G.corr || []).filter(c => c.how && c.how !== 'corr' && c.a && c.b && c.a !== c.b); if (!L.length) return;
     const rs = B.prng(((+opt.seed || +G.seed || 1) + 73003) >>> 0), nz = () => { let u = 0; while (!u) u = rs(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rs()); };
     L.forEach(c => { const va = D.vars.find(v => v.id === c.a), vb = D.vars.find(v => v.id === c.b); if (!va || !vb || !['num', 'calc'].includes(va.type) || vb.type !== 'num') return;
+      if (c.how === 'rescue') { const dec = decOf(vb, +(expect(vb).sd) || 1), lo = c.lo === '' || c.lo === undefined ? 4 : +c.lo, hi = c.hi === '' || c.hi === undefined ? 8 : Math.max(lo, +c.hi), un = String(va.unit || 'h').toLowerCase(), f = /min/.test(un) ? 1 / 60 : /day/.test(un) ? 24 : 1;
+        const fl = vb.min !== '' && vb.min !== undefined && isFinite(+vb.min) ? +vb.min : 0;
+        P.forEach(p => { const A = p.vals[va.id] || {}, Bv = p.vals[vb.id] || {}, T = +(A.once ?? A[D.visits[0] && D.visits[0].id] ?? Object.values(A)[0]); if (A.once === null || !isFinite(T) || T === null) return;
+          const ks = Object.keys(Bv).map(k => [k, hoursOf(D.visits.find(x => x.id === k))]).filter(([, h]) => h !== null), t = T * f; if (!ks.length || t > Math.max(...ks.map(x => x[1])) * 1.25 + 1) return;
+          let at = ks[0]; ks.forEach(x => { if (Math.abs(x[1] - t) < Math.abs(at[1] - t)) at = x; });
+          if (Bv[at[0]] !== null) Bv[at[0]] = +(lo + (hi - lo) * rs()).toFixed(dec);
+          if (c.before !== false) ks.forEach(([k, h]) => { if (h < at[1] && Bv[k] !== null && Bv[k] !== undefined && +Bv[k] >= lo) Bv[k] = +Math.max(fl, lo - 0.5 - rs() * Math.min(3, lo - fl)).toFixed(dec); }); });
+        return; }
       const sd0 = +(expect(vb).sd) || 1, dec = decOf(vb, sd0), lo = vb.min !== '' && vb.min !== undefined && isFinite(+vb.min) ? +vb.min : -Infinity, hi = vb.max !== '' && vb.max !== undefined && isFinite(+vb.max) ? +vb.max : Infinity;
       P.forEach(p => { const A = p.vals[va.id] || {}, Bv = p.vals[vb.id] = p.vals[vb.id] || {}, keys = atKeys(D, c.at, Object.keys(Bv).length ? Object.keys(Bv) : visitKeys(D, vb)), q = linkPar(c, p.g);
         keys.forEach(k => { if (Bv[k] === null && Object.prototype.hasOwnProperty.call(Bv, k)) return; // a missing value stays missing
@@ -219,16 +235,18 @@
     const warn = der && va && vb && (!num.includes(va.type) || vb.type !== 'num') ? '<span class="legend-note" style="color:var(--bad)">both must be numbers</span>' : '';
     return `<div class="gen-link" style="margin:6px 0;padding:6px 8px;border:1px solid var(--line);border-radius:8px"><div class="row" style="gap:6px;flex-wrap:wrap;align-items:center">
       <select data-gc="${i}|a" style="width:auto">${opt([['', '—'], ...vs.map(v => [v.id, v.label])], c.a)}</select>
-      <select data-gc="${i}|how" style="width:auto" title="How the two go together">${opt([['corr', 'correlated with (r)'], ['mul', '→ makes (× a number)'], ['div', '→ makes (÷ a number)'], ['inc', '→ makes (+ a change)'], ['dec', '→ makes (− a change)']], how)}</select>
+      <select data-gc="${i}|how" style="width:auto" title="How the two go together">${opt([['corr', 'correlated with (r)'], ['mul', '→ makes (× a number)'], ['div', '→ makes (÷ a number)'], ['inc', '→ makes (+ a change)'], ['dec', '→ makes (− a change)'], ['rescue', '→ time when (pain score) is high']], how)}</select>
       <select data-gc="${i}|b" style="width:auto">${opt([['', '—'], ...vs.map(v => [v.id, v.label])], c.b)}</select>
       ${der ? '' : `<span>r =</span><input type="number" min="-0.95" max="0.95" step="0.05" data-gc="${i}|r" value="${esc(c.r)}" style="width:80px">`}
+      ${how === 'rescue' ? `<span>high: from</span>${ni('lo', c.lo ?? 4, '4', 56)}<span>to</span>${ni('hi', c.hi ?? 8, '8', 56)}<label class="check" style="margin:0"><input type="checkbox" data-gc="${i}|before" ${c.before !== false ? 'checked' : ''}><span>lower before it</span></label>` : ''}
       ${der && (how === 'inc' || how === 'dec') ? `<select data-gc="${i}|diffAs" style="width:auto">${opt([['range', 'change between two values'], ['mean', 'change as mean ± SD']], c.diffAs || 'range')}</select>` : ''}
-      ${der && !byG ? pars('', c) : ''}
-      ${der && D.visits.length > 1 ? `<select data-gc="${i}|at" style="width:auto" title="The visits of ${esc(vb ? vb.label : 'the second variable')} that are made from the first (the others keep their own expected values)">${opt(atOpts(D, 'at every visit'), c.at || '')}</select>` : ''}
-      ${der && A.length >= 2 ? `<label class="check" style="margin:0"><input type="checkbox" data-gc="${i}|byGroup" ${c.byGroup ? 'checked' : ''}><span>different in each group</span></label>` : ''}
+      ${der && !byG && how !== 'rescue' ? pars('', c) : ''}
+      ${der && how !== 'rescue' && D.visits.length > 1 ? `<select data-gc="${i}|at" style="width:auto" title="The visits of ${esc(vb ? vb.label : 'the second variable')} that are made from the first (the others keep their own expected values)">${opt(atOpts(D, 'at every visit'), c.at || '')}</select>` : ''}
+      ${der && how !== 'rescue' && A.length >= 2 ? `<label class="check" style="margin:0"><input type="checkbox" data-gc="${i}|byGroup" ${c.byGroup ? 'checked' : ''}><span>different in each group</span></label>` : ''}
       ${warn}<span class="spacer"></span><button class="btn ghost small" type="button" data-gcdel="${i}">✕</button></div>
       ${byG ? `<div class="row" style="gap:10px;flex-wrap:wrap;margin-top:4px">${A.map((a, g) => `<span class="row" style="gap:4px;align-items:center"><b>${esc(a)}</b>${pars(`G.${g}.`, (c.G || {})[g] || {})}</span>`).join('')}</div>` : ''}
-      ${der && va && vb ? `<div class="legend-note" style="margin-top:2px">${esc(vb.label)} = ${esc(va.label)} ${how === 'mul' ? '×' : how === 'div' ? '÷' : how === 'inc' ? '+' : '−'} ${how === 'mul' || how === 'div' ? 'the number' : c.diffAs === 'mean' ? 'a change drawn from the mean ± SD' : 'a change drawn evenly between the two values'}${byG ? ' of each group' : ''}, ${c.at ? (String(c.at).startsWith('list:') ? `at all the visits of “${esc(String(c.at).slice(5))}”` : `at ${esc(visitName(D, c.at))}`) : 'at each visit'}; its own expected values are replaced, a missing ${esc(va.label)} gives a missing ${esc(vb.label)}.</div>` : ''}</div>`; }
+      ${how === 'rescue' && va && vb ? `<div class="legend-note" style="margin-top:2px">Each patient's ${esc(vb.label)} is high (${esc(c.lo ?? 4)}–${esc(c.hi ?? 8)}) at the visit nearest their ${esc(va.label)} (e.g. 4 → the 4h visit)${c.before !== false ? `, and below ${esc(c.lo ?? 4)} at the visits before it` : ''}; the other visits keep their own expected values.${c.auto ? ' <b>Set by default</b> — ✕ to remove it.' : ''}</div>` : ''}
+      ${der && how !== 'rescue' && va && vb ? `<div class="legend-note" style="margin-top:2px">${esc(vb.label)} = ${esc(va.label)} ${how === 'mul' ? '×' : how === 'div' ? '÷' : how === 'inc' ? '+' : '−'} ${how === 'mul' || how === 'div' ? 'the number' : c.diffAs === 'mean' ? 'a change drawn from the mean ± SD' : 'a change drawn evenly between the two values'}${byG ? ' of each group' : ''}, ${c.at ? (String(c.at).startsWith('list:') ? `at all the visits of “${esc(String(c.at).slice(5))}”` : `at ${esc(visitName(D, c.at))}`) : 'at each visit'}; its own expected values are replaced, a missing ${esc(va.label)} gives a missing ${esc(vb.label)}.</div>` : ''}</div>`; }
   // If … then …: one rule (its condition and its result), edited in the section or in the card of its variable
   function ifRow(D, r, i) { const vs = D.vars.filter(x => ['num', 'calc', 'yn', 'cat', 'date'].includes(x.type)), arm = arms(D), cv = r.if.v === '__group' ? { type: 'cat', cats: arm } : D.vars.find(x => x.id === r.if.v), tv = D.vars.find(x => x.id === r.then.v), num = cv && ['num', 'calc'].includes(cv.type), tnum = tv && ['num', 'calc'].includes(tv.type);
     const ni = (k, val, ph, w = 64) => `<input type="number" step="any" data-gif="${i}|${k}" value="${esc(val ?? '')}" placeholder="${esc(ph)}" style="width:${w}px">`;
@@ -356,6 +374,7 @@
     const VJ = G.vjit || {}; if (+VJ.sd > 0 || +VJ.late > 0) { const dv = D.vars.filter(v => v.type === 'date' && visitKeys(D, v).length > 1); P.forEach(p => dv.forEach(v => { const o = p.vals[v.id]; if (!o) return; visitKeys(D, v).slice(1).forEach(k2 => { if (!o[k2]) return; let sh = Math.round(nz() * (+VJ.sd || 0)); if (rq() * 100 < (+VJ.late || 0)) sh += Math.round(7 + rq() * 21); if (sh) o[k2] = new Date(Date.parse(o[k2]) + sh * 864e5).toISOString().slice(0, 10); }); })); }
     if (!opt.plain) dInfo = info; }
   function generate(D, opt = {}) {
+    if (!opt.plain) autoLinks(D);
     if (!opt.stage1 && !opt.plain) SIG = sigTargets(D); else if (opt.plain) SIG = {};
     const rnd = B.prng((+opt.seed || +G.seed || 1) >>> 0), norm = () => { let u = 0; while (!u) u = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rnd()); };
     const NB = groupNs(D), n = Math.max(2, nTot(D)), A = arms(D), k = K(D), rho = Math.min(0.95, Math.max(0, +G.visitR || 0));
@@ -615,7 +634,7 @@
       ${targetsHtml(D, vs, gl, block)}
       ${dates.length || calcs.length ? `<p class="legend-note">${dates.length ? `Dates (${esc(dates.map(v => v.label).join(', '))}) follow each other from the day of enrolment (study start <input type="date" data-g="start" value="${esc(G.start)}"> over <input type="number" min="1" data-g="span" value="${esc(G.span)}" style="width:70px"> days); the days between them are set in the design. ` : ''}${calcs.length ? `Calculated columns (${esc(calcs.map(v => v.label).join(', '))}) are computed.` : ''}</p>` : ''}
       <h3>Links between variables</h3><p class="legend-note">A correlation between two variables (e.g. age and systolic BP 0.4; diabetes with HbA1c 0.6: a higher value goes with more “Yes”).</p>
-      ${(G.corr || []).map((c, i) => linkRow(D, vs, c, i)).join('')}
+      ${(autoLinks(D), (G.corr || []).map((c, i) => linkRow(D, vs, c, i)).join(''))}
       <button class="btn ghost small" type="button" id="genCorrAdd">+ Link</button>
       <h3>If … then …</h3><p class="legend-note">Rules on the drawn values, in order: if a variable has a value (Diabetes = Yes, Age ≥ 60, Group = Control), then another is set, drawn from a mean ± SD, changed (+ or ×), given a category in a % of these patients, or left empty — at each visit.</p>
       ${(G.ifs || []).map((r, i) => ifRow(D, r, i)).join('')}
@@ -738,7 +757,7 @@
       ${mode !== 'msd' ? `<label class="gen-ctl">${mode === 'range' ? 'Default min' : 'Min'} <input type="number" step="any" data-grng="${v.id}|lo" value="${esc(R0.lo ?? '')}" placeholder="${esc(Lb.lo ?? '')}" style="width:64px"></label><label class="gen-ctl">${mode === 'range' ? 'max' : 'Max'} <input type="number" step="any" data-grng="${v.id}|hi" value="${esc(R0.hi ?? '')}" placeholder="${esc(Lb.hi ?? '')}" style="width:64px"></label>` : ''}
       ${mode !== 'range' ? `<span class="legend-note">${e.dist === 'skewed' ? 'skewed' : 'normal'}</span>` : ''}` : `<span class="legend-note">${v.type === 'yn' || v.cats.length === 2 ? `% ${esc(v.cats[0])}` : `% of ${esc(v.cats.join(' / '))}`}</span>`;
     const sig = canSig ? `<label class="gen-ctl">${K(D) >= 2 ? 'Difference between groups' : 'Change over the visits'} <select data-gsig="${v.id}">${opt([['', 'As typed'], ['sig', 'Significant'], ['ns', 'Not significant']], GX('sig', v) || '')}</select></label><span class="gen-sigout" data-gsigout="${v.id}">${sigBadge(D, v, si)}</span>` : '';
-    const linkI = (G.corr || []).findIndex(c => c.b === v.id && c.how && c.how !== 'corr'), srcs = D.vars.filter(x => x.id !== v.id && ['num', 'calc'].includes(x.type));
+    const linkI = (G.corr || []).findIndex(c => c.b === v.id && c.how && c.how !== 'corr' && c.how !== 'rescue'), srcs = D.vars.filter(x => x.id !== v.id && ['num', 'calc'].includes(x.type));
     const from = v.type === 'num' && srcs.length ? `<label class="gen-ctl" title="Drawn by the generator, or made from another variable (× ÷ + − a change)">Values <select data-gfrom="${v.id}" style="width:auto">${opt([['', 'drawn by the generator'], ...srcs.map(x => [x.id, `made from ${x.label}`])], linkI >= 0 ? G.corr[linkI].a : '')}</select></label>` : '';
     const myIfs = (G.ifs || []).map((r, i) => [r, i]).filter(([r]) => r.then && r.then.v === v.id);
     const tail = (linkI >= 0 ? `<div class="gen-vlink">${linkRow(D, D.vars.filter(x => ['num', 'calc', 'yn', 'cat'].includes(x.type)), G.corr[linkI], linkI)}<div class="legend-note">The settings above are replaced by this link (Values: drawn by the generator to undo).</div></div>` : '')
@@ -1123,7 +1142,7 @@
     if (b.dataset.gifadd !== undefined) { (G.ifs = G.ifs || []).push({ if: { v: '', op: '>=', val: '' }, then: { v: b.dataset.gifadd || '', kind: '' } }); save(); return render(); }
     if (b.dataset.gifdel !== undefined) { G.ifs.splice(+b.dataset.gifdel, 1); save(); render(); live(D0()); return; }
     if (b.id === 'genCorrAdd') { (G.corr = G.corr || []).push({ a: '', b: '', r: 0.4 }); save(); return render(); }
-    if (b.dataset.gcdel !== undefined) { G.corr.splice(+b.dataset.gcdel, 1); save(); return render(); }
+    if (b.dataset.gcdel !== undefined) { const c = G.corr[+b.dataset.gcdel]; if (c && c.how === 'rescue') G.noAutoRescue = true; G.corr.splice(+b.dataset.gcdel, 1); save(); return render(); }
     if (b.id === 'genPower') { const out = $('#genPowerOut'); out.textContent = 'Simulating…'; setTimeout(() => { try { powerOut = power(D); } catch (err) { console.error(err); powerOut = 'Failed: ' + esc(err.message); } out.innerHTML = powerOut; }, 30); return; }
   }
   function onInput(e) {
@@ -1165,14 +1184,15 @@
     if (d.gvislist) { if (e.type === 'change' && B.setVisits(val)) { if (last) { try { last = generate(D0()); resStamp++; } catch (err) { console.error(err); } } render(); U.toast(`${D0().visits.length} visits`); } return; }
     if (d.gnarms) { const D = D0(), n = Math.max(1, Math.min(12, Math.round(+val) || 1)), A = arms(D); if (n <= 1) D.arms = []; else { while (A.length < n) { let k = A.length, nm; do { nm = `Group ${String.fromCharCode(65 + k++)}`; } while (A.includes(nm)); A.push(nm); } D.arms = A.slice(0, n); }
       if (G.nBy) G.nBy = G.nBy.slice(0, Math.max(n, 0)); B.save(); if (e.type === 'change') { if (last) { try { last = generate(D); resStamp++; } catch (err) { console.error(err); } } render(); } return; }
-    if (d.gfrom) { const vid = d.gfrom; G.corr = (G.corr || []).filter(c => !(c.b === vid && c.how && c.how !== 'corr')); if (val) G.corr.push({ a: val, b: vid, how: 'inc', diffAs: 'range', lo: 0, hi: 0 }); save(); return render(); }
+    if (d.gfrom) { const vid = d.gfrom; G.corr = (G.corr || []).filter(c => !(c.b === vid && c.how && c.how !== 'corr' && c.how !== 'rescue')); if (val) G.corr.push({ a: val, b: vid, how: 'inc', diffAs: 'range', lo: 0, hi: 0 }); save(); return render(); }
     if (d.gif) { const [i, path] = d.gif.split('|'), r = G.ifs[+i], [o, k] = path.split('.'); r[o] = r[o] || {}; r[o][k] = t.type === 'number' ? (val === '' ? '' : +val) : val;
       if (path === 'if.v') { r.if.val = ''; r.if.op = '>='; } if (path === 'then.v') r.then = { v: val, kind: '' }; save(); if (t.tagName === 'SELECT') return render(); return live(D0()); }
     if (d.gnby !== undefined) { const A = arms(D0()); G.nBy = A.map((_, i) => (G.nBy || [])[i] ?? ''); G.nBy[+d.gnby] = val === '' ? '' : +val; if (!G.nBy.some(x => +x > 0)) delete G.nBy; save(); const ni = document.querySelector('#genWrap [data-g="n"]'); if (ni) { ni.value = groupNs(D0()) ? nTot(D0()) : (G.n ?? ''); ni.disabled = !!groupNs(D0()); } return live(D0()); }
     if (d.gc) { const [i, k] = d.gc.split('|'), c = G.corr[+i];
       if (k.startsWith('G.')) { const [, g, kk] = k.split('.'); c.G = c.G || {}; (c.G[g] = c.G[g] || {})[kk] = val === '' ? '' : +val; save(); return live(D0()); }
       if (k === 'byGroup') { c.byGroup = !!t.checked; save(); return render(); }
-      c[k] = ['r', 'f', 'lo', 'hi', 'm', 's'].includes(k) ? (val === '' ? '' : +val) : val; save(); if (['how', 'diffAs', 'a', 'b'].includes(k)) return render(); return live(D0()); }
+      if (k === 'before') { c.before = !!t.checked; save(); return live(D0()); }
+      c[k] = ['r', 'f', 'lo', 'hi', 'm', 's'].includes(k) ? (val === '' ? '' : +val) : val; save(); if (k === 'how' && val === 'rescue') { if (c.lo === undefined || c.lo === '') c.lo = 4; if (c.hi === undefined || c.hi === '') c.hi = 8; } if (['how', 'diffAs', 'a', 'b'].includes(k)) return render(); return live(D0()); }
     if (d.gp) { G.power[d.gp] = val; save(); if (t.tagName === 'SELECT') render(); return; }
   }
   window.EasyGen = { cardFor, resultFor, onInput: e => onInput(e), onClick: e => onClick(e), cellIn, cellKey, cellOut, undo: back => gUndoDo(back !== false), get canUndo() { return gUndo.length > 0; }, get canRedo() { return gRedo.length > 0; }, render, generate: (d, o) => generate(d || D0(), o), power: d => power(d || D0()), targetsList, observed, get settings() { return G; }, set settings(x) { G = { ...defaults(), ...x }; save(); }, get last() { return last; }, get results() { return resOut; }, get errors() { return lastErrors; }, get consort() { return lastConsort; }, dataCode: P => dataCode(P || last), pTestX: (v, key, P, test) => pTestX(D0(), v, key, P, test), multiPower: r => multiPower(D0(), r), interimSim: r => interimSim(D0(), r), variability: r => variability(D0(), r), get sigInfo() { return sigInfo; }, numParams: v => numParams(v, 0, 'once') };

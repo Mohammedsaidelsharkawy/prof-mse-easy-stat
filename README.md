@@ -250,6 +250,12 @@ This writes `Prof_MSE_Easy_Stat.html` at the repository root.
 
 ## Newest additions
 
+**Lists of visits — more options**: each list is a row (its name, its visits, ↑ ↓ to reorder, ⧉ copy, ✕ remove, and **＋ a variable at all of it**); **＋ Add the list** adds a ready-made list (Preoperative, Intraoperative every … min, Postoperative PACU … 48h, Follow-up, or a timed list *every N min / h / days / weeks / months up to M*); Enter applies; the text box is still under *Edit the lists as text*. The regional anaesthesia templates have Preoperative (Baseline), Intraoperative (15–90 min) and Postoperative (PACU – 48 h) lists; NRS is on the postoperative list, QoR-15 at 24h.
+
+**Rescue analgesia → pain, by default**: when a design has *Time to first rescue analgesia* and a pain score (NRS, VAS, pain) at postoperative visits, 🎲 Generate adds a link *→ time when (pain score) is high*: each patient's score is high (4–8, editable) at the visit nearest their rescue time (4 → the 4h visit) and below 4 before it (can be unticked). ✕ removes it for good; it can also be chosen for any link.
+
+**🧱 Build → Variables → 🎲 Generate**: the editor of a variable has a **🎲 Generate** button; it opens a section under the three columns with **Expected values in each group** and **🎲 Generate this variable** (✕ or the button again hides it).
+
 **Lists of visits**: 🧱 Build → **2 · Groups & visits** has **Lists of visits** (one per line, e.g. `Preoperative: Baseline` · `Intraoperative: 15 min, 30 min, 45 min, 60 min, 75 min, 90 min` · `Postoperative: PACU, 2h, 4h, 6h, 8h, 12h, 18h, 24h, 36h, 48h`), with **Use the example lists**; visits keep their columns and variables when their names stay. In step 3, **Collected at** has a button per list (all its visits on or off), and the bulk menu can put the selected variables at all of a list. In 🎲 Generate, an **If** rule reads its condition at the same visit or at one (e.g. Baseline) and changes every visit, all of a list, or one; a **link** (× ÷ + −) can make one visit or a whole list. The regional anaesthesia templates start with Preoperative and Postoperative lists.
 
 **🎲 Generate → toolbar at the top**: **＋ Variable** (name, number / yes-no / categories, unit or categories, expected mean ± SD, section, visits — added to the design and 🧱 Build, and generated), **🎲 Generate**, and downloads **⬇ Excel (.xlsx)**, **⬇ CSV**, **⬇ CSV (a row per visit)**, **⬇ JSON** — the data are generated first when needed.
