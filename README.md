@@ -250,6 +250,8 @@ This writes `Prof_MSE_Easy_Stat.html` at the repository root.
 
 ## Newest additions
 
+**Calculated variables in ▦ Each variable with its results, significant or not**: in 🎲 Generate the data a calculated variable (e.g. BMI) has its card among the others, in the order of the design (and its row in the table), with its output and results; **Difference between groups: Significant / Not significant** draws its variables again (e.g. weight moved apart between the groups, or weight and height alike in every group and redrawn) until the P value asked is reached, shown with ✓. Also in 🎲 Generate this variable in Build.
+
 **Round to any number**: in 🎲 Generate (and 🎲 Generate this variable in Build), **Round to** takes any number — e.g. 3 (3, 6, 9 …), 0.25 (quarters), 25 — with suggestions (0.1 … 100); empty: the decimals of the design.
 
 **If … then … else**: a rule of 🎲 Generate has an **else** for the patients who do not meet the condition (a missing condition: neither); **then** and **else** can draw a number from **mean ± SD**, from a **range (min – max)**, or from **mean ± SD within min – max** (as well as set to, + a change, × a number, left empty, or a category in % of them). A variable measured at one visit no longer shows a choice of visits in its rules and links.

@@ -382,7 +382,24 @@
       p.vals[v.id] = Object.fromEntries(visitKeys(D, v).map(k2 => { const vi = D.visits.find(x => x.id === k2), dd = vi && vi.day !== '' && isFinite(+vi.day) ? +vi.day : 0; return [k2, new Date(t0 + dd * 864e5).toISOString().slice(0, 10)]; })); })); }
     const VJ = G.vjit || {}; if (+VJ.sd > 0 || +VJ.late > 0) { const dv = D.vars.filter(v => v.type === 'date' && visitKeys(D, v).length > 1); P.forEach(p => dv.forEach(v => { const o = p.vals[v.id]; if (!o) return; visitKeys(D, v).slice(1).forEach(k2 => { if (!o[k2]) return; let sh = Math.round(nz() * (+VJ.sd || 0)); if (rq() * 100 < (+VJ.late || 0)) sh += Math.round(7 + rq() * 21); if (sh) o[k2] = new Date(Date.parse(o[k2]) + sh * 864e5).toISOString().slice(0, 10); }); })); }
     if (!opt.plain) dInfo = info; }
-  function generate(D, opt = {}) {
+  function generate(D, opt = {}) { const P = generate0(D, opt); if (opt.stage1 || opt.plain || opt.noCalcSig || K(D) < 2) return P;
+    const CS = D.vars.filter(v => v.type === 'calc' && v.formula && GX('sig', v)); if (!CS.length) return P; let out = P; const CI = {};
+    CS.forEach(v => { const want = GX('sig', v), key = sigKey(D, { ...v, type: 'num' }), pOf = Q => pTest(D, { ...v, type: 'num' }, key, Q), ok = p => want === 'sig' ? p < 0.05 : !(p < 0.05);
+      const f = v.formula, ins = [f.a, f.b, ...(f.list || [])].map(id => D.vars.find(x => x.id === id)).filter(x => x && x.type === 'num'); let p = pOf(out);
+      if (!ins.length || !isFinite(p) || ok(p)) { CI[v.id] = { p, ok: isFinite(p) && ok(p), key, want, calc: true }; return; }
+      const keepT = JSON.stringify(G.targets), keepS = JSON.stringify(G.vseed), k = K(D), src = ins[0];
+      try { if (want === 'sig') { // the first variable of the formula moved apart between the groups, a little more each time
+          const sd = sdOf(src), base = visitKeys(D, src).map(kk => [kk, [...Array(k)].map((_, g) => target(src, g, kk))]);
+          for (let t = 1; t <= 24 && !ok(p); t++) { const T = G.targets[src.id] = JSON.parse(JSON.stringify((JSON.parse(keepT) || {})[src.id] || {}));
+            base.forEach(([kk, ms]) => ms.forEach((m, g) => { (T[g] = T[g] || {})[kk] = +(m + 0.15 * t * sd * g / (k - 1)).toFixed(3); }));
+            const Q = generate0(D, { ...opt, noCalcSig: true }); const q = pOf(Q); if (ok(q) || t === 24) { out = Q; p = q; } }
+        } else { // the same values in every group for its variables, drawn again until it is not significant
+          ins.forEach(x => visitKeys(D, x).forEach(kk => { const ms = [...Array(k)].map((_, g) => target(x, g, kk)), m = ms.reduce((a, c) => a + c, 0) / k, T = G.targets[x.id] = G.targets[x.id] || {}; for (let g = 0; g < k; g++) (T[g] = T[g] || {})[kk] = +m.toFixed(3); }));
+          for (let t = 0; t <= 15 && !ok(p); t++) { if (t) ins.forEach(x => { G.vseed[x.id] = (+JSON.parse(keepS)[x.id] || 0) + 100 + t; }); const Q = generate0(D, { ...opt, noCalcSig: true }); const q = pOf(Q); if (ok(q) || t === 15) { out = Q; p = q; } } }
+      } finally { G.targets = JSON.parse(keepT); G.vseed = JSON.parse(keepS); }
+      CI[v.id] = { p, ok: isFinite(p) && ok(p), key, want, calc: true, by: ins.map(x => x.label) }; });
+    Object.assign(sigInfo, CI); return out; }
+  function generate0(D, opt = {}) {
     if (!opt.plain) autoLinks(D);
     if (!opt.stage1 && !opt.plain) SIG = sigTargets(D); else if (opt.plain) SIG = {};
     const rnd = B.prng((+opt.seed || +G.seed || 1) >>> 0), norm = () => { let u = 0; while (!u) u = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rnd()); };
@@ -821,17 +838,20 @@
       const nums = xs.map(Number); if (nums.every(isFinite)) { const m = nums.reduce((a, c) => a + c, 0) / nums.length, sd = nums.length > 1 ? Math.sqrt(nums.reduce((a, c) => a + (c - m) ** 2, 0) / (nums.length - 1)) : 0, d = Math.max(1, Math.min(3, (+decOf(v, sd || 1) || 0) + 1));
         return `<div class="gen-cell" title="The calculated values of this group (n = ${nums.length}): mean ± SD, and min – max">${lbl}<b>${m.toFixed(d)}</b> ± ${sd.toFixed(d)} <span class="legend-note">(${Math.min(...nums)} – ${Math.max(...nums)}, n ${nums.length})</span></div>`; }
       const cnt = {}; xs.forEach(x => { cnt[x] = (cnt[x] || 0) + 1; }); return `<div class="gen-cell">${lbl}${Object.entries(cnt).map(([c, n]) => `${esc(c)} <b>${Math.round(100 * n / xs.length)}%</b>`).join(' · ')} <span class="legend-note">(n ${xs.length})</span></div>`; }).join(''); }
-  const calcHead = (D, v) => `<div class="gen-vhead"><b>${esc(v.label)}</b>${v.unit ? ` <span class="legend-note">(${esc(v.unit)})</span>` : ''} <span class="chip">🧮 calculated</span><br><span class="legend-note">${esc(calcFormula(D, v))} — its output on the simulated patients (not drawn: it follows its variables)</span></div>`;
+  const calcHead = (D, v) => `<div class="gen-vhead"><b>${esc(v.label)}</b>${v.unit ? ` <span class="legend-note">(${esc(v.unit)})</span>` : ''} <span class="chip">🧮 calculated</span>
+    ${K(D) >= 2 ? `<label class="gen-ctl" title="Its variables (${esc(calcIns(D, v).join(', ') || '—')}) are drawn again until the calculated variable is (or is not) significantly different between the groups">Difference between groups <select data-gsig="${v.id}">${opt([['', 'As it comes'], ['sig', 'Significant'], ['ns', 'Not significant']], GX('sig', v) || '')}</select></label><span class="gen-sigout" data-gsigout="${v.id}">${sigBadge(D, v, sigInfo[v.id])}</span>` : ''}
+    <br><span class="legend-note">${esc(calcFormula(D, v))} — its output on the simulated patients (not drawn: it follows its variables${GX('sig', v) ? `; ${esc(calcIns(D, v).join(', '))} drawn again for the difference asked` : ''})</span></div>`;
+  const calcIns = (D, v) => { const f = v.formula || {}; return [f.a, f.b, ...(f.list || [])].map(id => D.vars.find(x => x.id === id)).filter(x => x && x.type === 'num').map(x => x.label); };
   // the targets: one table of every variable, or a card per variable with its results
   function targetsHtml(D, vs, gl, block, calcs = []) {
     const view = G.view === 'cards' ? 'cards' : 'table', tog = `<div class="row" style="gap:6px;align-items:center;margin:4px 0 8px"><span class="legend-note">Show</span><button class="btn ${view === 'table' ? 'primary' : 'ghost'} small" type="button" data-gview="table">▤ All variables in one table</button><button class="btn ${view === 'cards' ? 'primary' : 'ghost'} small" type="button" data-gview="cards">▦ Each variable with its results</button></div>`;
     if (!vs.length) return tog + '<p class="legend-note">No variables — design the sheet first (phase 1).</p>';
     const cOut = v => gl.map((_, g) => `<td class="gen-calc">${calcOut(D, v, g)}</td>`).join('');
-    if (view === 'table') return tog + `<div class="tbl-wrap" style="max-height:520px"><table class="t gen-tbl"><thead><tr><th>Variable</th>${gl.map(g => `<th>${esc(g)}</th>`).join('')}</tr></thead><tbody>${vs.map(block).join('')}${calcs.map(v => `<tr><td>${calcHead(D, v)}</td>${cOut(v)}</tr>`).join('')}</tbody></table></div>`;
-    return tog + `<div class="gen-cards">${vs.map(v => `<div class="gen-card" data-gcard="${v.id}">${varHead(D, v, true)}
+    const isC = new Set(calcs.map(v => v.id)), all = D.vars.filter(v => isC.has(v.id) || vs.includes(v));
+    if (view === 'table') return tog + `<div class="tbl-wrap" style="max-height:520px"><table class="t gen-tbl"><thead><tr><th>Variable</th>${gl.map(g => `<th>${esc(g)}</th>`).join('')}</tr></thead><tbody>${all.map(v => isC.has(v.id) ? `<tr><td>${calcHead(D, v)}</td>${cOut(v)}</tr>` : block(v)).join('')}</tbody></table></div>`;
+    return tog + `<div class="gen-cards">${all.map(v => isC.has(v.id) ? `<div class="gen-card" data-gcard="${v.id}">${calcHead(D, v)}<div class="tbl-wrap"><table class="t gen-tbl"><thead><tr>${gl.map(g => `<th>${esc(g)}</th>`).join('')}</tr></thead><tbody><tr>${cOut(v)}</tr></tbody></table></div>
+      <div class="gen-vres" data-gvres="${v.id}">${last ? '<p class="legend-note">Analysing…</p>' : '<p class="legend-note">Press 🎲 Generate to see its results here.</p>'}</div></div>` : `<div class="gen-card" data-gcard="${v.id}">${varHead(D, v, true)}
       <div class="tbl-wrap"><table class="t gen-tbl"><thead><tr>${gl.map(g => `<th>${esc(g)}</th>`).join('')}</tr></thead><tbody><tr>${gl.map((_, g) => `<td>${cellsOf(D, v, g)}</td>`).join('')}</tr></tbody></table></div>
-      <div class="gen-vres" data-gvres="${v.id}">${last ? '<p class="legend-note">Analysing…</p>' : '<p class="legend-note">Press 🎲 Generate to see its results here.</p>'}</div></div>`).join('')}
-      ${calcs.map(v => `<div class="gen-card" data-gcard="${v.id}">${calcHead(D, v)}<div class="tbl-wrap"><table class="t gen-tbl"><thead><tr>${gl.map(g => `<th>${esc(g)}</th>`).join('')}</tr></thead><tbody><tr>${cOut(v)}</tr></tbody></table></div>
       <div class="gen-vres" data-gvres="${v.id}">${last ? '<p class="legend-note">Analysing…</p>' : '<p class="legend-note">Press 🎲 Generate to see its results here.</p>'}</div></div>`).join('')}</div>`;
   }
   // the results of each variable put in its card (cards view), and the significance reached
