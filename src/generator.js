@@ -767,11 +767,11 @@
       ${[G.targets, G.sdt, G.rt].some(o => o && o[v.id] && Object.keys(o[v.id]).length) ? `<button class="btn ghost small" type="button" data-gfromexp="${v.id}" title="Clear the values typed here for this variable: it is drawn from the expected values (of each group if entered in 🧱 Build, else of the variable)">↺ Expected values</button>` : ''}
       <button class="btn ghost small" type="button" data-gifadd="${v.id}" title="If another variable has a value (e.g. Diabetes = Yes, Age ≥ 60), then this variable is set, drawn from a mean ± SD, changed, given a category in a % of patients, or left empty">＋ If…</button>
       <label class="gen-ctl">missing % <input type="number" min="0" max="100" step="any" data-gmiss="${v.id}" value="${esc(GX('miss', v) ?? '')}" placeholder="${esc(G.missAll)}" style="width:54px"></label>
-      <button class="btn ghost small ${moreOpen(v) ? 'on' : ''}" type="button" data-gmore="${v.id}" title="Shape, rounding, effect size, pattern over the visits, subgroup">⋯ More${moreCount(v) ? ` (${moreCount(v)})` : ''}</button>
+      
       <button class="btn ghost small" type="button" data-gre="${v.id}" title="Draw this variable again (the others stay as they are)">🎲 Redraw${+G.vseed[v.id] ? ` (${G.vseed[v.id]})` : ''}</button>${+G.vseed[v.id] ? `<button class="btn ghost small" type="button" data-greset="${v.id}" title="Back to the first draw">↺</button>` : ''}</span></div>${tail}${moreOpen(v) ? morePanel(D, v) : ''}`;
   }
   // open when asked, or by default while every option is shown (html.r21-all); a closed one stays closed
-  const moreOpen = v => G.more[v.id] === undefined ? document.documentElement.classList.contains('r21-all') : !!G.more[v.id];
+  const moreOpen = () => true; // its options always shown (no ⋯ More)
   const moreCount = v => [GX('dist', v), +GX('round', v) > 0, G.subg[v.id] && G.subg[v.id].v, +G.ordOR[v.id] > 0].filter(Boolean).length;
   function morePanel(D, v) {
     const k = K(D), keys = visitKeys(D, v), gl = k >= 2 ? arms(D) : ['All patients'], e = expect(v), sg = G.subg[v.id] || {}, mods = D.vars.filter(x => x.id !== v.id && (x.type === 'yn' || x.type === 'cat') && x.cats.length), mod = mods.find(x => x.id === sg.v);
@@ -1079,7 +1079,7 @@
     return `<div class="gen-card" data-gcard="${v.id}">${varHead(D, v, true)}<div class="tbl-wrap"><table class="t gen-tbl"><thead><tr>${gl.map(g => `<th>${esc(g)}</th>`).join('')}</tr></thead><tbody><tr>${gl.map((_, g) => `<td>${cellsOf(D, v, g)}</td>`).join('')}</tr></tbody></table></div></div>`; }
   async function resultFor(vid) { const D = D0(), v = D.vars.find(x => x.id === vid); if (!v || !U.simResults || typeof XLSX === 'undefined') return '';
     if (!last) { try { last = generate(D); } catch (err) { return `<p style="color:var(--bad)">Could not generate: ${esc(err.message)}</p>`; } }
-    try { const wb = XLSX.read(await B.buildWorkbook(D, fill(D)).arrayBuffer(), { type: 'array' }), r = U.simResults(wb, { view: G.res.view || 'half', comments: G.res.comments !== false, editable: true });
+    try { const wb = XLSX.read(await B.buildWorkbook(D, fill(D)).arrayBuffer(), { type: 'array' }), r = U.simResults(wb, { view: 'half', comments: true, editable: true, full: true });
       const k = r.items.findIndex(it => it.label === v.label || it.label.startsWith(v.label + ' (') || it.label.startsWith(v.label + ' —')), res = targetsList(D).map(t => ({ ...t, o: observed(D, last, t) }));
       return k >= 0 ? askedLine(D, res, r.items[k].label) + r.parts[k] : '<p class="legend-note">Not analysed (see Analyse).</p>'; } catch (err) { console.error(err); return `<p style="color:var(--bad)">Could not analyse: ${esc(err.message)}</p>`; } }
   // the events of a variable's values typed in its results table (Enter confirms, Esc cancels, leaving the cell saves)

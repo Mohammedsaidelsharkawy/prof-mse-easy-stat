@@ -4965,7 +4965,7 @@
   }
   /* ---------- phase 2: the results of each variable of a simulated master sheet, drawn as in step 10 — the data of phase 3 are not touched ---------- */
   function simResults(wb, opt = {}) {
-    const keep = { data: state.data, cfg: state.cfg, explore: state.explore, xpComments: state.xpComments, xpChanged: state.xpChanged, xpOpen: state.xpOpen, xpSecs: state.xpSecs, xpCompact: state.xpCompact }; state.xpCompact = true;
+    const keep = { data: state.data, cfg: state.cfg, explore: state.explore, xpComments: state.xpComments, xpChanged: state.xpChanged, xpOpen: state.xpOpen, xpSecs: state.xpSecs, xpCompact: state.xpCompact }; state.xpCompact = !opt.full;
     try {
       const S0 = builderSetup(wb), name = wb.SheetNames.find(n => !['_EasyStatSetup', 'Lists', 'Codebook', 'Instructions', 'Randomisation', 'Compare', 'Entry 2'].includes(n)) || wb.SheetNames[0];
       const aoa = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: null, raw: true, blankrows: false }), filled = r => r.filter(v => v !== null && String(v).trim() !== '').length;

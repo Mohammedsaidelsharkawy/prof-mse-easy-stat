@@ -80,8 +80,7 @@ html.ph-build #stepper,html.ph-build #presetBar,html.ph-build main>.panel,html.p
 .mb-tabs{display:flex;gap:4px;flex-wrap:wrap;padding:10px 16px 0}.mb-tab{border:1px solid var(--line);background:var(--card,#fff);border-radius:10px 10px 0 0;padding:8px 14px;cursor:pointer;font-weight:600}.mb-tab.on{background:var(--purple,#7B2FBE);color:#fff;border-color:transparent}
 .mb-body{margin:0 16px;padding:16px;background:var(--card,#fff);border:1px solid var(--line);border-radius:0 12px 12px 12px}
 .mb-vars{display:grid;grid-template-columns:minmax(260px,1fr) minmax(320px,1.3fr) minmax(240px,1fr);gap:14px;align-items:start}@media (max-width:1100px){.mb-vars{grid-template-columns:1fr}}
-.mb-col{border:1px solid var(--line);border-radius:10px;padding:10px;max-height:72vh;overflow:auto}.mb-sec{margin-bottom:8px}.mb-sec-h{display:flex;gap:6px;align-items:center;padding:4px 8px;background:rgba(123,47,190,.06);border-radius:6px}
-.gen-embed-res .xp-half{display:block!important}.gen-embed-res .xp-half>*{margin-bottom:10px;overflow-x:auto}.gen-embed .gen-card{border:0;padding:0;box-shadow:none}
+.mb-col{border:1px solid var(--line);border-radius:10px;padding:10px;max-height:72vh;overflow:auto}.mb-sec{margin-bottom:8px}.mb-sec-h{display:flex;gap:6px;align-items:center;padding:4px 8px;background:rgba(123,47,190,.06);border-radius:6px}.gen-embed .gen-card{border:0;padding:0;box-shadow:none}
 .mb-dropon{outline:2px dashed var(--purple,#7B2FBE);outline-offset:1px;background:var(--lav,#F3EEFB)}
 .mb-var{display:flex;gap:6px;align-items:center;padding:4px 8px;border-radius:6px;cursor:pointer;font-size:13px}.mb-var:hover{background:rgba(123,47,190,.06)}.mb-var.on{background:rgba(123,47,190,.14)}.mb-var .btn{padding:0 6px}
 .mb-lib-sec{margin-bottom:8px}.mb-lib{border:1px solid var(--line);background:var(--card,#fff);border-radius:14px;padding:2px 9px;margin:2px;font-size:12px;cursor:pointer}.mb-lib.has{opacity:.55}
@@ -38171,7 +38170,7 @@ if (typeof module !== 'undefined') module.exports = Sav;
   }
   /* ---------- phase 2: the results of each variable of a simulated master sheet, drawn as in step 10 — the data of phase 3 are not touched ---------- */
   function simResults(wb, opt = {}) {
-    const keep = { data: state.data, cfg: state.cfg, explore: state.explore, xpComments: state.xpComments, xpChanged: state.xpChanged, xpOpen: state.xpOpen, xpSecs: state.xpSecs, xpCompact: state.xpCompact }; state.xpCompact = true;
+    const keep = { data: state.data, cfg: state.cfg, explore: state.explore, xpComments: state.xpComments, xpChanged: state.xpChanged, xpOpen: state.xpOpen, xpSecs: state.xpSecs, xpCompact: state.xpCompact }; state.xpCompact = !opt.full;
     try {
       const S0 = builderSetup(wb), name = wb.SheetNames.find(n => !['_EasyStatSetup', 'Lists', 'Codebook', 'Instructions', 'Randomisation', 'Compare', 'Entry 2'].includes(n)) || wb.SheetNames[0];
       const aoa = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: null, raw: true, blankrows: false }), filled = r => r.filter(v => v !== null && String(v).trim() !== '').length;
@@ -43013,7 +43012,7 @@ Date of surgery">${esc(pasteTxt)}</textarea>
       <div style="grid-column:1/-1"><label class="f">Asked only when <span class="legend-note">(skip logic — greyed in Excel otherwise, “if …” in the CRF, branching logic in REDCap)</span></label><div class="row" style="gap:6px;flex-wrap:wrap">${(() => { const pw = whenParent(D, v), cands = others.filter(x => (x.type === 'yn' || x.type === 'cat') && x.cats.length);
         return `<select data-mbv="whenV" style="width:auto">${opt([['', '— always asked —'], ...cands.map(x => [x.id, x.label])], pw ? pw.id : '')}</select>${pw ? `<span>is</span><select data-mbv="whenC" style="width:auto">${opt(pw.cats.map(c => [c, c]), v.when.cat)}</select>` : ''}`; })()}</div></div>
       <div><label class="check" style="margin-top:6px"><input type="checkbox" data-mbv="required" ${v.required ? 'checked' : ''}><span>Required</span></label></div></div>
-      ${expectBox0(v)}`;
+      `;
   }
   // expected values (for the generator, phase 2): the same fields are in the generator
   // the unit conversions of a variable (by its library name)
@@ -44981,11 +44980,11 @@ function exportAll(){const a=all(),h=['id','date',...F.map(f=>f.lab)],csv=[h.joi
       ${[G.targets, G.sdt, G.rt].some(o => o && o[v.id] && Object.keys(o[v.id]).length) ? `<button class="btn ghost small" type="button" data-gfromexp="${v.id}" title="Clear the values typed here for this variable: it is drawn from the expected values (of each group if entered in 🧱 Build, else of the variable)">↺ Expected values</button>` : ''}
       <button class="btn ghost small" type="button" data-gifadd="${v.id}" title="If another variable has a value (e.g. Diabetes = Yes, Age ≥ 60), then this variable is set, drawn from a mean ± SD, changed, given a category in a % of patients, or left empty">＋ If…</button>
       <label class="gen-ctl">missing % <input type="number" min="0" max="100" step="any" data-gmiss="${v.id}" value="${esc(GX('miss', v) ?? '')}" placeholder="${esc(G.missAll)}" style="width:54px"></label>
-      <button class="btn ghost small ${moreOpen(v) ? 'on' : ''}" type="button" data-gmore="${v.id}" title="Shape, rounding, effect size, pattern over the visits, subgroup">⋯ More${moreCount(v) ? ` (${moreCount(v)})` : ''}</button>
+      
       <button class="btn ghost small" type="button" data-gre="${v.id}" title="Draw this variable again (the others stay as they are)">🎲 Redraw${+G.vseed[v.id] ? ` (${G.vseed[v.id]})` : ''}</button>${+G.vseed[v.id] ? `<button class="btn ghost small" type="button" data-greset="${v.id}" title="Back to the first draw">↺</button>` : ''}</span></div>${tail}${moreOpen(v) ? morePanel(D, v) : ''}`;
   }
   // open when asked, or by default while every option is shown (html.r21-all); a closed one stays closed
-  const moreOpen = v => G.more[v.id] === undefined ? document.documentElement.classList.contains('r21-all') : !!G.more[v.id];
+  const moreOpen = () => true; // its options always shown (no ⋯ More)
   const moreCount = v => [GX('dist', v), +GX('round', v) > 0, G.subg[v.id] && G.subg[v.id].v, +G.ordOR[v.id] > 0].filter(Boolean).length;
   function morePanel(D, v) {
     const k = K(D), keys = visitKeys(D, v), gl = k >= 2 ? arms(D) : ['All patients'], e = expect(v), sg = G.subg[v.id] || {}, mods = D.vars.filter(x => x.id !== v.id && (x.type === 'yn' || x.type === 'cat') && x.cats.length), mod = mods.find(x => x.id === sg.v);
@@ -45293,7 +45292,7 @@ function exportAll(){const a=all(),h=['id','date',...F.map(f=>f.lab)],csv=[h.joi
     return `<div class="gen-card" data-gcard="${v.id}">${varHead(D, v, true)}<div class="tbl-wrap"><table class="t gen-tbl"><thead><tr>${gl.map(g => `<th>${esc(g)}</th>`).join('')}</tr></thead><tbody><tr>${gl.map((_, g) => `<td>${cellsOf(D, v, g)}</td>`).join('')}</tr></tbody></table></div></div>`; }
   async function resultFor(vid) { const D = D0(), v = D.vars.find(x => x.id === vid); if (!v || !U.simResults || typeof XLSX === 'undefined') return '';
     if (!last) { try { last = generate(D); } catch (err) { return `<p style="color:var(--bad)">Could not generate: ${esc(err.message)}</p>`; } }
-    try { const wb = XLSX.read(await B.buildWorkbook(D, fill(D)).arrayBuffer(), { type: 'array' }), r = U.simResults(wb, { view: G.res.view || 'half', comments: G.res.comments !== false, editable: true });
+    try { const wb = XLSX.read(await B.buildWorkbook(D, fill(D)).arrayBuffer(), { type: 'array' }), r = U.simResults(wb, { view: 'half', comments: true, editable: true, full: true });
       const k = r.items.findIndex(it => it.label === v.label || it.label.startsWith(v.label + ' (') || it.label.startsWith(v.label + ' —')), res = targetsList(D).map(t => ({ ...t, o: observed(D, last, t) }));
       return k >= 0 ? askedLine(D, res, r.items[k].label) + r.parts[k] : '<p class="legend-note">Not analysed (see Analyse).</p>'; } catch (err) { console.error(err); return `<p style="color:var(--bad)">Could not analyse: ${esc(err.message)}</p>`; } }
   // the events of a variable's values typed in its results table (Enter confirms, Esc cancels, leaving the cell saves)
