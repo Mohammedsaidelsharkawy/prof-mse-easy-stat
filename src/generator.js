@@ -1082,7 +1082,7 @@
     const A = arms(D), gl = A.length >= 2 ? A : ['All patients'];
     return `<div class="gen-card" data-gcard="${v.id}">${varHead(D, v, true)}<div class="tbl-wrap"><table class="t gen-tbl"><thead><tr>${gl.map(g => `<th>${esc(g)}</th>`).join('')}</tr></thead><tbody><tr>${gl.map((_, g) => `<td>${cellsOf(D, v, g)}</td>`).join('')}</tr></tbody></table></div></div>`; }
   async function resultFor(vid) { const D = D0(), v = D.vars.find(x => x.id === vid); if (!v || !U.simResults || typeof XLSX === 'undefined') return '';
-    if (!last) { try { last = generate(D); } catch (err) { return `<p style="color:var(--bad)">Could not generate: ${esc(err.message)}</p>`; } }
+    try { last = generate(D); resStamp++; } catch (err) { return `<p style="color:var(--bad)">Could not generate: ${esc(err.message)}</p>`; } // the same data as 🎲 Generate the data (kept there)
     try { const wb = XLSX.read(await B.buildWorkbook(D, fill(D)).arrayBuffer(), { type: 'array' }), r = U.simResults(wb, { view: 'half', comments: true, editable: true, full: true });
       const k = r.items.findIndex(it => it.label === v.label || it.label.startsWith(v.label + ' (') || it.label.startsWith(v.label + ' —')), res = targetsList(D).map(t => ({ ...t, o: observed(D, last, t) }));
       return k >= 0 ? askedLine(D, res, r.items[k].label) + r.parts[k] : '<p class="legend-note">Not analysed (see Analyse).</p>'; } catch (err) { console.error(err); return `<p style="color:var(--bad)">Could not analyse: ${esc(err.message)}</p>`; } }

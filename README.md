@@ -250,6 +250,8 @@ This writes `Prof_MSE_Easy_Stat.html` at the repository root.
 
 ## Newest additions
 
+**Generated in Build = the data of 🎲 Generate the data**: **🎲 Generate and show its results** in 🧱 Build → Variables makes the simulated patients of 🎲 Generate the data (with every setting so far); **See them in 🎲 Generate the data ›** opens them there, ready to download (Excel, CSV, JSON) or to analyse.
+
 **One % for all groups**: in 🎲 Generate this variable (and each card of 🎲 Generate the data), a yes/no or categorical variable has a **% for all groups** box — one % (yes/no or two categories) or one % per category (e.g. 20, 50, 30) — that fills every group's (and visit's) boxes at once and becomes the variable's expected %; empty: each group uses its expected values.
 
 **Lists of visits — more options**: each list is a row (its name, its visits, ↑ ↓ to reorder, ⧉ copy, ✕ remove, and **＋ a variable at all of it**); **＋ Add the list** adds a ready-made list (Preoperative, Intraoperative every … min, Postoperative PACU … 48h, Follow-up, or a timed list *every N min / h / days / weeks / months up to M*); Enter applies; the text box is still under *Edit the lists as text*. The regional anaesthesia templates have Preoperative (Baseline), Intraoperative (15–90 min) and Postoperative (PACU – 48 h) lists; NRS is on the postoperative list, QoR-15 at 24h.
