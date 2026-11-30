@@ -300,7 +300,7 @@
     let fn; try { fn = new Function('V', 'AG', 'IF', 'RND', 'K', `"use strict"; return (${x});`); } catch (e) { throw new Error('the formula is not complete'); }
     const out = { fn, refs: [...refs] }; exprCache.set(key, out); return out; }
   // its value for a patient (vals: the patient's values, key: the visit of the column)
-  function customEval(D, f, vals, key) { const c = compileExpr(D, f.expr), first = D.visits[0] && D.visits[0].id; let inAg = false;
+  function customEval(D, f, vals, key, g) { const eg = g !== undefined && f.exprBy && String(f.exprBy[g] || '').trim(), c = compileExpr(D, eg || f.expr), first = D.visits[0] && D.visits[0].id; let inAg = false;
     const V = (id, k) => { const o = vals[id] || {}; let x = o[k]; if (x === undefined && (!inAg || k === first || k === 'once')) x = o.once ?? (inAg ? undefined : o[first] ?? Object.values(o)[0]);
       if (x === null || x === undefined || x === '') return NaN; return typeof x === 'number' || !isFinite(+x) ? x : +x; };
     const AG = (kind, fn) => { const was = inAg; inAg = true; const ks = D.visits.length ? D.visits.map(x => x.id) : ['once']; let ys; try { ys = ks.map(k => fn(k)); } finally { inAg = was; }
@@ -979,7 +979,7 @@
   const save = () => { const j = JSON.stringify(D), now = Date.now(); if (j !== prevJ) { if (now - lastT > 800) { undoS.push(prevJ); if (undoS.length > 80) undoS.shift(); redoS = []; } lastT = now; prevJ = j; } ls.set('current', D); if (window.EasyR21 && window.EasyR21.undoState) window.EasyR21.undoState(); };
   function undo(back) { const from = back ? undoS : redoS, to = back ? redoS : undoS; if (!from.length) { toast(back ? 'Nothing to undo' : 'Nothing to redo'); return; } to.push(JSON.stringify(D)); D = JSON.parse(from.pop()); prevJ = JSON.stringify(D); lastT = 0; ls.set('current', D); if (sel && !D.vars.some(v => v.id === sel)) sel = null; render(); if (window.EasyR21 && window.EasyR21.undoState) window.EasyR21.undoState(); toast(back ? '↶ Undone' : '↷ Redone'); }
   const TABS = [['study', '1 · Study'], ['visits', '2 · Groups & visits'], ['vars', '3 · Variables'], ['rules', '4 · Rules'], ['preview', '5 · Preview'], ['export', '6 · Export']];
-  const TYPES = [['num', 'Number'], ['yn', 'Yes / no'], ['cat', 'Categories'], ['multi', 'Tick all that apply (several answers)'], ['date', 'Date'], ['time', 'Time'], ['text', 'Text'], ['calc', 'Calculated (Excel formula)']];
+  const TYPES = [['num', 'Number'], ['yn', 'Yes / no'], ['cat', 'Categories'], ['multi', 'Tick all that apply (several answers)'], ['date', 'Date'], ['time', 'Time'], ['text', 'Text'], ['calc', 'Calculated (Excel formula)'], ['calcown', 'Calculated (own formula)']];
   /* ---------- the three phases: 🧱 Build · 🎲 Generate · 📊 Analyse ---------- */
   const PHASES = [['build', '🧱 Build the master sheet'], ['generate', '🎲 Generate the data'], ['analyse', '📊 Analyse (Easy Stat)']];
   let phase = 'analyse';
@@ -1163,7 +1163,7 @@ Date of surgery">${esc(pasteTxt)}</textarea>
       <div class="grid g2" style="margin-top:6px">
       <div><label class="f">Label</label><input type="text" data-mbv="label" value="${esc(v.label)}"></div>
       <div><label class="f">Column name <span class="legend-note">(empty = automatic)</span></label><input type="text" data-mbv="name" value="${esc(v.name || '')}" placeholder="${esc(baseName(D, { ...v, name: '' }))}"></div>
-      <div><label class="f">Type</label>${sel2('type', v.type, TYPES)}</div>
+      <div><label class="f">Type</label>${sel2('type', v.type === 'calc' && (v.formula || {}).kind === 'custom' ? 'calcown' : v.type, TYPES)}</div>
       <div><label class="f">Section</label><select data-mbv="section">${[...new Set([...secOrder(D), v.section].filter(Boolean))].map(s => `<option value="${esc(s)}" ${s === v.section ? 'selected' : ''}>${esc(s)}</option>`).join('')}<option value="__new">＋ New section…</option><option value="__rename">✎ Rename this section…</option></select></div>
       ${v.type === 'num' || v.type === 'calc' ? `<div><label class="f">Unit</label><input type="text" data-mbv="unit" value="${esc(v.unit)}" placeholder="e.g. mg/dL"></div>
         <div><label class="f">Decimals</label><input type="number" min="0" max="6" data-mbv="dec" value="${esc(v.dec)}"></div>
@@ -1182,6 +1182,9 @@ Date of surgery">${esc(pasteTxt)}</textarea>
           <div style="grid-column:1/-1"><label class="f">Your formula ${chk}</label><textarea data-mbv="fexpr" rows="2" placeholder="0.05 * [Weight] * count([NRS] > 3)" style="font-family:monospace">${esc(f.expr || '')}</textarea>
           <div class="row" style="gap:6px;margin-top:4px;flex-wrap:wrap;align-items:center"><select data-mbv="fins" style="width:auto"><option value="">＋ insert a variable…</option>${others.filter(x => ['num', 'calc', 'yn', 'cat'].includes(x.type)).map(x => `<option value="${esc(x.label)}">${esc(x.label)}</option>`).join('')}</select>
           <select data-mbv="fins2" style="width:auto"><option value="">＋ insert…</option>${[['count([X] > 3)', 'count( ) — number of visits where …'], ['sum([X])', 'sum( ) over the visits'], ['mean([X])', 'mean( ) over the visits'], ['max([X])', 'max( ) over the visits'], ['min([X])', 'min( ) over the visits'], ['first([X])', 'first( ) value'], ['last([X])', 'last( ) value'], ['if([X] > 3, 1, 0)', 'if(condition, then, else)'], ['round(x, 1)', 'round(x, decimals)'], ['sqrt(x)', 'sqrt( )'], ['abs(x)', 'abs( )']].map(([a, b]) => `<option value="${esc(a)}">${esc(b)}</option>`).join('')}</select></div>
+          ${(() => { const A = (D.arms || []).filter(Boolean); if (A.length < 2) return ''; const by = f.exprBy || {}, on = f.byGroup || Object.values(by).some(x => String(x || '').trim());
+            return `<label class="check" style="margin:6px 0 2px"><input type="checkbox" data-mbv="fbyg" ${on ? 'checked' : ''}><span>A different formula (or adjustment) for each group</span></label>${on ? A.map((a, g) => { let ck = ''; const ex = String(by[g] || '').trim(); if (ex) { try { compileExpr(D, ex); ck = '<span style="color:var(--good)">✓</span>'; } catch (e) { ck = `<span style="color:var(--bad)">✗ ${esc(e.message)}</span>`; } }
+              return `<div class="row" style="gap:6px;align-items:center;margin:2px 0"><b style="min-width:110px">${esc(a)}</b><input type="text" data-mbv="fexprg|${g}" value="${esc(by[g] || '')}" placeholder="${esc(f.expr || 'the formula above')}" style="flex:1;font-family:monospace">${ck}</div>`; }).join('') + '<div class="legend-note">Empty: the formula above. E.g. Intervention <code>0.04 * [Weight] * count([NRS] &gt; 3)</code>, Control <code>0.05 * [Weight] * count([NRS] &gt; 3)</code> — or the same formula × an adjustment, e.g. <code>(0.05 * [Weight] * count([NRS] &gt; 3)) * 0.8</code>.</div>' : ''}`; })()}
           <div class="legend-note" style="margin-top:4px">Variables in square brackets, as named: <b>[Weight]</b>; + − * / and brackets; comparisons &gt; &gt;= &lt; &lt;= = != (and, or); categories in quotes: <b>[Diabetes] = "Yes"</b>. Over the visits: <b>count([NRS] &gt; 3)</b> (the number of visits where NRS &gt; 3), sum( ), mean( ), max( ), min( ), first( ), last( ). Also if(condition, a, b), round(x, 1), sqrt( ), abs( ), log( ), exp( ). Computed for the simulated patients (🎲 Generate); in Excel the column holds the values.</div></div>`; }
         return `<div style="grid-column:1/-1"><label class="f">Formula</label>${sel2('fkind', f.kind, Object.entries(FK).map(([k, o]) => [k, o.name]))}</div>`
           + (K.a ? pick('fa', K.a, x => x.type !== 'calc' || ['change', 'pct', 'cut'].includes(f.kind)) : '') + (K.b ? pick('fb', K.b, x => x.type !== 'calc') : '') + (K.c ? pick('fc', K.c, x => x.type === 'cat' || x.type === 'yn') : '')
@@ -1460,9 +1463,12 @@ Date of surgery">${esc(pasteTxt)}</textarea>
       else if (k === 'fkind') v.formula = { ...(v.formula || {}), kind: val };
       else if (k === 'fcuts' || k === 'flabs') v.formula = { ...(v.formula || {}), [k.slice(1)]: val };
       else if (k === 'fexpr') { v.formula = { ...(v.formula || {}), expr: val }; save(); return; }
+      else if (k.startsWith('fexprg|')) { const g = +k.split('|')[1], f = v.formula = { ...(v.formula || {}) }; f.exprBy = { ...(f.exprBy || {}), [g]: val }; save(); return; }
+      else if (k === 'fbyg') { const f = v.formula = { ...(v.formula || {}) }; f.byGroup = !!t.checked; if (!t.checked) delete f.exprBy; save(); render(); return; }
       else if (k === 'fins' || k === 'fins2') { if (!val) return; const f = v.formula = { ...(v.formula || {}) }, add = k === 'fins' ? `[${val}]` : val; f.expr = ((f.expr || '').trim() + ' ' + add).trim(); save(); render(); setTimeout(() => { const ta = document.querySelector('[data-mbv="fexpr"]'); if (ta) { ta.focus(); ta.selectionStart = ta.selectionEnd = ta.value.length; } }, 30); return; }
       else if (k === 'fc') v.formula = { kind: 'bmi', ...(v.formula || {}), c: val };
       else if (k === 'fa' || k === 'fb') v.formula = { kind: 'bmi', ...(v.formula || {}), [k.slice(1)]: val };
+      else if (k === 'type' && val === 'calcown') { v.type = 'calc'; v.cats = []; v.formula = { kind: 'custom', expr: (v.formula || {}).kind === 'custom' ? v.formula.expr || '' : '' }; v.expect = expectOf(v.label, 'calc', []); }
       else if (k === 'type') { v.type = val; if (val === 'yn') v.cats = [...YN]; if (val === 'multi' && v.cats.length < 2) v.cats = ['Option 1', 'Option 2', 'Option 3']; if (val === 'calc' && !v.formula) v.formula = { kind: 'bmi' }; v.expect = expectOf(v.label, v.type, v.cats); }
       else if (k === 'section' && (val === '__new' || val === '__rename')) { const old = v.section, n = prompt(val === '__new' ? 'Name of the new section' : `New name of the section “${old}”`, val === '__new' ? '' : old); if (n && n.trim()) { if (val === '__new') v.section = n.trim(); else D.vars.forEach(x => { if (x.section === old) x.section = n.trim(); }); } }
       else v[k] = val;
