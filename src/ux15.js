@@ -274,7 +274,7 @@ html.u15-live main,html.u15-live .wrap,html.u15-live #app{margin-right:var(--u15
     whyT = setTimeout(() => { if (!whyEl) { whyEl = el('div', 'u15-why'); document.body.appendChild(whyEl); } whyEl.innerHTML = `<b>Why is this greyed out?</b><br>${reason(d)}`; whyEl.style.left = Math.min(e.clientX + 12, innerWidth - 290) + 'px'; whyEl.style.top = Math.min(e.clientY + 14, innerHeight - 80) + 'px'; }, 350); });
 
   /* ================= L3: first-time tips ================= */
-  const HINTS = [['select', '#scBadge', 'New: <b>🔎 Select Cases</b> — analyse only some patients (age ≥ 40, a random sample, a date range…).'], ['split', '#sfBadge', 'New: <b>🧩 Split File</b> — repeat the tables by sex or any other variable, side by side.'],
+  const HINTS = [['select', '#scBadge', 'New: <b>🔎 Select Cases</b> — analyze only some patients (age ≥ 40, a random sample, a date range…).'], ['split', '#sfBadge', 'New: <b>🧩 Split File</b> — repeat the tables by sex or any other variable, side by side.'],
     ['live', '#u15LiveBtn', '<b>📄 Live report</b> — see the report beside the options while you change them.'], ['bulk', '#varsTbl [data-vsel]', 'Tick several variables to change their table, test, chart or decimals together.'],
     ['rclick', '#report .report-sec', 'Tip: <b>right-click</b> a table or a figure for its tools.'], ['crumb', '.ux-crumb', 'Click the step name at the top for a list of the sections of this step.'], ['star', '.u15-fav', 'Star (☆) the options you use often — they appear in <b>My options</b> at the top of every step.'], ['tpl', '[data-ffbtn="tplSave"]', 'Save a figure’s look as a <b>template</b> and apply it to the others.']];
   let lastHint = Date.now() - 37000, hintOpen = false;

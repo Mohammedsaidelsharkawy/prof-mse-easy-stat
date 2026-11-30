@@ -36,7 +36,7 @@
     set(sel, '🔎', 'Filter', on ? `${k} of ${n}` : 'off'); sel.classList.toggle('on', on); sel.title = on ? `Select Cases: ${A.filterText(cfg)}` : 'Select Cases: all patients are analysed';
     const sg = cfg.subgroup || {}, sc = (U.subCols ? U.subCols(sg) : sg.cols || []).filter(c => d.headers.includes(c)), son = sc.length && sg.mode !== 'off';
     set(spl, '🧩', 'Split', son ? `by ${sc.map(lab).join(sg.combine === 'all' ? ' × ' : ', ')}` : 'off'); spl.classList.toggle('on', !!son);
-    spl.title = son ? `Split File: ${sg.mode === 'compare' ? 'compare groups (side by side)' : 'organise output by groups'}` : 'Split File: analyse all cases, no subgroups';
+    spl.title = son ? `Split File: ${sg.mode === 'compare' ? 'compare groups (side by side)' : 'organise output by groups'}` : 'Split File: analyze all cases, no subgroups';
   }
   setInterval(badges, 1500);
 
@@ -98,7 +98,7 @@
     words();
   }
   function words() { const w = $('#scWords'); if (!w || !D) return; const c = cfgOf(D), n = S().data.rows.length, on = A.selectionOn(c), k = on ? A.filterRows(c, S().data.rows).length : n;
-    w.innerHTML = on ? `<span class="sc-count">${k} of ${n} patients</span> selected — ${esc(A.filterText(c))}.` : D.mode === 'all' ? `<span class="sc-count">All ${n} patients</span> are analysed.` : `<span class="sc-count">${n} of ${n}</span> — the selection is not complete yet.`; }
+    w.innerHTML = on ? `<span class="sc-count">${k} of ${n} patients</span> selected — ${esc(A.filterText(c))}.` : D.mode === 'all' ? `<span class="sc-count">All ${n} patients</span> are analyzed.` : `<span class="sc-count">${n} of ${n}</span> — the selection is not complete yet.`; }
   const readField = t => { const d = D; if (!d) return;
     const ci = t.closest('[data-sci]'); if (ci && t.dataset.sck) { const f = d.conds[+ci.dataset.sci], k = t.dataset.sck; f[k] = t.value; if (k === 'op' || k === 'col') return 'redraw'; return; }
     if (t.name === 'scMode') { d.mode = t.value; return 'redraw'; }
@@ -165,7 +165,7 @@
     splitWords();
   }
   function splitWords() { const w = $('#sfWords'); if (!w || !F) return; const f = F;
-    if (f.mode === 'off' || !f.cols.length) { w.textContent = f.mode === 'off' ? 'All patients are analysed together.' : 'Choose at least one variable.'; return; }
+    if (f.mode === 'off' || !f.cols.length) { w.textContent = f.mode === 'off' ? 'All patients are analyzed together.' : 'Choose at least one variable.'; return; }
     const rows = A.filterRows(S().cfg, S().data.rows), lv = c => A.levelsOf(S().cfg, rows, c), nm = (c, l) => c === S().cfg.groupCol ? (S().cfg.groupLabels[l] || l) : (U.valueLabel ? U.valueLabel(c, l) : l);
     const sets = f.combine === 'all' && f.cols.length > 1 ? f.cols.reduce((acc, c) => acc.flatMap(a => lv(c).map(l => [...a, [c, l]])), [[]]) : f.cols.flatMap(c => lv(c).map(l => [[c, l]]));
     const sizes = sets.map(s => [s.map(([c, l]) => nm(c, l)).join(' · '), rows.filter(r => s.every(([c, l]) => String(r[c] ?? '').trim().toLowerCase() === String(l).trim().toLowerCase() || (A.toNum(r[c]) === A.toNum(l) && isFinite(A.toNum(l))))).length]);
@@ -193,7 +193,7 @@
     const more = $('.ux-more'), top = more && more.parentElement;
     if (top) { top.insertBefore(btn('scBadge', '🔎 Filter: off', 'Select Cases', selectDialog, 'btn light small sc-badge'), more); top.insertBefore(btn('sfBadge', '🧩 Split: off', 'Split File', splitDialog, 'btn light small sc-badge'), more); }
     const menu0 = $('.ux-menu'); if (menu0) ['#btnKeys'].forEach(q => { const b = $(q); if (b && b.closest('.top-actions')) { b.classList.remove('light'); b.classList.add('ghost'); menu0.appendChild(b); } });
-    const menu = $('.ux-menu'); if (menu) { menu.appendChild(btn('', '🔎 Select Cases…', 'Choose the patients to analyse (as SPSS: Data › Select Cases)', selectDialog, 'btn ghost small')); menu.appendChild(btn('', '🧩 Split File…', 'Repeat the analysis in subgroups (as SPSS: Data › Split File)', splitDialog, 'btn ghost small')); }
+    const menu = $('.ux-menu'); if (menu) { menu.appendChild(btn('', '🔎 Select Cases…', 'Choose the patients to analyze (as SPSS: Data › Select Cases)', selectDialog, 'btn ghost small')); menu.appendChild(btn('', '🧩 Split File…', 'Repeat the analysis in subgroups (as SPSS: Data › Split File)', splitDialog, 'btn ghost small')); }
     const fa = $('#filterAdd'); if (fa) fa.after(btn('', '🔎 Select Cases…', 'AND / OR with brackets, random samples, row or date ranges, a filter variable — and what to do with the others', selectDialog, 'btn ghost small'));
     const sa = $('#subNone'); if (sa) sa.after(btn('', '🧩 Split File…', 'Compare the subgroups side by side, or tables for each subgroup; combinations of two variables; small subgroups skipped', splitDialog, 'btn ghost small'));
     badges();

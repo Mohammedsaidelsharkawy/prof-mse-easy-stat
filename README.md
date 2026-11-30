@@ -250,6 +250,12 @@ This writes `Prof_MSE_Easy_Stat.html` at the repository root.
 
 ## Newest additions
 
+**Analyze**: the screens say *Analyze* (📊 Analyze (Easy Stat), Analyze these data …); the reports keep their wording.
+
+**Groups in order, no randomisation, by default**: simulated patients are all of the first group, then the second … (P001–P030 Intervention, P031–P060 Control); **Order of the patients** in 🎲 Generate can mix them at random, or follow the randomisation list when one is made in 🧱 Build (templates no longer switch it on). The settings of 🎲 Generate are in two tidy rows (patients · order · seed · correlation, then each group's patients or the ratio). The 🧭 Guided start is gone.
+
+**Calculated from repeated measures**: 🧱 Build → a calculated variable → Formula **Repeated: …** from a variable measured at several visits — change from the first visit, % change, or change from the previous visit (a column at each visit); mean, maximum, minimum, **area under the curve** (trapezoids by the time of the visits), time-weighted average, time of the maximum, number of visits at or above a cut-off, time of the first visit at or above it (one column). Times come from the day of each visit, or its name (15 min, 2h, Day 3, Week 2, Month 6; PACU 0.5 h).
+
 **randbetween( ) in your own formulas**: `randbetween(a, b)` gives a whole number at random between a and b (as in Excel), `rand()` a number between 0 and 1 — from the seed of 🎲 Generate (the same seed, the same values).
 
 **🧱 Build: the design tools in 1 · Study, the downloads in its head**: New from template, My designs, ↶ ↷, From REDCap / XLSForm, From a Word protocol, From an existing sheet, Save design, Design file and Open design are at the top of **1 · Study**; once simulated data exist, the head of Build has **Download: ⬇ Excel (.xlsx) · ⬇ CSV · ⬇ CSV (a row per visit) · ⬇ JSON**, the same files as 🎲 Generate the data.

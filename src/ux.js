@@ -13,7 +13,7 @@
 
   /* ---------- header tools: palette, tour, view settings, messages, export centre, autosave time ---------- */
   const keys = $('#btnKeys'), bar = el('span', 'ux-hbar');
-  bar.innerHTML = `<button class="btn light small" id="uxPal" title="Find any action or setting (Ctrl+K)">🔍 Find</button><button class="btn light small" id="uxTour" title="A short guided tour">❓ Tour</button><button class="btn light small" id="uxCourse" title="Step-by-step lessons: design, simulate, clean, analyse, report">🎓 Course</button>
+  bar.innerHTML = `<button class="btn light small" id="uxPal" title="Find any action or setting (Ctrl+K)">🔍 Find</button><button class="btn light small" id="uxTour" title="A short guided tour">❓ Tour</button><button class="btn light small" id="uxCourse" title="Step-by-step lessons: design, simulate, clean, analyze, report">🎓 Course</button>
     <button class="btn light small" id="uxView" title="Display: text size, density, contrast, font, motion, layout">👁 View</button><button class="btn light small" id="uxBell" title="Recent messages">🔔 <span id="uxBellN"></span></button>
     <button class="btn light small" id="uxExport" title="Every export in one place">📦 Exports</button><span class="ux-saved" id="uxSaved" title="Your work is kept in this browser automatically"></span>`;
   if (keys) keys.parentNode.insertBefore(bar, keys.nextSibling);
@@ -68,10 +68,10 @@
     ['2. Simulate the data', [['Go to Generate and press 🎲 Generate (120 patients).', () => { const G = window.EasyGen; if (!G) return; G.settings = { ...G.settings, n: 120 }; window.EasyBuilder.setPhase('generate'); setTimeout(() => { const b = document.getElementById('genGo'); if (b) b.click(); }, 300); }],
       ['Make the primary outcome “Significant” (its card, Difference between groups) and watch its P value.', () => window.EasyBuilder.setPhase('generate')],
       ['Run the power of the planned study (200 simulated studies): is it near the 80% planned?', () => { window.EasyBuilder.setPhase('generate'); setTimeout(() => flash(document.getElementById('genPower')), 300); }]]],
-    ['3. Clean messy data', [['Open the messy hypertension example (Analyse, step 1).', () => { window.EasyBuilder && window.EasyBuilder.setPhase('analyse'); U.go(1); setTimeout(() => { const b = document.querySelector('[data-exopen="messy-htn"]'); if (b) b.click(); }, 200); }],
+    ['3. Clean messy data', [['Open the messy hypertension example (Analyze, step 1).', () => { window.EasyBuilder && window.EasyBuilder.setPhase('analyse'); U.go(1); setTimeout(() => { const b = document.querySelector('[data-exopen="messy-htn"]'); if (b) b.click(); }, 200); }],
       ['Use the cleaning tools of step 1: units in cells, typing errors, duplicated IDs. Each fix is logged.', () => U.go(1)],
       ['Check the variables and their types (step 2).', () => U.go(2)]]],
-    ['4. Analyse', [['Choose the tests (step 4): normality, parametric or not.', () => U.go(4)], ['Arrange the tables (step 2, Tables): a Table 1, outcomes and safety.', () => U.go(2)], ['Look at each variable\'s results (step 10).', () => U.go(10)]]],
+    ['4. Analyze', [['Choose the tests (step 4): normality, parametric or not.', () => U.go(4)], ['Arrange the tables (step 2, Tables): a Table 1, outcomes and safety.', () => U.go(2)], ['Look at each variable\'s results (step 10).', () => U.go(10)]]],
     ['5. Write the report', [['Open the report (step 12).', () => U.go(U.REPORT_STEP)], ['Run 🧐 Statistical review (SAMPL) and 🔎 Text against the tables (report tools).', () => { U.go(U.REPORT_STEP); setTimeout(() => { const b = document.getElementById('btnSampl'); if (b) { let e = b; while (e) { if (e.tagName === 'DETAILS') e.open = true; e = e.parentElement; } flash(b); } }, 400); }],
       ['Download the Word report.', () => { U.go(U.REPORT_STEP); setTimeout(() => flash(document.getElementById('btnDocx')), 400); }]]]];
   function openCourse() { const done = ls.get('course', {}), total = COURSE.reduce((a, l) => a + l[1].length, 0), n = Object.values(done).filter(Boolean).length;
@@ -125,7 +125,7 @@
         run: () => goTo(n, () => { const c = l.closest('label.check') || l.parentNode; const d = c.closest('details'); if (d) d.open = true; flash(c); const inp = c.querySelector('input,select,textarea'); if (inp) inp.focus(); }) }); });
     if (st.cfg) {
       // variables (step 2) and the columns of the sheet (step 1)
-      st.cfg.variables.forEach(v => out.push({ kind: 'Variable', label: `${v.label}${v.include ? '' : ' (not analysed)'}`, where: `Step 2 · ${v.cols.map(c => c.col).slice(0, 3).join(', ')}${v.cols.length > 3 ? ' …' : ''} · ${v.kind === 'repeated' ? 'repeated' : v.type}`,
+      st.cfg.variables.forEach(v => out.push({ kind: 'Variable', label: `${v.label}${v.include ? '' : ' (not analyzed)'}`, where: `Step 2 · ${v.cols.map(c => c.col).slice(0, 3).join(', ')}${v.cols.length > 3 ? ' …' : ''} · ${v.kind === 'repeated' ? 'repeated' : v.type}`,
         run: () => goTo(2, () => { const tr = document.querySelector(`#varsTbl tr[data-vid="${v.id}"]`); if (tr) { tr.style.display = ''; flash(tr); const i = tr.querySelector('[data-k="label"]'); if (i) i.focus(); } }) }));
       (st.data ? st.data.headers : []).forEach(h => out.push({ kind: 'Column', label: h, where: 'Step 1 · data sheet', run: () => goTo(1, () => { const q = $('#gridSearch'); if (q) { q.value = h; q.dispatchEvent(new Event('input', { bubbles: true })); flash(q); } }) }));
       // settings changed from their defaults
@@ -136,7 +136,7 @@
     }
     // the three phases, the documents of the builder and the actions of the generator
     const EB = window.EasyBuilder, inPhase = (ph, then) => { if (EB && EB.phase !== ph) EB.setPhase(ph); setTimeout(() => then && then(), 150); };
-    if (EB) { [['build', '🧱 Build the master sheet'], ['generate', '🎲 Generate the data'], ['analyse', '📊 Analyse']].forEach(([ph, l]) => out.push({ kind: 'Phase', label: l, where: 'Phases', run: () => inPhase(ph) }));
+    if (EB) { [['build', '🧱 Build the master sheet'], ['generate', '🎲 Generate the data'], ['analyse', '📊 Analyze']].forEach(([ph, l]) => out.push({ kind: 'Phase', label: l, where: 'Phases', run: () => inPhase(ph) }));
       const exportTab = k => inPhase('build', () => { const t = document.querySelector('[data-mbtab="export"]'); if (t) t.click(); setTimeout(() => { const b = document.querySelector(`[data-bx="${k}"]`) || document.getElementById(k); flash(b); }, 150); });
       [['mbXlsx', 'Excel master sheet (.xlsx)'], ['mbCrf', 'Case report form (.docx)'], ['mbRedcap', 'REDCap data dictionary (.csv)'], ['binder', 'Study binder (.docx)'], ['protocol', 'Protocol and analysis plan (.docx)'], ['schedule', 'Schedule of assessments (.docx)'], ['shells', 'Shell tables (.docx)'], ['dict', 'Data dictionary (.docx)'], ['summary', 'Design summary (.docx)'], ['env', 'Randomisation envelopes (.docx)'], ['consent', 'Information sheet and consent form'], ['ethics', 'Ethics application summary'], ['dmp', 'Data management plan'], ['gantt', 'Study timeline (Gantt)'], ['alloc', 'Digital allocation tool (.html)'], ['sdv', 'Source data verification plan'], ['budget', 'Study budget (.xlsx)'], ['form', 'Offline data-entry form (.html)'], ['labels', 'Patient labels (barcodes)'], ['labelsQr', 'Patient labels (QR codes)'], ['xlsform', 'XLSForm (KoBoToolbox / ODK)'], ['spss', 'SPSS syntax']]
         .forEach(([k, l]) => out.push({ kind: 'Build', label: l, where: 'Phase 1 · Export', run: () => exportTab(k) }));
@@ -343,7 +343,7 @@
   /* ---------- 14, 15. changed-from-default marks, reset per section, option examples ---------- */
   const EXAMPLES = { optNotSig: 'Example: “Age was not significantly different between the groups (P = 0.41).”', optUnitsInText: 'Example: “58.7 ± 7.6 years” instead of “58.7 ± 7.6”.', optClinWord: 'Example: adds “which may be of limited clinical importance” after a small significant effect.',
     optTestInText: 'Example: “(t-test, P = 0.03)” instead of “(P = 0.03)”.', optTableIntro: 'Example: “Table 3 shows the laboratory results of the studied groups.” before each comment.', optLimits: 'Writes a limitations paragraph: small groups, missing data, many tests…',
-    optDiscuss: 'Writes discussion points from the significant results.', optConclusion: 'Writes a conclusion from the primary outcome(s).', optNumWords: 'Example: “three patients” instead of “3 patients”.', optSpelling: 'Example: “randomised”, “analysed” (British).',
+    optDiscuss: 'Writes discussion points from the significant results.', optConclusion: 'Writes a conclusion from the primary outcome(s).', optNumWords: 'Example: “three patients” instead of “3 patients”.', optSpelling: 'Example: “randomised”, “analyzed” (British).',
     optHedge: 'Example: “appeared to be higher” instead of “was higher”.', optVoice: 'Example: “We compared the groups with…” instead of “The groups were compared with…”.', optEsCol: 'Adds a column with the effect size of each test (d, r, V).',
     optBoldMax: 'The highest value of each row in bold.', optTranspose: 'Groups as rows and variables as columns.', optNnt: 'Example: “NNT = 8 (95% CI 5 to 20)” for yes/no outcomes.', optEvalue: 'How strong an unmeasured confounder would have to be to explain the effect away.',
     optBayesEst: 'Example: “probability that A is higher than B = 97%”.', optCatCI: 'Example: “45.0% (95% CI 33.1 to 57.4)” for each percentage.', optWelchUnequalN: "Welch's t-test whenever group sizes differ a lot.", optSigMarks: 'Example: “*” or “P = 0.01” above the bars of significant differences.', optPoints: 'Every patient as a dot on box and bar charts.' };

@@ -1,4 +1,4 @@
-/* Prof Easy Stat — round 23: ↶ Undo / ↷ Redo in the Analyse steps (1–12): every change of the settings (groups, variables, tests, tables,
+/* Prof Easy Stat — round 23: ↶ Undo / ↷ Redo in the Analyze steps (1–12): every change of the settings (groups, variables, tests, tables,
    comments, figures, advanced analyses, report…) and every edit of the data, in one history (up to 80 steps; Ctrl+Z / Ctrl+Y). */
 (function () {
   'use strict';
@@ -31,7 +31,7 @@
     else { to.push({ cfg: JSON.stringify(st.cfg) }); restoreCfg(it.cfg); }
     quietUntil = Date.now() + 1500; state(); U.toast(back ? '↶ Undone' : '↷ Redone'); return true; }
   function state() { const u = $('#r21Undo'); if (!u || !analyse()) return; u.style.display = S().cfg ? '' : 'none'; const [bu, br] = u.querySelectorAll('button'); bu.disabled = !hist.length; br.disabled = !fut.length; }
-  // the buttons of the top bar act on Analyse when it is on screen
+  // the buttons of the top bar act on Analyze when it is on screen
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-r21ur]'); if (!b || !analyse()) return; e.stopImmediatePropagation(); move(b.dataset.r21ur === 'undo'); }, true);
   setInterval(state, 800);
   window.EasyR23 = { undo: back => move(back !== false), get canUndo() { return hist.length > 0; }, get canRedo() { return fut.length > 0; }, snap };

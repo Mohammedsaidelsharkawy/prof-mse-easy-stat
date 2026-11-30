@@ -1,4 +1,4 @@
-/* Prof Easy Stat — round 21: every option shown in all stages (Build, Generate, Analyse), with a switch;
+/* Prof Easy Stat — round 21: every option shown in all stages (Build, Generate, Analyze), with a switch;
    ▸ Collapse all / ▾ Expand all and the switch at the right end of the phase bar. */
 (function () {
   'use strict';

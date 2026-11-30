@@ -596,7 +596,7 @@ dialog#figDlg::backdrop{background:rgba(20,17,34,.45)}
         <div id="messyTasks" class="messy-tasks" style="display:none"></div>
         <div id="dataOverview" class="ov-chips"></div>
         <details class="prep" id="prepBox">
-          <summary><b>Prepare the data</b> — header rows, missing-value codes, which patients to analyse, and data from another file</summary>
+          <summary><b>Prepare the data</b> — header rows, missing-value codes, which patients to analyze, and data from another file</summary>
           <div class="prep-grid">
             <div class="prep-card wide">
               <h4>Column names</h4>
@@ -625,7 +625,7 @@ dialog#figDlg::backdrop{background:rgba(20,17,34,.45)}
               <p class="legend-note" id="missInfo">Cells with exactly these values become empty (Undo in edit mode restores them).</p>
             </div>
             <div class="prep-card wide">
-              <h4>Analyse only some patients</h4>
+              <h4>Analyze only some patients</h4>
               <div id="filterList"></div>
               <div class="row" style="gap:8px"><button class="btn ghost small" id="filterAdd" type="button">+ Condition</button><span class="legend-note" id="filterInfo"></span></div>
               <div class="row" style="gap:8px;margin-top:6px;align-items:center"><label class="check" style="margin:0"><input type="checkbox" id="sampleOn"><span>Only a random sample of</span></label><input type="number" id="sampleN" min="2" value="30" style="width:80px"><span class="legend-note">patients · seed</span><input type="number" id="sampleSeed" value="1" style="width:70px" title="The same seed always gives the same sample"><span class="legend-note">(for a pilot report)</span></div>
@@ -780,7 +780,7 @@ dialog#figDlg::backdrop{background:rgba(20,17,34,.45)}
           <div><label class="f">Then by</label><select id="soCol2" style="width:auto"></select></div><div><label class="f">Order</label><select id="soDir2" style="width:auto"><option value="1">A → Z, small → large</option><option value="-1">Z → A, large → small</option></select></div>
           <button class="btn primary small" id="soGo" type="button" style="margin-bottom:6px">Sort the sheet</button>
         </div>
-        <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn ghost small" id="soKeep" type="button">Keep only the patients of “Analyse only some patients”</button><button class="btn ghost small" id="soEmpty" type="button">Delete empty rows and columns</button><span class="legend-note" id="soInfo">The sort and deletions change the sheet itself (Undo restores it).</span></div>
+        <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn ghost small" id="soKeep" type="button">Keep only the patients of “Analyze only some patients”</button><button class="btn ghost small" id="soEmpty" type="button">Delete empty rows and columns</button><span class="legend-note" id="soInfo">The sort and deletions change the sheet itself (Undo restores it).</span></div>
       </div>
       <div class="gtool" id="longBox" style="display:none">
         <p class="legend-note" style="margin:0 0 8px">Makes one row per visit from the repeated measures of step 2 (VAS_Baseline, VAS_M1 … → ID, Visit, VAS), for analyses that need long data such as the repeated-measures correlation. Other columns are copied to every visit.</p>
@@ -860,7 +860,7 @@ dialog#figDlg::backdrop{background:rgba(20,17,34,.45)}
   <section class="panel" id="p2">
     <div class="card">
       <h2>2 · Groups</h2>
-      <p class="hint">Choose the column that defines the study groups, or analyse all patients as one group. Labels are used in tables, figures and comments.</p>
+      <p class="hint">Choose the column that defines the study groups, or analyze all patients as one group. Labels are used in tables, figures and comments.</p>
       <div class="grid g3"><div><label class="f">Study design</label><select id="groupMode"><option value="groups">Compare groups (a group column)</option><option value="one">One group — all patients together</option></select></div>
         <div id="groupColBox"><label class="f">Group column</label><select id="groupCol"></select><div class="row" style="gap:4px;margin-top:4px"><select id="groupCombo" style="width:auto" title="A second column: each combination becomes a group (e.g. treatment × sex)"></select><button class="btn ghost small" id="groupComboGo" type="button">× Combine</button></div><label class="check" style="margin-top:6px" title="The report starts with the results of every patient together (one group), then compares the groups"><input type="checkbox" id="allFirst"><span>Also give the results of all patients as one group first</span></label></div></div>
       <p class="legend-note">One group: tables describe all patients; repeated measures are compared over time within the same patients (paired t-test / Wilcoxon, repeated-measures ANOVA / Friedman).</p>
@@ -869,7 +869,7 @@ dialog#figDlg::backdrop{background:rgba(20,17,34,.45)}
     </div>
     <div class="card">
       <h2>Variables</h2>
-      <p class="hint">Detected automatically — check and adjust. Repeated measures (same name, different timepoints) are analysed as one outcome with one table. Single variables sharing the same <b>Table</b> name appear together in one table.</p>
+      <p class="hint">Detected automatically — check and adjust. Repeated measures (same name, different timepoints) are analyzed as one outcome with one table. Single variables sharing the same <b>Table</b> name appear together in one table.</p>
       <div class="row" id="varBulk" style="gap:8px;margin-bottom:8px"><button class="btn primary small" type="button" id="recWiz" title="Merge categories, cut numbers into groups, or set the reference category — for several variables at once (Undo restores)">🔁 Recode several variables</button><span class="legend-note">All variables:</span>
         <button class="btn ghost small" type="button" data-vbulk="inc">✓ Include all</button><button class="btn ghost small" type="button" data-vbulk="exc">Exclude all</button>
         <button class="btn ghost small" type="button" data-vbulk="num">Only numeric</button><button class="btn ghost small" type="button" data-vbulk="cat">Only categorical</button>
@@ -919,7 +919,7 @@ dialog#figDlg::backdrop{background:rgba(20,17,34,.45)}
     </div>
     <div class="card" id="repCard">
       <div class="row"><h2>Repeated measures</h2><span class="spacer"></span><button class="btn ghost small" id="repCreate" type="button">+ Create repeated measure</button></div>
-      <p class="hint">Detected from column names with timepoints (e.g. <span class="mono">VAS_baseline</span>, <span class="mono">VAS_W1</span>). Create your own from any numeric columns, edit which columns enter and their timepoint labels and order, or ungroup a measure back into single variables. In the table above you can also untick single timepoints or analyse a measure as separate variables.</p>
+      <p class="hint">Detected from column names with timepoints (e.g. <span class="mono">VAS_baseline</span>, <span class="mono">VAS_W1</span>). Create your own from any numeric columns, edit which columns enter and their timepoint labels and order, or ungroup a measure back into single variables. In the table above you can also untick single timepoints or analyze a measure as separate variables.</p>
       <div id="repList"></div>
       <div id="repEditor"></div>
     </div>
@@ -1033,7 +1033,7 @@ dialog#figDlg::backdrop{background:rgba(20,17,34,.45)}
         <div>
           <label class="check"><input type="checkbox" id="optFfh"><span><b>Fisher-Freeman-Halton exact test</b> for larger tables with expected counts &lt; 5</span></label>
           <label class="check"><input type="checkbox" id="optGroupTrend"><span><b>P for trend</b> column across ordered groups — Jonckheere-Terpstra / Cochran-Armitage</span></label>
-          <label class="check"><input type="checkbox" id="optCompleteCase"><span><b>Complete cases only</b> — analyse only patients with no missing value in the studied variables</span></label>
+          <label class="check"><input type="checkbox" id="optCompleteCase"><span><b>Complete cases only</b> — analyze only patients with no missing value in the studied variables</span></label>
         </div>
       </div>
       <div class="grid g2" style="margin-top:6px">
@@ -1171,7 +1171,7 @@ dialog#figDlg::backdrop{background:rgba(20,17,34,.45)}
             <div><label class="f">Journal table preset</label><select id="tblPreset" style="width:auto"><option value="">— apply a preset —</option><option value="nejm">NEJM</option><option value="lancet">The Lancet</option><option value="jama">JAMA</option><option value="bmj">BMJ</option><option value="apa">APA 7th</option><option value="thesis">Thesis (grid)</option></select></div></div>
         </div>
         <div>
-          <label class="check"><input type="checkbox" id="optNCol"><span><b>“n” column</b> — patients analysed for each variable</span></label>
+          <label class="check"><input type="checkbox" id="optNCol"><span><b>“n” column</b> — patients analyzed for each variable</span></label>
           <label class="check"><input type="checkbox" id="optMissCol"><span><b>“Missing” column</b> — missing values of each variable</span></label>
           <label class="check"><input type="checkbox" id="optDecAlign"><span><b>Align numbers on the decimal point</b> in the Word tables</span></label>
         </div>
@@ -1695,7 +1695,7 @@ dialog#figDlg::backdrop{background:rgba(20,17,34,.45)}
           <div><label class="check" style="margin-top:22px" title="Table and figure numbers are Word fields (SEQ), and every “Table 3” or “Figure 2” in the text is a cross-reference to them: after moving or deleting a table, select all (Ctrl+A) and press F9 to renumber"><input type="checkbox" data-rx="autoNum"><span><b>Automatic numbers and cross-references</b> (Word fields)</span></label></div>
           <div><label class="check" style="margin-top:22px" title="A small grey line at the end: app version, date, a fingerprint of the settings and of the data (and its version / lock), so every number can be traced"><input type="checkbox" data-rx="stamp"><span><b>Report stamp</b> (version, settings and data fingerprints)</span></label></div>
           <div><label class="check" style="margin-top:22px"><input type="checkbox" data-rx="altText"><span><b>Alternative text</b> of the figures (screen readers)</span></label></div>
-          <div><label class="f">Master sheet at the end</label><select data-rx="appSheet"><option value="">None</option><option value="analysed">Columns of the analysed variables</option><option value="all">Every column</option><option value="chosen">Chosen columns →</option></select></div>
+          <div><label class="f">Master sheet at the end</label><select data-rx="appSheet"><option value="">None</option><option value="analysed">Columns of the analyzed variables</option><option value="all">Every column</option><option value="chosen">Chosen columns →</option></select></div>
           <div><label class="f">Rows of the master sheet</label><input type="number" min="0" data-rx="appSheetRows" placeholder="all"></div>
           <div><label class="check" style="margin-top:22px"><input type="checkbox" data-rx="appSheetAllRows"><span>Every row (also patients outside the studied groups)</span></label></div>
           <div><label class="check" style="margin-top:22px"><input type="checkbox" data-rx="appSheetByGroup"><span><b>Each group separately</b> — one master sheet per group</span></label></div>
@@ -1704,7 +1704,7 @@ dialog#figDlg::backdrop{background:rgba(20,17,34,.45)}
           <div class="row" style="gap:6px;align-items:flex-end"><button class="btn ghost small" type="button" data-apdl="docx" title="Download the master sheet alone now (with the choices above)">⬇ Master sheet only (Word)</button><button class="btn ghost small" type="button" data-apdl="xlsx" title="Download the master sheet alone now, as Excel (one sheet per group when chosen)">⬇ (Excel)</button></div>
           <div id="apPick" class="ap-pick" style="grid-column:1/-1;display:none"><input type="hidden" data-rx="appSheetCols">
             <div class="row" style="gap:6px;align-items:center;margin-bottom:6px"><b>Columns of the master sheet</b><span class="legend-note" id="apCount"></span><span class="spacer"></span>
-              <button class="btn ghost small" type="button" data-apset="analysed">Analysed variables</button><button class="btn ghost small" type="button" data-apset="all">All</button><button class="btn ghost small" type="button" data-apset="none">None</button>
+              <button class="btn ghost small" type="button" data-apset="analysed">Analyzed variables</button><button class="btn ghost small" type="button" data-apset="all">All</button><button class="btn ghost small" type="button" data-apset="none">None</button>
               <input type="text" id="apFind" placeholder="Search…" style="width:160px"></div>
             <div id="apList" class="ap-list"></div>
             <p class="legend-note" style="margin:4px 0 0">ID and group always come first. Ticking a repeated measure ticks all its timepoints.</p></div>
@@ -1878,7 +1878,7 @@ dialog#figDlg::backdrop{background:rgba(20,17,34,.45)}
     <label class="f">Table note (shown in the Notes column of step 5, if ticked)</label><input type="text" id="vdRowNote" style="width:100%;margin-bottom:6px" placeholder="e.g. measured fasting">
     <label class="f">Private note (shown as ℹ in later steps, not in the report)</label><input type="text" id="vdMemo" style="width:100%">
     <p class="legend-note" id="vdRefCat" style="margin:8px 0 0"></p>
-    <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap" id="vdTools"><span id="vdRareBox" class="row" style="gap:4px;align-items:center"><button type="button" class="btn ghost small" id="vdRare">Merge rare categories into “Other”</button><span class="legend-note">fewer than</span><input type="number" id="vdRareN" value="5" min="1" style="width:56px"><span class="legend-note">patients</span></span><button type="button" class="btn ghost small" id="vdDup" title="A second copy of this variable, e.g. to analyse it with another transformation">⧉ Duplicate this variable</button></div>
+    <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap" id="vdTools"><span id="vdRareBox" class="row" style="gap:4px;align-items:center"><button type="button" class="btn ghost small" id="vdRare">Merge rare categories into “Other”</button><span class="legend-note">fewer than</span><input type="number" id="vdRareN" value="5" min="1" style="width:56px"><span class="legend-note">patients</span></span><button type="button" class="btn ghost small" id="vdDup" title="A second copy of this variable, e.g. to analyze it with another transformation">⧉ Duplicate this variable</button></div>
     <div id="vdMerge" style="margin-top:10px"></div>
     <div class="row" style="gap:8px;margin-top:10px;align-items:flex-end;flex-wrap:wrap" id="vdAdjBox"><div><label class="f">Adjusted comparison (ANCOVA) for</label><select id="vdCov" multiple size="3" style="min-width:220px"></select></div><button type="button" class="btn ghost small" id="vdAdj" style="margin-bottom:6px">Add to step 8</button></div>
     <div class="row" style="margin-top:12px"><span class="spacer"></span><button type="button" class="btn ghost" id="vdCancel">Cancel</button> <button type="button" class="btn primary" id="vdSave">Save</button></div>

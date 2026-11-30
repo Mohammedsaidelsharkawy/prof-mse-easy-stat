@@ -179,10 +179,10 @@
 
   /* ---------- 40. consistency check ---------- */
   function consistency() { const st = S(), r = st.result; if (!r) return; U.syncEdits(); const out = [], ok = [], cfg = st.cfg;
-    // 1. group sizes: flowchart analysed n against the n in the table headings
+    // 1. group sizes: flowchart analyzed n against the n in the table headings
     const heads = r.sections.flatMap(s => s.head.map(h => typeof h === 'string' ? h : h.t || '')).join(' | ');
     if (cfg.consort && cfg.consort.enabled !== false && cfg.consort.groups) U.activeGroups().forEach((g, i) => { const G = cfg.consort.groups[i]; if (!G) return; const lab = cfg.groupLabels[g] || g, re = new RegExp(`${lab.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\(n\\s*=\\s*(\\d+)\\)`, 'g'), ns = [...heads.matchAll(re)].map(m => +m[1]);
-      const an = +G.analysed || 0; if (ns.length && ns.some(n => n !== an)) out.push(`${lab}: the flowchart says ${an} analysed, the tables show n = ${[...new Set(ns)].join(', ')}`); else if (ns.length) ok.push(`${lab}: n = ${an} in the flowchart and the tables`); });
+      const an = +G.analysed || 0; if (ns.length && ns.some(n => n !== an)) out.push(`${lab}: the flowchart says ${an} analyzed, the tables show n = ${[...new Set(ns)].join(', ')}`); else if (ns.length) ok.push(`${lab}: n = ${an} in the flowchart and the tables`); });
     // 2. numbers in each comment that do not appear in its table
     const num = t => (String(t).match(/(?<![\w.])-?\d+(?:\.\d+)?(?![\w.])/g) || []).filter(x => !/^\d$/.test(x) && !/^(19|20)\d\d$/.test(x)), tblNums = s => new Set(num([...s.rows.flatMap(row => row.map(cellText)), ...s.head.map(h => typeof h === 'string' ? h : h.t || ''), s.footnote].join(' ')));
     r.sections.forEach(s => { if (!s.comment) return; const tn = tblNums(s), miss = [...new Set(num(s.comment))].filter(n => !tn.has(n) && !tn.has(String(+n)) && !(+n >= 0.95 && +n <= 0.95)); if (miss.length) out.push(`“${s.title}”: the comment has ${miss.slice(0, 6).join(', ')}${miss.length > 6 ? ' …' : ''}, not found in its table`); });
