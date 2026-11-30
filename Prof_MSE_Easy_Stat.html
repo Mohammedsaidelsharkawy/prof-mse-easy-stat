@@ -45130,7 +45130,7 @@ function exportAll(){const a=all(),h=['id','date',...F.map(f=>f.lab)],csv=[h.joi
   function targetsHtml(D, vs, gl, block, calcs = []) {
     const view = G.view === 'cards' ? 'cards' : 'table', tog = `<div class="row" style="gap:6px;align-items:center;margin:4px 0 8px"><span class="legend-note">Show</span><button class="btn ${view === 'table' ? 'primary' : 'ghost'} small" type="button" data-gview="table">▤ All variables in one table</button><button class="btn ${view === 'cards' ? 'primary' : 'ghost'} small" type="button" data-gview="cards">▦ Each variable with its results</button></div>`;
     if (!vs.length) return tog + '<p class="legend-note">No variables — design the sheet first (phase 1).</p>';
-    const cOut = v => gl.map((_, g) => `<td class="gen-calc">${calcOut(D, v, g)}</td>`).join('');
+    const cOut = v => gl.map((_, g) => `<td class="gen-calc" data-gcalc="${v.id}|${g}">${calcOut(D, v, g)}</td>`).join('');
     const isC = new Set(calcs.map(v => v.id)), all = D.vars.filter(v => isC.has(v.id) || vs.includes(v));
     if (view === 'table') return tog + `<div class="tbl-wrap" style="max-height:520px"><table class="t gen-tbl"><thead><tr><th>Variable</th>${gl.map(g => `<th>${esc(g)}</th>`).join('')}</tr></thead><tbody>${all.map(v => isC.has(v.id) ? `<tr><td>${calcHead(D, v)}</td>${cOut(v)}</tr>` : block(v)).join('')}</tbody></table></div>`;
     return tog + `<div class="gen-cards">${all.map(v => isC.has(v.id) ? `<div class="gen-card" data-gcard="${v.id}">${calcHead(D, v)}<div class="tbl-wrap"><table class="t gen-tbl"><thead><tr>${gl.map(g => `<th>${esc(g)}</th>`).join('')}</tr></thead><tbody><tr>${cOut(v)}</tr></tbody></table></div>
@@ -45140,6 +45140,7 @@ function exportAll(){const a=all(),h=['id','date',...F.map(f=>f.lab)],csv=[h.joi
   }
   // the results of each variable put in its card (cards view), and the significance reached
   function fillCards(D) {
+    document.querySelectorAll('[data-gcalc]').forEach(el => { const [id, g] = el.dataset.gcalc.split('|'), v = D.vars.find(x => x.id === id); if (v) el.innerHTML = calcOut(D, v, +g); });
     document.querySelectorAll('[data-gsigout]').forEach(el => { const v = D.vars.find(x => x.id === el.dataset.gsigout); if (v) el.innerHTML = sigBadge(D, v, sigInfo[v.id]); });
     if (G.view !== 'cards' || !resOut || !resOut.parts) return; const res = targetsList(D).map(t => ({ ...t, o: observed(D, last, t) }));
     document.querySelectorAll('[data-gvres]').forEach(el => { const v = D.vars.find(x => x.id === el.dataset.gvres); if (!v) return; const k = resOut.items.findIndex(it => it.label === v.label || it.label.startsWith(v.label + ' (') || it.label.startsWith(v.label + ' —'));
@@ -45405,7 +45406,7 @@ function exportAll(){const a=all(),h=['id','date',...F.map(f=>f.lab)],csv=[h.joi
       d.close(); try { resStamp++; last = generate(D); } catch (err) { console.error(err); } render(); U.toast(`“${v.label}” added (also in 🧱 Build) and generated`);
       setTimeout(() => { const c = document.querySelector(`[data-gcard="${v.id}"]`); if (c) c.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 200); };
     d.showModal(); setTimeout(() => d.querySelector('#gaName').focus(), 50); }
-  function cardFor(vid) { const D = D0(), v = D.vars.find(x => x.id === vid); if (!v) return ''; if (v.type === 'calc') { if (!last) { try { last = generate(D); resStamp++; } catch (err) { console.error(err); } } const gl = K(D) >= 2 ? arms(D) : ['All patients']; return `${calcHead(D, v)}<div class="tbl-wrap"><table class="t gen-tbl"><thead><tr>${gl.map(g => `<th>${esc(g)}</th>`).join('')}</tr></thead><tbody><tr>${gl.map((_, g) => `<td class="gen-calc">${calcOut(D, v, g)}</td>`).join('')}</tr></tbody></table></div>`; }
+  function cardFor(vid) { const D = D0(), v = D.vars.find(x => x.id === vid); if (!v) return ''; if (v.type === 'calc') { try { last = generate(D); resStamp++; } catch (err) { console.error(err); } const gl = K(D) >= 2 ? arms(D) : ['All patients']; return `${calcHead(D, v)}<div class="tbl-wrap"><table class="t gen-tbl"><thead><tr>${gl.map(g => `<th>${esc(g)}</th>`).join('')}</tr></thead><tbody><tr>${gl.map((_, g) => `<td class="gen-calc" data-gcalc="${v.id}|${g}">${calcOut(D, v, g)}</td>`).join('')}</tr></tbody></table></div>`; }
     if (!['num', 'yn', 'cat'].includes(v.type)) return `<p class="legend-note">${v.type === 'calc' ? 'A formula: calculated from its variables.' : v.type === 'date' ? 'Dates are drawn in order (Generate the data → Dates).' : 'Not generated (free text).'}</p>`;
     const A = arms(D), gl = A.length >= 2 ? A : ['All patients'];
     return `<div class="gen-card" data-gcard="${v.id}">${varHead(D, v, true)}<div class="tbl-wrap"><table class="t gen-tbl"><thead><tr>${gl.map(g => `<th>${esc(g)}</th>`).join('')}</tr></thead><tbody><tr>${gl.map((_, g) => `<td>${cellsOf(D, v, g)}</td>`).join('')}</tr></tbody></table></div></div>`; }
