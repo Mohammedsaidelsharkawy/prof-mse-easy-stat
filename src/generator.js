@@ -501,13 +501,14 @@
     if (window.EasyGenHooks && !opt.plain) window.EasyGenHooks.forEach(h => { try { h(D, P, opt); } catch (e) { console.error(e); } });
     // calculated columns (also written as Excel formulas)
     const num = x => (typeof x === 'number' && isFinite(x) ? x : NaN), days = (a, b) => (Date.parse(b) - Date.parse(a)) / 864e5;
+    const rcx = B.prng(((+opt.seed || +G.seed || 1) + 77007) >>> 0); // randbetween( ) of your own formulas
     P.forEach(p => vars.filter(v => v.type === 'calc' && v.formula).forEach(v => { const f = v.formula, o = p.vals[v.id] = {}, at = (id, key) => { const x = p.vals[id] || {}; return x[key] ?? x.once ?? x[D.visits[0].id]; };
       visitKeys(D, v).forEach(key => { let r = null;
         if (f.kind === 'bmi') { const w = num(at(f.a, key)), h = num(at(f.b, key)); if (w > 0 && h > 0) r = +(w / (h / 100) ** 2).toFixed(1); }
         if (f.kind === 'days') { const a = at(f.a, key), b = at(f.b, key); if (a && b) r = Math.round(days(a, b)); }
         if (f.kind === 'age') { const a = at(f.a, key), b = f.b ? at(f.b, key) : new Date().toISOString().slice(0, 10); if (a && b) r = Math.floor(days(a, b) / 365.25); }
         if (f.kind === 'pct') { const x = p.vals[f.a] || {}, ks = Object.keys(x); if (ks.length > 1) { const a = num(x[ks[0]]), b = num(x[ks[ks.length - 1]]); if (isFinite(a) && isFinite(b) && a !== 0) r = +((b - a) / a * 100).toFixed(1); } }
-        if (f.kind === 'custom') { try { const x = B.customEval(D, f, p.vals, key, p.g); if (x !== null) { const dd = v.dec !== '' && v.dec !== undefined && isFinite(+v.dec) ? +v.dec : 2; r = +x.toFixed(dd); } } catch (e) { r = null; } }
+        if (f.kind === 'custom') { try { const x = B.customEval(D, f, p.vals, key, p.g, rcx); if (x !== null) { const dd = v.dec !== '' && v.dec !== undefined && isFinite(+v.dec) ? +v.dec : 2; r = +x.toFixed(dd); } } catch (e) { r = null; } }
         if (!['bmi', 'days', 'age', 'change', 'pct', 'custom'].includes(f.kind) && !((f.kind === 'sum' || f.kind === 'mean') && !(f.rev || []).length)) { const r2 = B.calcValue(D, v, f, id => at(id, key)); if (r2 !== undefined) r = r2; }
         if (f.kind === 'change') { const x = p.vals[f.a] || {}, ks = Object.keys(x); if (ks.length > 1) { const a = num(x[ks[0]]), b = num(x[ks[ks.length - 1]]); if (isFinite(a) && isFinite(b)) r = +(b - a).toFixed(2); } }
         if ((f.kind === 'sum' || f.kind === 'mean') && (f.list || []).length && !(f.rev || []).length) { const xs = f.list.map(id => num(at(id, key))); if (xs.every(isFinite)) { const s = xs.reduce((a, b) => a + b, 0); r = +(f.kind === 'sum' ? s : s / xs.length).toFixed(2); } }
@@ -1126,6 +1127,12 @@
   const fileName = D => `Simulated - ${B.fileBase()} - master sheet.xlsx`;
   async function send(D) { if (!last) { last = generate(D); } const blob = B.buildWorkbook(D, fill(D)), f = new File([blob], fileName(D)); B.setPhase('analyse'); U.go(1); await U.loadFile(f);
     if (D.title) { const pn = document.querySelector('#projName'), st = document.querySelector('#studyTitle'); if (pn) pn.value = D.title; if (st) st.value = D.title; const c = U.state.cfg; if (c && c.study) { c.study.project = D.title; c.study.title = D.title; } } } // the project in Analyse named after the study
+  // the simulated data downloaded (generated first when needed): Excel, CSV, CSV with a row per visit, JSON
+  function download(k) { const D = D0(); if (!last) { try { resStamp++; last = generate(D); } catch (err) { console.error(err); toast('Could not generate: ' + err.message); return; } }
+      if (k === 'xlsx') { U.saveUrl(URL.createObjectURL(B.buildWorkbook(D, fill(D))), fileName(D)); toast('Simulated master sheet saved'); }
+      else if (k === 'csv' || k === 'csvlong') csvOut(D, k === 'csvlong').catch(err => { console.error(err); toast('Could not make it: ' + err.message); });
+      else if (k === 'json') { const blob = new Blob([JSON.stringify({ study: D.title || '', seed: G.seed, groups: arms(D), visits: D.visits.map(x => x.name), variables: D.vars.map(v => ({ id: v.id, label: v.label, type: v.type, unit: v.unit || '', categories: v.cats || [] })), patients: fill(D).patients }, null, 1)], { type: 'application/json' }); U.saveUrl(URL.createObjectURL(blob), fileName(D).replace(/ - master sheet\.xlsx$/, ' - data.json')); toast('JSON saved'); }
+  }
   function addVarDialog(D) { let d = document.getElementById('genAddDlg'); if (!d) { d = document.createElement('dialog'); d.id = 'genAddDlg'; d.className = 'app-dlg'; document.body.append(d); }
     const secs = [...new Set(D.vars.map(v => v.section).filter(Boolean))];
     d.innerHTML = `<form method="dialog" onsubmit="return false"><h3>＋ A new variable</h3><div class="grid g2" style="gap:8px">
@@ -1184,9 +1191,7 @@
       const ensure = () => { if (!last) { try { resStamp++; last = generate(D); } catch (err) { console.error(err); toast('Could not generate: ' + err.message); return false; } } return true; };
       if (k === 'go') { try { resStamp++; last = generate(D); toast(`${last.length} simulated patients`); } catch (err) { console.error(err); toast('Could not generate: ' + err.message); } return render(); }
       if (!ensure()) return;
-      if (k === 'xlsx') { U.saveUrl(URL.createObjectURL(B.buildWorkbook(D, fill(D))), fileName(D)); toast('Simulated master sheet saved'); }
-      else if (k === 'csv' || k === 'csvlong') csvOut(D, k === 'csvlong').catch(err => { console.error(err); toast('Could not make it: ' + err.message); });
-      else if (k === 'json') { const blob = new Blob([JSON.stringify({ study: D.title || '', seed: G.seed, groups: arms(D), visits: D.visits.map(x => x.name), variables: D.vars.map(v => ({ id: v.id, label: v.label, type: v.type, unit: v.unit || '', categories: v.cats || [] })), patients: fill(D).patients }, null, 1)], { type: 'application/json' }); U.saveUrl(URL.createObjectURL(blob), fileName(D).replace(/ - master sheet\.xlsx$/, ' - data.json')); toast('JSON saved'); }
+      download(k);
       render(); return; }
     if (b.id === 'genCsv' || b.id === 'genCsvLong') { csvOut(D, b.id === 'genCsvLong').catch(err => { console.error(err); toast('Could not make it: ' + err.message); }); return; }
     if (b.id === 'genMethods') { methodsDoc(D).catch(err => { console.error(err); toast('Could not make it: ' + err.message); }); return; }
@@ -1294,6 +1299,6 @@
       c[k] = ['r', 'f', 'lo', 'hi', 'm', 's'].includes(k) ? (val === '' ? '' : +val) : val; save(); if (k === 'how' && val === 'rescue') { if (c.lo === undefined || c.lo === '') c.lo = 4; if (c.hi === undefined || c.hi === '') c.hi = 8; } if (['how', 'diffAs', 'a', 'b'].includes(k)) return render(); return live(D0()); }
     if (d.gp) { G.power[d.gp] = val; save(); if (t.tagName === 'SELECT') render(); return; }
   }
-  window.EasyGen = { cardFor, resultFor, onInput: e => onInput(e), onClick: e => onClick(e), cellIn, cellKey, cellOut, undo: back => gUndoDo(back !== false), get canUndo() { return gUndo.length > 0; }, get canRedo() { return gRedo.length > 0; }, render, generate: (d, o) => generate(d || D0(), o), power: d => power(d || D0()), targetsList, observed, get settings() { return G; }, set settings(x) { G = { ...defaults(), ...x }; save(); }, get last() { return last; }, get results() { return resOut; }, get errors() { return lastErrors; }, get consort() { return lastConsort; }, dataCode: P => dataCode(P || last), pTestX: (v, key, P, test) => pTestX(D0(), v, key, P, test), multiPower: r => multiPower(D0(), r), interimSim: r => interimSim(D0(), r), variability: r => variability(D0(), r), get sigInfo() { return sigInfo; }, numParams: v => numParams(v, 0, 'once') };
+  window.EasyGen = { download, cardFor, resultFor, onInput: e => onInput(e), onClick: e => onClick(e), cellIn, cellKey, cellOut, undo: back => gUndoDo(back !== false), get canUndo() { return gUndo.length > 0; }, get canRedo() { return gRedo.length > 0; }, render, generate: (d, o) => generate(d || D0(), o), power: d => power(d || D0()), targetsList, observed, get settings() { return G; }, set settings(x) { G = { ...defaults(), ...x }; save(); }, get last() { return last; }, get results() { return resOut; }, get errors() { return lastErrors; }, get consort() { return lastConsort; }, dataCode: P => dataCode(P || last), pTestX: (v, key, P, test) => pTestX(D0(), v, key, P, test), multiPower: r => multiPower(D0(), r), interimSim: r => interimSim(D0(), r), variability: r => variability(D0(), r), get sigInfo() { return sigInfo; }, numParams: v => numParams(v, 0, 'once') };
   if (document.documentElement.classList.contains('ph-generate')) render();
 })();

@@ -250,6 +250,10 @@ This writes `Prof_MSE_Easy_Stat.html` at the repository root.
 
 ## Newest additions
 
+**randbetween( ) in your own formulas**: `randbetween(a, b)` gives a whole number at random between a and b (as in Excel), `rand()` a number between 0 and 1 — from the seed of 🎲 Generate (the same seed, the same values).
+
+**🧱 Build: the design tools in 1 · Study, the downloads in its head**: New from template, My designs, ↶ ↷, From REDCap / XLSForm, From a Word protocol, From an existing sheet, Save design, Design file and Open design are at the top of **1 · Study**; once simulated data exist, the head of Build has **Download: ⬇ Excel (.xlsx) · ⬇ CSV · ⬇ CSV (a row per visit) · ⬇ JSON**, the same files as 🎲 Generate the data.
+
 **Type: Calculated (own formula)**, and a formula for each group: the type list of a variable (and ＋ Variable in 🎲 Generate) has **Calculated (own formula)**, opening the formula box at once; **A different formula (or adjustment) for each group** gives each group its own formula (empty: the formula above), e.g. Intervention `(0.05 * [Weight] * count([NRS] > 3)) * 0.8`.
 
 **Your own formula for a calculated variable**: 🧱 Build → a calculated variable → Formula **Your own formula**, e.g. `0.05 * [Weight] * count([NRS] > 3)` (morphine = 0.05 × weight × the number of visits with a pain score above 3). Variables in square brackets; + − * /, comparisons (> >= < <= = !=, and, or), categories in quotes (`[Diabetes] = "Yes"`); over the visits **count( )**, **sum( )**, **mean( )**, **max( )**, **min( )**, **first( )**, **last( )**; also **if(condition, a, b)**, round(x, 1), sqrt, abs, log, exp. Menus insert a variable or a function; the box says ✓ understood or what is wrong. Computed for the simulated patients and shown with its output in Build and 🎲 Generate (significant or not, keeping its variables' significance, also work with it).
