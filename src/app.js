@@ -2395,8 +2395,10 @@
         <td style="white-space:nowrap"><span style="cursor:grab;color:var(--muted)" title="Drag to move">⠿</span> <input type="checkbox" data-repsel="${esc(c.col)}" ${(repEdit.sel || []).includes(c.col) ? 'checked' : ''}></td>
         <td><input type="number" min="1" max="${repEdit.cols.length}" data-reppos="${i}" value="${i + 1}" style="width:56px" title="Type a position and press Enter (or leave the box) to move it there"></td><td class="mono">${esc(c.col)}</td><td><input type="text" data-reptp="${i}" value="${esc(c.label ?? tpText(c.tp))}"></td>
         <td><button class="btn ghost small" data-repmove="${i},-1" type="button">↑</button> <button class="btn ghost small" data-repmove="${i},1" type="button">↓</button> <button class="btn ghost small" data-repdel="${i}" type="button">✕</button></td></tr>`).join('') || '<tr><td colspan="4" class="legend-note">Add at least two columns.</td></tr>'}</tbody></table>
-      <div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap;align-items:flex-start"><select id="repAdd" style="max-width:320px"><option value="">+ Add a column…${kind ? ` (${kind === 'categorical' ? 'categorical, same categories' : 'numbers'})` : ''}</option>${avail.map(h => `<option value="${esc(h)}">${esc(h)}</option>`).join('')}</select>
-        ${avail.length > 1 ? `<details><summary class="legend-note" style="cursor:pointer">＋ Add several columns</summary><select id="repAddMany" multiple size="${Math.min(8, avail.length)}" style="min-width:240px;margin-top:4px">${avail.map(h => `<option value="${esc(h)}">${esc(h)}</option>`).join('')}</select><div><button class="btn ghost small" type="button" data-repbulk="addmany" style="margin-top:4px">Add the selected (Ctrl / Shift + click)</button></div></details>` : ''}
+      <div style="margin-top:10px"><div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><b>Columns</b><span class="legend-note">— tick to put a column in the measure (at the end), untick to take it out${kind ? ` · ${kind === 'categorical' ? 'categorical columns, the same categories first' : 'numeric columns'}` : ''}</span><input type="search" id="repColQ" placeholder="Filter, e.g. HR" style="max-width:180px"></div>
+        <div class="rep-cols" style="display:flex;flex-wrap:wrap;gap:4px 14px;max-height:180px;overflow:auto;margin-top:4px;padding:6px;border:1px solid var(--line);border-radius:8px">${[...repEdit.cols.map(c => c.col), ...avail].map(hh => `<label class="check" style="margin:0" data-repcolname="${esc(String(hh).toLowerCase())}"><input type="checkbox" data-repcol="${esc(hh)}" ${repEdit.cols.some(c => c.col === hh) ? 'checked' : ''}><span class="mono">${esc(hh)}</span></label>`).join('') || '<span class="legend-note">No other column of this kind.</span>'}</div>
+        <label class="check" style="margin-top:6px" title="Unticked (the default): the columns leave their previous tables and are only in this measure. Ticked: they stay in their tables too, and this measure is a table of its own."><input type="checkbox" id="repKeepCopy" ${repEdit.keepCopy ? 'checked' : ''}><span>Keep a copy of these columns in their previous tables (by default they are moved into this repeated measure)</span></label></div>
+      <div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap;align-items:flex-start">
         <span class="spacer"></span><button class="btn ghost" data-repact="cancel" type="button">Cancel</button><button class="btn primary" data-repact="save" type="button">Save repeated measure</button></div>
     </div>`;
   }
@@ -2425,10 +2427,10 @@
     });
     const old = repEdit.id ? cfg.variables.find(v => v.id === repEdit.id) : null;
     const chosen = new Set(cols.map(c => c.col));
-    // chosen columns leave the single variables; columns dropped from an edited measure come back as single variables
-    cfg.variables = cfg.variables.filter(v => !(v.kind === 'single' && chosen.has(v.cols[0].col)));
-    if (old) old.cols.filter(c => !chosen.has(c.col)).forEach(c => cfg.variables.push(singleVariable(rows, c.col, h.indexOf(c.col), 'Other outcomes')));
-    const pos = Math.min(...cols.map(c => h.indexOf(c.col)));
+    // chosen columns leave their tables (the single variables) — or, when asked, a copy stays there; columns dropped from an edited measure come back as single variables
+    if (!repEdit.keepCopy) cfg.variables = cfg.variables.filter(v => !(v.kind === 'single' && chosen.has(v.cols[0].col)));
+    if (old) old.cols.filter(c => !chosen.has(c.col) && !cfg.variables.some(v => v.kind === 'single' && v.cols[0].col === c.col)).forEach(c => cfg.variables.push(singleVariable(rows, c.col, h.indexOf(c.col), 'Other outcomes')));
+    const pos = old && isFinite(old.pos) ? old.pos : Math.max(0, h.indexOf(cols[0].col));
     const label = repEdit.label.trim() || labelFrom(tokens(cols[0].col));
     if (old) Object.assign(old, { cols, label, pos, ownOrder: true });
     else { const ci = cols.map(c => columnInfo(state.data.rows, c.col)), cat = ci.every(i => !(i.numeric && i.distinct.length > 5)) && ci.some(i => !i.numeric || i.distinct.length <= 5) && !ci.every(i => i.numeric && i.distinct.length > 2); // text categories (or 2-level codes): a categorical repeated measure
@@ -2450,7 +2452,7 @@
   $('#repCard').addEventListener('click', e => {
     const b = e.target.closest('[data-repedit],[data-repungroup],[data-repmove],[data-repdel],[data-repact],[data-repbulk]'); if (!b) return;
     readUiIntoCfg(); readRepEditor();
-    if (b.dataset.repedit) { const v = state.cfg.variables.find(x => x.id === b.dataset.repedit); repEdit = { id: v.id, label: v.label, cols: v.cols.map(c => ({ ...c })) }; }
+    if (b.dataset.repedit) { const v = state.cfg.variables.find(x => x.id === b.dataset.repedit); repEdit = { id: v.id, label: v.label, cols: v.cols.map(c => ({ ...c })), keepCopy: v.cols.some(c => state.cfg.variables.some(y => y.kind === 'single' && y.cols[0].col === c.col)) }; }
     else if (b.dataset.repungroup) { repEdit = null; ungroupRepeated(b.dataset.repungroup); return; }
     else if (b.dataset.repmove) { const [i, d] = b.dataset.repmove.split(',').map(Number), j = i + d, a = repEdit.cols; if (j >= 0 && j < a.length) [a[i], a[j]] = [a[j], a[i]]; }
     else if (b.dataset.repdel !== undefined) repEdit.cols.splice(+b.dataset.repdel, 1);
@@ -2469,9 +2471,13 @@
   });
   // ticking columns, all of them, or a position typed
   $('#repCard').addEventListener('change', e => { const t = e.target; if (!repEdit) return;
+    if (t.dataset && t.dataset.repcol !== undefined) { readRepEditor(); const col = t.dataset.repcol; if (t.checked) { if (!repEdit.cols.some(c => c.col === col)) { const toks = tokens(col), tp = toks.find(x => TP_RE.test(x)); repEdit.cols.push({ col, tp: tp || ('T' + (repEdit.cols.length + 1)), label: tp ? tpLabel(tp) : 'T' + (repEdit.cols.length + 1) }); } }
+      else { repEdit.cols = repEdit.cols.filter(c => c.col !== col); repEdit.sel = (repEdit.sel || []).filter(c => c !== col); } const q = ($('#repColQ') || {}).value || ''; renderRepeated(); const qq = $('#repColQ'); if (qq && q) { qq.value = q; qq.dispatchEvent(new Event('input', { bubbles: true })); } return; }
+    if (t.id === 'repKeepCopy') { repEdit.keepCopy = t.checked; return; }
     if (t.dataset && t.dataset.repsel !== undefined) { readRepEditor(); const s0 = new Set(repEdit.sel || []); if (t.checked) s0.add(t.dataset.repsel); else s0.delete(t.dataset.repsel); repEdit.sel = repEdit.cols.map(c => c.col).filter(c => s0.has(c)); renderRepeated(); return; }
     if (t.id === 'repSelAll') { readRepEditor(); repEdit.sel = t.checked ? repEdit.cols.map(c => c.col) : []; renderRepeated(); return; }
     if (t.dataset && t.dataset.reppos !== undefined) { readRepEditor(); const i = +t.dataset.reppos, j = Math.max(0, Math.min(repEdit.cols.length - 1, Math.round(+t.value) - 1)); if (isFinite(j) && j !== i) { const [c] = repEdit.cols.splice(i, 1); repEdit.cols.splice(j, 0, c); } renderRepeated(); return; } });
+  $('#repCard').addEventListener('input', e => { if (e.target.id !== 'repColQ') return; const q = e.target.value.trim().toLowerCase(); document.querySelectorAll('#repEditor [data-repcolname]').forEach(l => { l.style.display = !q || l.dataset.repcolname.includes(q) ? '' : 'none'; }); });
   $('#repCard').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset && e.target.dataset.reppos !== undefined) { e.preventDefault(); e.target.blur(); } });
   // dragging a row (with the other ticked rows, when it is ticked)
   { let dragI = -1; const card = $('#repCard');

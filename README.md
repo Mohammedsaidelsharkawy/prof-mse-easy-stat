@@ -250,6 +250,8 @@ This writes `Prof_MSE_Easy_Stat.html` at the repository root.
 
 ## Newest additions
 
+**Repeated measures keep their place; columns moved or copied; all columns at once**: an edited repeated measure stays where it was in 10 · Results by variable and the report (a new one at its first column), even when an earlier column is added. In **Edit repeated measure** every possible column is shown at once, ticked to enter or untick to leave (with a filter); a column put in the measure leaves its previous table by default, or **Keep a copy of these columns in their previous tables** leaves it there too.
+
 **2 · Groups rearranged; repeated measures in their order; easier reordering**: Study design, Group column, Combine with another column and *Also give the results of all patients first* are on one row, the naming of the groups on the next. The journal paper keeps its figures in the order of the results (repeated outcomes no longer put first). **Edit repeated measure**: tick several columns and move them together (⤒ Top, ↑ Up, ↓ Down, ⤓ Bottom, ✕ Remove), drag a row by ⠿ (the ticked rows move with it), type a position in #, **Sort by name** (2h, 4h, 12h, 24h … in time order) or **⇅ Reverse**, and **＋ Add several columns** at once.
 
 **Analyze**: the screens say *Analyze* (📊 Analyze (Easy Stat), Analyze these data …); the reports keep their wording.
