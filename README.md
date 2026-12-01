@@ -250,6 +250,8 @@ This writes `Prof_MSE_Easy_Stat.html` at the repository root.
 
 ## Newest additions
 
+**2 · Groups rearranged; repeated measures in their order; easier reordering**: Study design, Group column, Combine with another column and *Also give the results of all patients first* are on one row, the naming of the groups on the next. The journal paper keeps its figures in the order of the results (repeated outcomes no longer put first). **Edit repeated measure**: tick several columns and move them together (⤒ Top, ↑ Up, ↓ Down, ⤓ Bottom, ✕ Remove), drag a row by ⠿ (the ticked rows move with it), type a position in #, **Sort by name** (2h, 4h, 12h, 24h … in time order) or **⇅ Reverse**, and **＋ Add several columns** at once.
+
 **Analyze**: the screens say *Analyze* (📊 Analyze (Easy Stat), Analyze these data …); the reports keep their wording.
 
 **Groups in order, no randomisation, by default**: simulated patients are all of the first group, then the second … (P001–P030 Intervention, P031–P060 Control); **Order of the patients** in 🎲 Generate can mix them at random, or follow the randomisation list when one is made in 🧱 Build (templates no longer switch it on). The settings of 🎲 Generate are in two tidy rows (patients · order · seed · correlation, then each group's patients or the ratio). The 🧭 Guided start is gone.

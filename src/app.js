@@ -2270,7 +2270,7 @@
     $('#groupCombo').innerHTML = '<option value="">× another column…</option>' + headers.filter(h => h !== cfg.groupCol && (n => n >= 2 && n <= 8)(columnInfo(state.data.rows, h).distinct.length)).map(h => `<option value="${esc(h)}">${esc(h)}</option>`).join('');
     // study design: compare the groups of a column, or analyse every patient as one group
     $('#groupMode').value = cfg.noGroups ? 'one' : 'groups';
-    $('#groupColBox').style.display = cfg.noGroups ? 'none' : '';
+    $('#groupColBox').style.display = cfg.noGroups ? 'none' : 'contents';
     $('#groupMode').onchange = e => { readUiIntoCfg(); setNoGroups(cfg, e.target.value === 'one'); renderVariables(); renderStepper();
       toast(cfg.noGroups ? 'All patients are analysed as one group: descriptive tables and changes over time' : 'Groups are compared again'); };
     { const af = $('#allFirst'); if (af) { af.checked = !!cfg.allFirst; af.onchange = e => { cfg.allFirst = e.target.checked; toast(cfg.allFirst ? 'The report starts with all patients as one group, then compares the groups' : 'Only the comparison of the groups'); }; } }
@@ -2387,10 +2387,16 @@
       <h4>${repEdit.id ? 'Edit repeated measure' : 'New repeated measure'}</h4>
       <div class="grid g2"><div><label class="f">Name (outcome label)</label><input type="text" id="repName" value="${esc(repEdit.label)}" placeholder="e.g. Pain score"></div></div>
       <label class="f" style="margin-top:10px">Columns in time order — give each its timepoint label (this order is kept in tables and charts)</label>
-      <table class="t"><thead><tr><th>#</th><th>Column</th><th>Timepoint label</th><th></th></tr></thead><tbody>${repEdit.cols.map((c, i) => `<tr>
-        <td>${i + 1}</td><td class="mono">${esc(c.col)}</td><td><input type="text" data-reptp="${i}" value="${esc(c.label ?? tpText(c.tp))}"></td>
+      ${repEdit.cols.length > 1 ? `<div class="row" style="gap:4px;flex-wrap:wrap;align-items:center;margin:6px 0"><label class="check" style="margin:0"><input type="checkbox" id="repSelAll" ${repEdit.cols.every(c => (repEdit.sel || []).includes(c.col)) ? 'checked' : ''}><span>All</span></label>
+        <span class="legend-note">${(repEdit.sel || []).length ? `${repEdit.sel.length} selected:` : 'Tick columns to move several at once, or drag a row (⠿); type a number in # to move it there.'}</span>
+        ${(repEdit.sel || []).length ? `<button class="btn ghost small" type="button" data-repbulk="top" title="To the top">⤒ Top</button><button class="btn ghost small" type="button" data-repbulk="up">↑ Up</button><button class="btn ghost small" type="button" data-repbulk="down">↓ Down</button><button class="btn ghost small" type="button" data-repbulk="bottom" title="To the bottom">⤓ Bottom</button><button class="btn ghost small" type="button" data-repbulk="del">✕ Remove</button>` : ''}
+        <span class="spacer"></span><button class="btn ghost small" type="button" data-repbulk="sort" title="By the numbers in the column names (T1, T2 … T10; 2h, 4h, 12h, 24h)">Sort by name</button><button class="btn ghost small" type="button" data-repbulk="rev">⇅ Reverse</button></div>` : ''}
+      <table class="t"><thead><tr><th></th><th>#</th><th>Column</th><th>Timepoint label</th><th></th></tr></thead><tbody>${repEdit.cols.map((c, i) => `<tr draggable="true" data-repdrag="${i}" ${(repEdit.sel || []).includes(c.col) ? 'style="background:var(--accent-soft, #f3e8ff)"' : ''}>
+        <td style="white-space:nowrap"><span style="cursor:grab;color:var(--muted)" title="Drag to move">⠿</span> <input type="checkbox" data-repsel="${esc(c.col)}" ${(repEdit.sel || []).includes(c.col) ? 'checked' : ''}></td>
+        <td><input type="number" min="1" max="${repEdit.cols.length}" data-reppos="${i}" value="${i + 1}" style="width:56px" title="Type a position and press Enter (or leave the box) to move it there"></td><td class="mono">${esc(c.col)}</td><td><input type="text" data-reptp="${i}" value="${esc(c.label ?? tpText(c.tp))}"></td>
         <td><button class="btn ghost small" data-repmove="${i},-1" type="button">↑</button> <button class="btn ghost small" data-repmove="${i},1" type="button">↓</button> <button class="btn ghost small" data-repdel="${i}" type="button">✕</button></td></tr>`).join('') || '<tr><td colspan="4" class="legend-note">Add at least two columns.</td></tr>'}</tbody></table>
-      <div class="row" style="margin-top:8px"><select id="repAdd" style="max-width:320px"><option value="">+ Add a column…${kind ? ` (${kind === 'categorical' ? 'categorical, same categories' : 'numbers'})` : ''}</option>${avail.map(h => `<option value="${esc(h)}">${esc(h)}</option>`).join('')}</select>
+      <div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap;align-items:flex-start"><select id="repAdd" style="max-width:320px"><option value="">+ Add a column…${kind ? ` (${kind === 'categorical' ? 'categorical, same categories' : 'numbers'})` : ''}</option>${avail.map(h => `<option value="${esc(h)}">${esc(h)}</option>`).join('')}</select>
+        ${avail.length > 1 ? `<details><summary class="legend-note" style="cursor:pointer">＋ Add several columns</summary><select id="repAddMany" multiple size="${Math.min(8, avail.length)}" style="min-width:240px;margin-top:4px">${avail.map(h => `<option value="${esc(h)}">${esc(h)}</option>`).join('')}</select><div><button class="btn ghost small" type="button" data-repbulk="addmany" style="margin-top:4px">Add the selected (Ctrl / Shift + click)</button></div></details>` : ''}
         <span class="spacer"></span><button class="btn ghost" data-repact="cancel" type="button">Cancel</button><button class="btn primary" data-repact="save" type="button">Save repeated measure</button></div>
     </div>`;
   }
@@ -2442,16 +2448,39 @@
   }
   $('#repCreate').onclick = () => { readUiIntoCfg(); repEdit = { id: null, label: '', cols: [] }; renderRepeated(); };
   $('#repCard').addEventListener('click', e => {
-    const b = e.target.closest('[data-repedit],[data-repungroup],[data-repmove],[data-repdel],[data-repact]'); if (!b) return;
+    const b = e.target.closest('[data-repedit],[data-repungroup],[data-repmove],[data-repdel],[data-repact],[data-repbulk]'); if (!b) return;
     readUiIntoCfg(); readRepEditor();
     if (b.dataset.repedit) { const v = state.cfg.variables.find(x => x.id === b.dataset.repedit); repEdit = { id: v.id, label: v.label, cols: v.cols.map(c => ({ ...c })) }; }
     else if (b.dataset.repungroup) { repEdit = null; ungroupRepeated(b.dataset.repungroup); return; }
     else if (b.dataset.repmove) { const [i, d] = b.dataset.repmove.split(',').map(Number), j = i + d, a = repEdit.cols; if (j >= 0 && j < a.length) [a[i], a[j]] = [a[j], a[i]]; }
     else if (b.dataset.repdel !== undefined) repEdit.cols.splice(+b.dataset.repdel, 1);
+    else if (b.dataset.repbulk) { const a = repEdit.cols, sel = new Set(repEdit.sel || []), on = c => sel.has(c.col), k = b.dataset.repbulk;
+      if (k === 'top') repEdit.cols = [...a.filter(on), ...a.filter(c => !on(c))]; else if (k === 'bottom') repEdit.cols = [...a.filter(c => !on(c)), ...a.filter(on)];
+      else if (k === 'up') { for (let i = 1; i < a.length; i++) if (on(a[i]) && !on(a[i - 1])) [a[i - 1], a[i]] = [a[i], a[i - 1]]; }
+      else if (k === 'down') { for (let i = a.length - 2; i >= 0; i--) if (on(a[i]) && !on(a[i + 1])) [a[i + 1], a[i]] = [a[i], a[i + 1]]; }
+      else if (k === 'del') { repEdit.cols = a.filter(c => !on(c)); repEdit.sel = []; }
+      else if (k === 'rev') a.reverse();
+      else if (k === 'sort') { const key = c => { const m = String(c.col).match(/(\d+(?:\.\d+)?)\s*(min|h|hr|d|day|w|wk|week|m|mo|month)?/i), u = m && (m[2] || '').toLowerCase(), f = !m ? 0 : /^min/.test(u) ? 1 / 60 : /^(h|hr)$/.test(u) ? 1 : /^(d|day)/.test(u) ? 24 : /^(w|wk|week)/.test(u) ? 168 : /^(m|mo|month)/.test(u) && u !== 'min' ? 730 : 1; return m ? +m[1] * f : -1; };
+        a.sort((x, y) => key(x) - key(y) || String(x.col).localeCompare(String(y.col), undefined, { numeric: true })); }
+      else if (k === 'addmany') { const box = $('#repAddMany'), picks = box ? [...box.selectedOptions].map(o => o.value) : []; picks.forEach(col => { const toks = tokens(col), tp = toks.find(t => TP_RE.test(t)); repEdit.cols.push({ col, tp: tp || ('T' + (repEdit.cols.length + 1)), label: tp ? tpLabel(tp) : 'T' + (repEdit.cols.length + 1) }); }); } }
     else if (b.dataset.repact === 'cancel') repEdit = null;
     else if (b.dataset.repact === 'save') { saveRepeated(); return; }
     renderRepeated();
   });
+  // ticking columns, all of them, or a position typed
+  $('#repCard').addEventListener('change', e => { const t = e.target; if (!repEdit) return;
+    if (t.dataset && t.dataset.repsel !== undefined) { readRepEditor(); const s0 = new Set(repEdit.sel || []); if (t.checked) s0.add(t.dataset.repsel); else s0.delete(t.dataset.repsel); repEdit.sel = repEdit.cols.map(c => c.col).filter(c => s0.has(c)); renderRepeated(); return; }
+    if (t.id === 'repSelAll') { readRepEditor(); repEdit.sel = t.checked ? repEdit.cols.map(c => c.col) : []; renderRepeated(); return; }
+    if (t.dataset && t.dataset.reppos !== undefined) { readRepEditor(); const i = +t.dataset.reppos, j = Math.max(0, Math.min(repEdit.cols.length - 1, Math.round(+t.value) - 1)); if (isFinite(j) && j !== i) { const [c] = repEdit.cols.splice(i, 1); repEdit.cols.splice(j, 0, c); } renderRepeated(); return; } });
+  $('#repCard').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset && e.target.dataset.reppos !== undefined) { e.preventDefault(); e.target.blur(); } });
+  // dragging a row (with the other ticked rows, when it is ticked)
+  { let dragI = -1; const card = $('#repCard');
+    card.addEventListener('dragstart', e => { const tr = e.target.closest && e.target.closest('tr[data-repdrag]'); if (!tr || !repEdit) return; readRepEditor(); dragI = +tr.dataset.repdrag; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', String(dragI)); } catch (er) { /* some browsers */ } });
+    card.addEventListener('dragover', e => { if (dragI < 0) return; const tr = e.target.closest && e.target.closest('tr[data-repdrag]'); if (!tr) return; e.preventDefault(); card.querySelectorAll('tr.dropto').forEach(x => x.classList.remove('dropto')); tr.classList.add('dropto'); });
+    card.addEventListener('drop', e => { if (dragI < 0 || !repEdit) return; const tr = e.target.closest && e.target.closest('tr[data-repdrag]'); e.preventDefault(); const to = tr ? +tr.dataset.repdrag : repEdit.cols.length - 1, a = repEdit.cols, sel = new Set(repEdit.sel || []);
+      const moving = sel.has(a[dragI].col) ? a.filter(c => sel.has(c.col)) : [a[dragI]], target = a[to], rest = a.filter(c => !moving.includes(c)); let at = rest.indexOf(target); if (at < 0) at = rest.length; else if (to > dragI) at++;
+      repEdit.cols = [...rest.slice(0, at), ...moving, ...rest.slice(at)]; dragI = -1; renderRepeated(); });
+    card.addEventListener('dragend', () => { dragI = -1; card.querySelectorAll('tr.dropto').forEach(x => x.classList.remove('dropto')); }); }
   $('#repCard').addEventListener('change', e => {
     if (e.target.id !== 'repAdd' || !e.target.value) return;
     readRepEditor();
@@ -6464,10 +6493,8 @@ document.querySelectorAll('img').forEach(function(im){im.style.cursor='zoom-in';
     const pre = rep.format === 'thesis' && rep.chapter ? rep.chapter + '.' : '';
     let figs = r.sections.flatMap(s => s.figures).filter(f => !isOut(exKey.figure(f)));
     if (paper) {
-      // the paper keeps a few figures: repeated outcomes before single variables
-      const kindOf = f => r.sections.find(s => s.figures.includes(f)).kind;
-      // only figures of significant results; the limit is a maximum
-      const ranked = figs.filter(f => rep.nonSig || f.sig !== false).map((f, i) => ({ f, i, k: kindOf(f) === 'repeated' ? 0 : 1 })).sort((a, b) => a.k - b.k || a.i - b.i);
+      // the paper keeps a few figures, in the order of the results; only figures of significant results; the limit is a maximum
+      const ranked = figs.filter(f => rep.nonSig || f.sig !== false).map((f, i) => ({ f, i }));
       const pick = rep.paperFig || {}, keep = new Set(ranked.filter(x => pick[exKey.figure(x.f)] !== false).slice(0, rep.maxFigs).map(x => x.f));
       figs.forEach(f => { const k = exKey.figure(f); if (pick[k] === true) keep.add(f); if (pick[k] === false) keep.delete(f); }); // a figure ticked “In the paper” is always in its Results
       figs = figs.filter(f => keep.has(f));
