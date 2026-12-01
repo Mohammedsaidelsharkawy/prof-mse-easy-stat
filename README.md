@@ -250,6 +250,8 @@ This writes `Prof_MSE_Easy_Stat.html` at the repository root.
 
 ## Newest additions
 
+**Upload the changed master sheet, keeping the settings**: **🔄 Update the data** (top bar) or **🔄 Upload the changed sheet (keep the settings)** (step 1) reads the sheet again after it was changed in Excel or in 🧱 Build: every setting of the project is kept (labels, tables, groups, repeated measures, tests, options, report); columns added to the sheet are detected and added, columns no longer there are left out (only those settings are lost), and the changes (rows, cells, columns) are listed in step 1.
+
 **Repeated measures keep their place; columns moved or copied; all columns at once**: an edited repeated measure stays where it was in 10 · Results by variable and the report (a new one at its first column), even when an earlier column is added. In **Edit repeated measure** every possible column is shown at once, ticked to enter or untick to leave (with a filter); a column put in the measure leaves its previous table by default, or **Keep a copy of these columns in their previous tables** leaves it there too.
 
 **2 · Groups rearranged; repeated measures in their order; easier reordering**: Study design, Group column, Combine with another column and *Also give the results of all patients first* are on one row, the naming of the groups on the next. The journal paper keeps its figures in the order of the results (repeated outcomes no longer put first). **Edit repeated measure**: tick several columns and move them together (⤒ Top, ↑ Up, ↓ Down, ⤓ Bottom, ✕ Remove), drag a row by ⠿ (the ticked rows move with it), type a position in #, **Sort by name** (2h, 4h, 12h, 24h … in time order) or **⇅ Reverse**, and **＋ Add several columns** at once.

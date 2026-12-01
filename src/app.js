@@ -440,6 +440,8 @@
   function startWatch() { clearInterval(watchTimer); if (!watchHandle || !$('#watchOn').checked) return;
     watchTimer = setInterval(async () => { try { const f = await watchHandle.getFile(); if (f.lastModified !== watchStamp) { watchStamp = f.lastModified; await reloadFrom(f); } } catch (e) { clearInterval(watchTimer); } }, 3000); }
   $('#watchOn').onchange = () => { if ($('#watchOn').checked && !watchHandle) { $('#watchOn').checked = false; toast('Open the file with “👁 Open and watch…” to watch it'); return; } startWatch(); };
+  { const top = $('#btnSaveProj'); if (top && !$('#btnReloadTop')) { const b0 = document.createElement('button'); b0.className = 'btn light small'; b0.id = 'btnReloadTop'; b0.type = 'button'; b0.textContent = '🔄 Update the data';
+      b0.title = 'Upload the master sheet again after changing it (in Excel or in 🧱 Build): every setting of the project is kept — new columns are added, the changes are listed in step 1'; b0.onclick = () => { if (!state.data) { toast('Open the data first (step 1)'); return; } $('#btnReload').click(); }; top.after(b0); } }
   $('#btnReload').onclick = async () => { if (!state.data) return;
     if (watchHandle) { const f = await watchHandle.getFile(); watchStamp = f.lastModified; return reloadFrom(f); }
     const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.xlsx,.xls,.csv,.txt,.tsv,.sav,.zsav,.dta'; inp.onchange = () => { if (inp.files[0]) reloadFrom(inp.files[0]); }; inp.click(); };
@@ -7781,7 +7783,17 @@ document.getElementById('out').textContent=L?(100/(1+Math.exp(-z))).toFixed(1)+'
   function applySavedCfg(saved) {
     const h = state.data.headers;
     const ok = saved.variables.every(v => v.cols.every(c => h.includes(c.col))) && h.includes(saved.groupCol);
-    if (!ok) { toast('Saved setup does not match this file’s columns — using auto-detection'); return; }
+    let merged = null;
+    if (!ok) { const det = state.cfg; if (!det) { toast('Saved setup does not match this file’s columns — using auto-detection'); return; }
+      const gone = new Set(), kept = [];
+      saved.variables.forEach(v => { const cs = v.cols.filter(c => h.includes(c.col)); v.cols.filter(c => !h.includes(c.col)).forEach(c => gone.add(c.col)); if (!cs.length) return;
+        const v2 = { ...v, cols: cs, pos: Math.min(...cs.map(c => h.indexOf(c.col))) }; if (v2.kind === 'repeated' && cs.length < 2) v2.kind = 'single'; kept.push(v2); });
+      const have = new Set(kept.flatMap(v => v.cols.map(c => c.col))), added = det.variables.filter(v => v.cols.every(c => !have.has(c.col)) && !(saved.idCols || []).includes(v.cols[0].col) && v.cols[0].col !== saved.groupCol);
+      saved.variables = [...kept, ...added].sort((a, b) => (a.pos ?? 0) - (b.pos ?? 0));
+      if (!h.includes(saved.groupCol)) ['groupCol', 'groupOrder', 'groupLabels', 'groupInclude', 'groupMerge', 'noGroups'].forEach(k => { saved[k] = det[k]; });
+      saved.idCols = (saved.idCols || []).filter(x => h.includes(x)); if (!saved.idCols.length) saved.idCols = det.idCols;
+      (det.tpOrder || []).forEach(t => { if (!(saved.tpOrder || []).includes(t)) { (saved.tpOrder = saved.tpOrder || []).push(t); (saved.tpLabels = saved.tpLabels || {})[t] = det.tpLabels[t]; } });
+      merged = { added: added.flatMap(v => v.cols.map(c => c.col)), gone: [...gone] }; }
     saved.options = { ...defaultOptions(), ...saved.options };
     saved.tpInclude = saved.tpInclude || {}; saved.advanced = saved.advanced || []; saved.exportExclude = saved.exportExclude || {}; // setups saved by older versions lack the newer options
     state.cfg = saved;
@@ -7791,6 +7803,7 @@ document.getElementById('out').textContent=L?(100/(1+Math.exp(-z))).toFixed(1)+'
     cur.forEach(g => { if (!saved.groupOrder.includes(g)) { saved.groupOrder.push(g); saved.groupLabels[g] = groupName(g); saved.groupInclude[g] = true; } });
     saved.groupOrder = saved.groupOrder.filter(g => cur.includes(g) || (saved.plannedGroups || []).includes(g));
     state.pendingCfg = null;
+    if (merged) setTimeout(() => toast(`Settings kept for the columns still there${merged.added.length ? ` · ${merged.added.length} new column${merged.added.length > 1 ? 's' : ''} added (${merged.added.slice(0, 4).join(', ')}${merged.added.length > 4 ? ' …' : ''})` : ''}${merged.gone.length ? ` · ${merged.gone.length} column${merged.gone.length > 1 ? 's' : ''} no longer in the file (${merged.gone.slice(0, 4).join(', ')}${merged.gone.length > 4 ? ' …' : ''})` : ''}`), 900);
   }
 
   /* ---------- light / dark theme ---------- */
