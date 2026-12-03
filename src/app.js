@@ -1560,15 +1560,17 @@
   $('#vsClear').onclick = () => { state.varSel.clear(); renderVariables(); };
   // drag and drop: the order of the list is the order in the tables
   let dragId = null;
-  $('#varsTbl').addEventListener('dragstart', e => { const tr = e.target.closest('tr[data-vid]'); if (!tr) return; dragId = tr.dataset.vid; e.dataTransfer.effectAllowed = 'move'; tr.classList.add('dragging'); });
+  $('#varsTbl').addEventListener('dragstart', e => { const tr = e.target.closest('tr[data-vid]'); if (!tr) return; dragId = tr.dataset.vid; window.__varDrag = dragId; e.dataTransfer.effectAllowed = 'move'; tr.classList.add('dragging'); });
   $('#varsTbl').addEventListener('dragover', e => { if (dragId) { e.preventDefault(); const tr = e.target.closest('tr[data-vid]'); document.querySelectorAll('#varsTbl tr.dropto').forEach(x => x.classList.remove('dropto')); if (tr) tr.classList.add('dropto'); } });
   $('#varsTbl').addEventListener('drop', e => {
     const tr = e.target.closest('tr[data-vid]'); if (!dragId || !tr) return; e.preventDefault(); readUiIntoCfg();
     const vs = state.cfg.variables, a = vs.findIndex(v => v.id === dragId), b = vs.findIndex(v => v.id === tr.dataset.vid);
+    // a single variable dropped on a repeated measure: its column goes into that measure (the editor opens to check it)
+    if (a >= 0 && b >= 0 && a !== b && vs[a].kind !== 'repeated' && vs[b].kind === 'repeated') { const src = dragId; dragId = null; window.__varDrag = null; addToRepeated(src, vs[b].id); return; }
     if (a >= 0 && b >= 0 && a !== b) { const [m] = vs.splice(a, 1); vs.splice(b, 0, m); vs.forEach((v, i) => { v.pos = i; }); }
     dragId = null; renderVariables();
   });
-  $('#varsTbl').addEventListener('dragend', () => { dragId = null; document.querySelectorAll('#varsTbl tr.dragging,#varsTbl tr.dropto').forEach(x => x.classList.remove('dragging', 'dropto')); });
+  $('#varsTbl').addEventListener('dragend', () => { dragId = null; setTimeout(() => { window.__varDrag = null; document.querySelectorAll('.rep-dropto').forEach(x => x.classList.remove('rep-dropto')); }, 0); document.querySelectorAll('#varsTbl tr.dragging,#varsTbl tr.dropto').forEach(x => x.classList.remove('dragging', 'dropto')); });
   // tables by the variable names
   const TABLE_RULES = [['Demographic data', /^(age|sex|gender|bmi|weight|height|wt|ht|occupation|education|residence|marital|smok|parity|gravid|income)/i],
     ['Medical history', /(diabet|dm\b|htn|hypertens|ihd|cardiac|asthma|copd|ckd|renal|liver|comorbid|history|duration|asa\b|previous)/i],
@@ -2371,7 +2373,7 @@
   const tpText = tp => state.cfg.tpLabels[tp] || tp;
   function renderRepeated() {
     const cfg = state.cfg, reps = cfg.variables.filter(v => v.kind === 'repeated');
-    $('#repList').innerHTML = reps.length ? reps.map(v => `<div class="gcard row" style="margin-bottom:6px">
+    $('#repList').innerHTML = reps.length ? reps.map(v => `<div class="gcard row" style="margin-bottom:6px" data-repdrop="${v.id}" title="Drop a variable here (dragged by ⋮⋮ in the table above) to add it to this repeated measure">
         <div style="flex:1"><b>${esc(v.label)}</b> <span class="legend-note">— ${v.cols.map(c => `${esc(c.label || tpText(c.tp))} <span class="mono">(${esc(c.col)})</span>`).join(' → ')}</span></div>
         <button class="btn ghost small" data-repedit="${v.id}" type="button">✎ Edit</button>
         <button class="btn ghost small" data-repungroup="${v.id}" type="button" title="Turn the columns back into single variables">Ungroup</button></div>`).join('')
@@ -2452,6 +2454,20 @@
     renderVariables();
     toast(`“${v.label}” ungrouped into ${v.cols.length} single variables`);
   }
+  // a variable dropped into a repeated measure: on its card, its row of the table, the open editor, or ＋ Create (a new measure)
+  function addToRepeated(vid, repId) { const cfg = state.cfg, v = cfg.variables.find(x => x.id === vid); if (!v) return;
+    if (v.kind === 'repeated') { toast('Drop a single variable (a repeated measure is already one)'); return; }
+    readUiIntoCfg(); readRepEditor(); const col = v.cols[0].col;
+    if (!(repEdit && (repId === undefined || repEdit.id === repId))) { if (repId) { const r = cfg.variables.find(x => x.id === repId); if (!r) return; repEdit = { id: r.id, label: r.label, cols: r.cols.map(c => ({ ...c })), keepCopy: false }; } else repEdit = { id: null, label: v.label, cols: [] }; }
+    if (repEdit.cols.some(c => c.col === col)) { toast(`“${v.label}” is already in this repeated measure`); renderRepeated(); return; }
+    const toks = tokens(col), tp = toks.find(t => TP_RE.test(t)); repEdit.cols.push({ col, tp: tp || ('T' + (repEdit.cols.length + 1)), label: tp ? tpLabel(tp) : 'T' + (repEdit.cols.length + 1) });
+    renderRepeated(); const ed = $('#repEditor'); if (ed) ed.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    toast(`“${v.label}” added to ${repEdit.label ? `“${repEdit.label}”` : 'a new repeated measure'} — check its timepoint label and position, then Save`); }
+  { const card = $('#repCard'), target = e => e.target.closest && (e.target.closest('[data-repdrop]') || e.target.closest('#repEditor .gcard') || e.target.closest('#repCreate'));
+    card.addEventListener('dragover', e => { if (!window.__varDrag) return; const t = target(e); if (!t) return; e.preventDefault(); document.querySelectorAll('.rep-dropto').forEach(x => x.classList.remove('rep-dropto')); t.classList.add('rep-dropto'); });
+    card.addEventListener('dragleave', e => { const t = target(e); if (t && !t.contains(e.relatedTarget)) t.classList.remove('rep-dropto'); });
+    card.addEventListener('drop', e => { const vid = window.__varDrag; if (!vid) return; const t = target(e); if (!t) return; e.preventDefault(); e.stopPropagation(); window.__varDrag = null; t.classList.remove('rep-dropto');
+      addToRepeated(vid, t.id === 'repCreate' ? null : t.dataset.repdrop || undefined); }); }
   $('#repCreate').onclick = () => { readUiIntoCfg(); repEdit = { id: null, label: '', cols: [] }; renderRepeated(); };
   $('#repCard').addEventListener('click', e => {
     const b = e.target.closest('[data-repedit],[data-repungroup],[data-repmove],[data-repdel],[data-repact],[data-repbulk]'); if (!b) return;

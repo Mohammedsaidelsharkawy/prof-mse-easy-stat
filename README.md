@@ -250,6 +250,8 @@ This writes `Prof_MSE_Easy_Stat.html` at the repository root.
 
 ## Newest additions
 
+**Drag a variable into a repeated measure**: in step 2, drag a variable by ⋮⋮ from the table onto a repeated measure (its row in the table or its card under Repeated measures), into the open **Edit repeated measure**, or onto **＋ Create repeated measure** (a new one): the editor opens with the column added at the end, to check its timepoint label, its place and *keep a copy* before saving. Dropped on a single variable, it still just changes the order.
+
 **The header on one row, ☰ More as menus**: **📁 Project ▾** holds New, Open project, Save project, Projects, Update the data and Exports; Word, Theme, Find, the bell, Filter, Split and ☰ More stay in view, with their names. **☰ More** is arranged as folding menus — 📂 Data, 📊 Analysis and report, 🗂 Project management, 🎓 Help and learning, 🎨 Display and setup — and its search box still finds any tool. (A header arranged by hand with 🧩 Arrange the header is kept as it is.)
 
 **Upload the changed master sheet, keeping the settings**: **🔄 Update the data** (top bar) or **🔄 Upload the changed sheet (keep the settings)** (step 1) reads the sheet again after it was changed in Excel or in 🧱 Build: every setting of the project is kept (labels, tables, groups, repeated measures, tests, options, report); columns added to the sheet are detected and added, columns no longer there are left out (only those settings are lost), and the changes (rows, cells, columns) are listed in step 1.
