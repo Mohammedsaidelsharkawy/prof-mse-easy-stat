@@ -33632,7 +33632,7 @@ if (typeof module !== 'undefined') module.exports = Sav;
     if (!state.data) return; const before = { headers: [...state.data.headers], rows: state.data.rows.map(r => ({ ...r })) }, sheet = state.sheet;
     state.pendingCfg = JSON.parse(JSON.stringify(state.cfg)); const hdr = state.hdr;
     await loadFile(file); if (state.wb && state.wb.SheetNames.includes(sheet) && state.sheet !== sheet) { state.hdr = hdr; $('#sheetSel').value = sheet; selectSheet(sheet); }
-    state.pendingCfg = null;
+    state.pendingCfg = null; { const rc = recomputeCalcs(); if (rc && rc.n) { renderGrid(); setTimeout(() => toast(`Calculated variables made again from the new values (${[...rc.cols].join(', ')})`), 1500); } }
     const c = dataChanges(before, state.data), n = c.added.length + c.removed.length + c.cells.length + c.newCols.length + c.goneCols.length;
     $('#reloadInfo').innerHTML = `<b>Reloaded ${new Date().toLocaleTimeString()}</b> — ${n ? [c.added.length && `${c.added.length} row${c.added.length > 1 ? 's' : ''} added`, c.removed.length && `${c.removed.length} removed`, c.cells.length && `${c.cells.length} cell${c.cells.length > 1 ? 's' : ''} changed`, c.newCols.length && `new columns: ${c.newCols.join(', ')}`, c.goneCols.length && `columns gone: ${c.goneCols.join(', ')}`].filter(Boolean).join(' · ') : 'no change'}
       ${n ? `<ul class="chg-list">${[...c.added.map(k => `<li>+ ${esc(k)}</li>`), ...c.removed.map(k => `<li>− ${esc(k)}</li>`), ...c.cells.slice(0, 200).map(t => `<li>${esc(t)}</li>`)].join('')}${c.cells.length > 200 ? `<li>… ${c.cells.length - 200} more</li>` : ''}</ul>` : ''}`;
@@ -33960,7 +33960,7 @@ if (typeof module !== 'undefined') module.exports = Sav;
   function editSheet(fn, what) {
     pushUndo();
     const before = JSON.parse(state.undo[state.undo.length - 1]).data;
-    fn();
+    fn(); recomputeCalcs();
     logChange(what ? `${what} — ${describeChange(before, state.data)}` : describeChange(before, state.data)); logCells(before, state.data, what);
     renderGrid(); renderStepper();
   }
@@ -34098,6 +34098,7 @@ if (typeof module !== 'undefined') module.exports = Sav;
       if (prev) { prev.now = v; prev.at = new Date().toLocaleString(); prev.who = whoAmI(); } else L.push({ key, col, old, now: v, at: new Date().toLocaleString(), who: whoAmI() }); td.classList.add('edited'); }
     state.data.rows[i][col] = v;
     if (state.cfg && col === state.cfg.groupCol) refreshGroups();
+    { const rc = recomputeCalcs(i); if (rc && rc.n) { rc.cols.forEach(c2 => document.querySelectorAll(`[data-cell="${i}"][data-col="${CSS.escape(c2)}"]`).forEach(x => { x.textContent = state.data.rows[i][c2] ?? ''; x.classList.add('edited'); })); toast(`${[...rc.cols].join(', ')} recalculated`); } }
     td.textContent = v ?? '';
     td.classList.toggle('miss', state.grid.hlMissing && isMissing(v));
     $('#gridUndo').disabled = false;
@@ -36069,6 +36070,14 @@ if (typeof module !== 'undefined') module.exports = Sav;
       if (k === 'type' || k === 'a') { if (k === 'type') calc.name = ''; renderCalcForm(); return; } }
     calcPreview();
   });
+  // every calculated variable (step 2) made again from the current values: the whole sheet, or one row
+  let recalcBusy = false;
+  function recomputeCalcs(onlyRow) { const cfg = state.cfg; if (!cfg || !state.data || !(cfg.computed || []).length || recalcBusy) return null; recalcBusy = true; const keep = { ...calc }, cols = new Set(); let n = 0;
+    try { cfg.computed.forEach(c => { if (!c || !c.calc) return; Object.keys(calc).forEach(k => delete calc[k]); Object.assign(calc, c.calc); let plan; try { plan = calcPlan(); } catch (e) { return; }
+        const H = state.data.headers; plan.items.forEach(it => { if (!(it.src || []).every(x => H.includes(x))) return; if (!H.includes(it.name)) H.splice(Math.max(...it.src.map(x => H.indexOf(x))) + 1, 0, it.name);
+          (onlyRow !== undefined ? [state.data.rows[onlyRow]] : state.data.rows).forEach(r => { if (!r) return; const x = calcValue(it, r, plan.text); if (String(r[it.name] ?? '') !== String(x ?? '')) { r[it.name] = x; n++; cols.add(it.name); } }); }); }); }
+    finally { Object.keys(calc).forEach(k => delete calc[k]); Object.assign(calc, keep); recalcBusy = false; }
+    return { n, cols }; }
   $('#calcAdd').onclick = () => {
     readUiIntoCfg();
     let plan;
@@ -36247,14 +36256,15 @@ if (typeof module !== 'undefined') module.exports = Sav;
       return `<div class="tb-many">${grp('Not in the report', others.filter(v => !v.include))}${names.filter(n => n !== name).map(n => grp(`From ${n || '(no name)'}`, others.filter(v => v.include && (v.table || '') === n))).join('')}
         <div class="row" style="gap:6px;margin-top:6px"><button class="btn primary small" type="button" data-tbaddgo="move|${esc(name)}" ${nP ? '' : 'disabled'}>Move here (${nP})</button><button class="btn ghost small" type="button" data-tbaddgo="copy|${esc(name)}" ${nP ? '' : 'disabled'} title="Keep them in their own tables too — you are asked first">⧉ Also show here (${nP})</button><button class="btn ghost small" type="button" data-tbaddgo="close|${esc(name)}">Close</button></div></div>`; };
     box.innerHTML = `<div class="tb-board">${blocks.map((b, i) => { const mv = `<button class="btn ghost small" type="button" data-tbmove="${i}|-1" title="Earlier in the report" ${i ? '' : 'disabled'}>↑</button><button class="btn ghost small" type="button" data-tbmove="${i}|1" title="Later in the report" ${i < blocks.length - 1 ? '' : 'disabled'}>↓</button>`;
-      if (b.rep) return `<div class="tb-card tb-rep"><div class="tb-head"><b>Table ${++tn}</b> <span class="tb-name">${esc(b.v.label)}</span> <span class="legend-note">repeated measure, ${b.v.cols.length} timepoints${b.v.split ? `, by timepoint in “${esc(b.v.splitTable || b.v.table || '')}”` : ' — its own table'}</span></div><div class="tb-tools">${mv}<span class="legend-note">Timepoints and their tests: step 3</span><input type="text" data-tbcut="${esc(b.v.id)}" value="${esc(b.v.cutoff || '')}" placeholder="responder cut-off, e.g. <= 3" title="Patients reaching it at the last timepoint, in a table of their own" style="width:190px;font-size:12px"></div></div>`;
+      if (b.rep) return `<div class="tb-card tb-rep"><div class="tb-head"><b>Table ${++tn}</b> <span class="tb-name">${esc(b.v.label)}</span> <span class="legend-note">repeated measure, ${b.v.cols.length} timepoints${b.v.split ? `, by timepoint in “${esc(b.v.splitTable || b.v.table || '')}”` : ' — its own table'}</span></div><div class="tb-tools">${mv}<span class="legend-note">Timepoints and their tests: step 3</span><input type="text" data-tbcut="${esc(b.v.id)}" value="${esc(b.v.cutoff || '')}" placeholder="responder cut-off, e.g. <= 3" title="Patients reaching it at the last timepoint, in a table of their own" style="width:190px;font-size:12px">${(() => { const R = blocks.filter(x => x.rep && x.v.id !== b.v.id), M3 = state.cfg.repMerge || [], with1 = M3.filter(p => p[0] === b.v.id || p[1] === b.v.id).map(p => p[0] === b.v.id ? p[1] : p[0]), lab = id => (state.cfg.variables.find(v => v.id === id) || {}).label || id;
+          return R.length ? `<span class="legend-note">${with1.length ? `in one table with ${with1.map(lab).map(esc).join(', ')}` : ''}</span><select data-repmergewith="${esc(b.v.id)}" style="width:auto;font-size:12px" title="Two or more repeated measures in one table (the same columns), each under its own sub-heading"><option value="">⇲ Same table as…</option>${R.filter(x => !with1.includes(x.v.id)).map(x => `<option value="${esc(x.v.id)}">${esc(x.v.label)}</option>`).join('')}</select>${with1.length ? `<button class="btn ghost small" type="button" data-repunmerge="${esc(b.v.id)}" title="Its own table again">⇹ Own table</button>` : ''}` : ''; })()}</div></div>`;
       const rows = [...b.vars, ...(b.copies || [])].reduce((t, v) => t + tbRows(v), 0), m = M[b.name] || {}, own = TO[b.name] || {}, nm = esc(b.name), prevOn = (state.tbPrev || new Set()).has(b.name), setOn = (state.tbSet || new Set()).has(b.name), nOwn = Object.keys(own).length;
       const eff = x => own[x] !== undefined ? own[x] : O[x];
       return `<div class="tb-card ${prevOn ? 'tb-wide' : ''}" data-tbname="${nm}"><div class="tb-head"><b>Table ${++tn}</b> <span class="tb-name" data-tbren="${nm}" title="Click to rename">${esc(b.name || '(no name)')} ✎</span> <span class="legend-note">${b.vars.length} variable${b.vars.length === 1 ? '' : 's'} · <span class="${rows > 25 ? 'tb-long' : ''}" title="${rows > 25 ? 'A long table: think of splitting it (select variables, then move them to a new table)' : 'Rows of the table'}">≈ ${rows} rows${rows > 25 ? ' ⚠' : ''}</span></span>${m.title || m.note ? ' <span class="chip" title="Own title or note">title/note</span>' : ''}${nOwn ? ` <span class="chip info" title="Options of its own">${nOwn} own option${nOwn > 1 ? 's' : ''}</span>` : ''}</div>
         <div class="tb-tools">${mv}<button class="btn ghost small ${prevOn ? 'on' : ''}" type="button" data-tbprev="${nm}" title="Preview the table as in the report">👁 Preview</button><button class="btn ghost small ${setOn ? 'on' : ''}" type="button" data-tbset="${nm}" title="Title, note, columns and order of this table">⚙ Options</button>
           <select data-tbsort="${nm}" title="Order the variables of this table" style="width:auto;padding:1px 4px;font-size:12px"><option value="">⇅ Sort</option><option value="sheet">As in the sheet</option><option value="az">A → Z</option><option value="num">Numbers first</option><option value="cat">Categories first</option><option value="sig">Significant first</option></select>
           <button class="btn ghost small" type="button" data-tbdel="${nm}" title="Remove the table (its variables leave the report)">✕</button>
-          ${(() => { const M2 = state.cfg.tbMerge || [], mine = M2.find(x => x[0] === b.name), nextB = blocks.slice(i + 1).find(x => !x.rep); return mine ? `<button class="btn ghost small" type="button" data-tbunmerge="${nm}" title="Back to two tables">⇹ Separate from “${esc(mine[1])}”</button>` : nextB && !M2.some(x => x[1] === b.name) ? `<button class="btn ghost small" type="button" data-tbmerge="${nm}|${esc(nextB.name)}" title="One table with two sub-headings">⇲ Merge with the next</button>` : M2.some(x => x[1] === b.name) ? '<span class="legend-note">merged with the one before</span>' : ''; })()}
+          ${(() => { const M2 = state.cfg.tbMerge || [], mine = M2.find(x => x[0] === b.name), nextB = blocks.slice(i + 1).find(x => !x.rep); return mine ? `<button class="btn ghost small" type="button" data-tbunmerge="${nm}" title="Back to two tables">⇹ Separate from “${esc(mine[1])}”</button>` : `${M2.some(x => x[1] === b.name) ? '<span class="legend-note">merged with the one before</span>' : ''}${nextB ? `<button class="btn ghost small" type="button" data-tbmerge="${nm}|${esc(nextB.name)}" title="One table with sub-headings — merge again further down for three or more">⇲ Merge with the next</button>` : ''}`; })()}
           <span class="tb-out-tools"><button class="btn ghost small" type="button" data-tbcopy="${nm}" title="Copy the table (paste into Word or Excel)">⧉</button><button class="btn ghost small" type="button" data-tbword="${nm}" title="This table alone in Word">W</button><button class="btn ghost small" type="button" data-tbxlsx="${nm}" title="This table alone in Excel">X</button><button class="btn ghost small" type="button" data-tbtex="${nm}" title="This table in LaTeX (booktabs)">TeX</button><button class="btn ghost small" type="button" data-tbmd="${nm}" title="This table in Markdown">MD</button></span></div>
         ${setOn ? `<div class="tb-set"><div class="grid g2"><div><label class="f">Title in the report</label><input type="text" data-tbmeta="${nm}|title" value="${esc(m.title || '')}" placeholder="${esc(b.name)} of the studied groups"></div><div><label class="f">Note under the table</label><input type="text" data-tbmeta="${nm}|note" value="${esc(m.note || '')}" placeholder="e.g. Laboratory values at admission."></div></div>
           <div class="tb-own"><span class="legend-note">This table:</span>${TB_OPTS.filter(([x]) => (k > 2 || !['postLetters', 'groupTrend', 'pairCols'].includes(x)) && (k === 2 || !['nntCol', 'smdCol'].includes(x))).map(([x, l]) => `<label class="check ${own[x] !== undefined ? 'tb-ownon' : ''}" style="margin:0" title="${own[x] !== undefined ? 'Its own setting' : 'As every table'}"><input type="checkbox" data-tbown="${nm}|${x}" ${eff(x) ? 'checked' : ''}><span>${l}</span></label>`).join('')}
@@ -36355,14 +36365,17 @@ if (typeof module !== 'undefined') module.exports = Sav;
   $('#tablesBoard').addEventListener('focusout', e => { const el = e.target.closest && e.target.closest('[data-tbrlab]'); if (!el || !state.cfg) return; const v = state.cfg.variables.find(x => x.id === el.dataset.tbrlab), t = el.textContent.replace(/\s+/g, ' ').trim(); if (!v || !t || t === v.label) { if (v) el.textContent = v.label; return; } readUiIntoCfg(); v.label = t; renderVariables(); toast(`Row renamed: ${t}`); });
   $('#tablesBoard').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.closest && e.target.closest('[data-tbrlab]')) { e.preventDefault(); e.target.blur(); } });
   $('#tablesBoard').addEventListener('dragend', () => { tbDrag = null; document.querySelectorAll('#tablesBoard .over,#tablesBoard .dropto,#tablesBoard .dragging').forEach(x => x.classList.remove('over', 'dropto', 'dragging')); });
-  $('#tablesBox').addEventListener('click', e => {
+  $('#tablesBox').addEventListener('change', e => { const t = e.target; if (!t.dataset || t.dataset.repmergewith === undefined || !t.value || !state.cfg) return; readUiIntoCfg();
+    const a = t.dataset.repmergewith, b2 = t.value, cfg = state.cfg; cfg.repMerge = [...(cfg.repMerge || []).filter(p => !((p[0] === a && p[1] === b2) || (p[0] === b2 && p[1] === a))), [a, b2]];
+    const lab = id => (cfg.variables.find(v => v.id === id) || {}).label; renderTablesBoard(); toast(`“${lab(a)}” and “${lab(b2)}” in one table (each under its own sub-heading; the same columns are needed)`); });
+  $('#tablesBox').addEventListener('click', e => { { const u = e.target.closest('[data-repunmerge]'); if (u && state.cfg) { const id = u.dataset.repunmerge; state.cfg.repMerge = (state.cfg.repMerge || []).filter(p => p[0] !== id && p[1] !== id); renderTablesBoard(); toast('Its own table again'); return; } }
     const tx = e.target.closest('[data-tbtex],[data-tbmd]'); if (tx && state.cfg) { readUiIntoCfg(); const name = tx.dataset.tbtex ?? tx.dataset.tbmd, sec = tbSection(name); if (!sec) { toast('Nothing to export'); return; } const md = tx.dataset.tbmd !== undefined, txt = tableText(sec, md ? 'md' : 'tex');
       saveUrl(URL.createObjectURL(new Blob([txt], { type: 'text/plain' })), `${baseName()} - ${safeName(name || 'table')}.${md ? 'md' : 'tex'}`); toast(md ? 'Table saved in Markdown' : 'Table saved in LaTeX'); return; }
     const tbtn = e.target.closest('[data-tbtpl],[data-tbmerge],[data-tbunmerge],[data-tbcopy],[data-tbword],[data-tbxlsx],#tbLayoutSave');
     if (tbtn && state.cfg) { const d = tbtn.dataset, cfg = state.cfg; readUiIntoCfg();
       if (d.tbtpl) { if (d.tbtpl === 'visit') { cfg.options.rmLayout = cfg.options.rmLayout === 'cols' ? 'rows' : 'cols'; renderOptions(); renderTablesBoard(); toast(cfg.options.rmLayout === 'cols' ? 'Repeated measures: timepoints as columns' : 'Repeated measures: timepoints as rows'); return; }
         const n = tbTemplate(d.tbtpl); renderVariables(); toast(n ? `${n} variable${n > 1 ? 's' : ''} placed` : 'Nothing to move (mark roles in 🎭 Roles for better results)'); return; }
-      if (d.tbmerge) { const [a, b2] = d.tbmerge.split('|'); cfg.tbMerge = [...(cfg.tbMerge || []).filter(x => x[0] !== a && x[1] !== b2), [a, b2]]; renderTablesBoard(); toast(`“${a}” and “${b2}” will be one table`); return; }
+      if (d.tbmerge) { const [a, b2] = d.tbmerge.split('|'); cfg.tbMerge = [...(cfg.tbMerge || []).filter(x => x[0] !== a), [a, b2]]; renderTablesBoard(); toast(`“${a}” and “${b2}” will be one table`); return; }
       if (d.tbunmerge) { cfg.tbMerge = (cfg.tbMerge || []).filter(x => x[0] !== d.tbunmerge); renderTablesBoard(); return; }
       if (tbtn.id === 'tbLayoutSave') { const nm = (prompt('Name of this layout:', cfg.study.title || 'My tables') || '').trim(); if (!nm) return; const L = tbLayouts(); L[nm] = tbLayoutOf(); try { localStorage.setItem(TB_LS, JSON.stringify(L)); } catch (err) { toast('Could not keep it in this browser'); return; } renderTablesBoard(); toast(`Layout “${nm}” saved`); return; }
       const name = d.tbcopy ?? d.tbword ?? d.tbxlsx, sec = tbSection(name); if (!sec) { toast('Nothing to export'); return; }
@@ -38393,7 +38406,7 @@ if (typeof module !== 'undefined') module.exports = Sav;
     if ((old ?? null) === v || String(old ?? '') === String(v ?? '')) return;
     pushUndo();
     state.xpHist.push({ row: i, col, old, val: v, time: new Date().toLocaleTimeString() });
-    state.data.rows[i][col] = v; state.xpChanged.add(i + '|' + col);
+    state.data.rows[i][col] = v; state.xpChanged.add(i + '|' + col); recomputeCalcs(i);
     if (col === state.cfg.groupCol && !state.cfg.noGroups) refreshGroups();
     const y = window.scrollY; renderExplore(); renderGrid(); window.scrollTo(0, y);
     toast(`Value changed: ${col}, row ${i + 1} — results updated`);
@@ -39105,15 +39118,35 @@ document.querySelectorAll('img').forEach(function(im){im.style.cursor='zoom-in';
   /* ---------- report and writing tools: tables merged, citations in the text, full methods, SAP, reviewer responses ---------- */
   // two tables merged into one (same columns), the second introduced by a sub-heading row; chosen with "⇲ Merge with the next table"
   function mergeTables(res, extra) {
-    const pairs = [...(state.cfg.mergeTables || []), ...(extra || [])]; if (!pairs.length) return;
-    pairs.forEach(([k1, k2]) => { const i = res.sections.findIndex(s => s.title === k1), j = res.sections.findIndex(s => s.title === k2); if (i < 0 || j < 0) return;
-      const a = res.sections[i], b = res.sections[j], nc = h => h.reduce((t, c) => t + ((typeof c === 'string' ? 1 : c.span) || 1), 0); if (nc(a.head) !== nc(b.head)) return;
-      const sub = t => [{ t: [t], b: true, span: nc(a.head) }];
-      const foot = [...new Set([a.footnote, b.footnote].filter(Boolean).flatMap(f => f.replace(/\.\s*$/, '').split(/,\s+(?=[^,]{1,40}:)/)))].join(', ');
-      res.sections[i] = { ...a, title: `${a.title.replace(/\s+of the studied (groups|patients)$/, '')} and ${lowerFirstA(b.title)}`, rows: [sub(a.title), ...a.rows, sub(b.title), ...b.rows], footnote: foot ? foot + '.' : '', comment: [a.comment, b.comment].filter(Boolean).join(' '), figures: [...a.figures, ...b.figures], merged: [k1, k2] };
-      res.sections.splice(j, 1); });
+    const pairs = [...(state.cfg.mergeTables || []), ...(extra || [])].filter(p => p && p[0] && p[1] && p[0] !== p[1]); if (!pairs.length) return;
+    // the chains: tables linked by pairs make one group
+    const up = {}, root = x => { while (up[x] !== undefined && up[x] !== x) x = up[x]; return x; };
+    pairs.forEach(([a, b]) => { up[a] = up[a] ?? a; up[b] = up[b] ?? b; const ra = root(a), rb = root(b); if (ra !== rb) up[rb] = ra; });
+    const groups = new Map(); Object.keys(up).forEach(t => { const r = root(t); if (!groups.has(r)) groups.set(r, []); groups.get(r).push(t); });
+    const nc = h => h.reduce((t, c) => t + ((typeof c === 'string' ? 1 : c.span) || 1), 0);
+    const labs = h => h.flatMap(c => { const t = typeof c === 'string' ? c : [].concat(c.t ?? '').join(''); return Array((typeof c === 'string' ? 1 : c.span) || 1).fill(String(t).trim()); });
+    state.mergeSkip = [];
+    groups.forEach(titles => { let idx = titles.map(t => res.sections.findIndex(s => s.title === t)).filter(i => i >= 0).sort((x, y) => x - y); if (idx.length < 2) return;
+      const wide = idx.map(i => res.sections[i]).reduce((a, x) => nc(x.head) > nc(a.head) ? x : a), L = labs(wide.head);
+      // the first heading cell (names, statistic) and the columns after it: the groups must be the same, the narrower table is widened (its first column) and ends with empty cells
+      const hInfo = h => ({ s0: typeof h[0] === 'string' ? 1 : (h[0].span || 1), rest: labs(h.slice(1)) }), wI = hInfo(wide.head);
+      const fits = x => { const a = hInfo(x.head); return a.s0 <= wI.s0 && a.rest.length <= wI.rest.length && a.rest.every((t, j) => !/\(n\s*=/.test(t) || t === wI.rest[j]) && wI.rest.filter(t => /\(n\s*=/.test(t)).length === a.rest.filter(t => /\(n\s*=/.test(t)).length; };
+      idx = idx.filter(i => { const ok = fits(res.sections[i]); if (!ok) state.mergeSkip.push(res.sections[i].title); return ok; }); if (idx.length < 2) return;
+      const first = res.sections[idx[0]], W = L.length, sub = t => [{ t: [t], b: true, span: W }];
+      const pad = x => { const a = hInfo(x.head), d0 = wI.s0 - a.s0, dT = wI.rest.length - a.rest.length, n = nc(x.head); if (!d0 && !dT) return x.rows; let cover = 0;
+        return x.rows.map(r => { if (r.length === 1 && (r[0].span || 1) >= n) return [{ ...(typeof r[0] === 'string' ? { t: [r[0]] } : r[0]), span: W }];
+          let out = r.map(c => typeof c === 'string' ? { t: [c] } : { ...c }); if (cover > 0) cover--; else if (out.length) { out[0] = { ...out[0], span: (out[0].span || 1) + d0 }; cover = (out[0].rs || 1) - 1; }
+          return dT ? [...out, ...Array(dT).fill(0).map(() => ({ t: [''] }))] : out; }); };
+      const S = idx.map(i => ({ ...res.sections[i], rows: pad(res.sections[i]) }));
+      const foot = [...new Set(S.map(x => x.footnote).filter(Boolean).flatMap(f => f.replace(/\.\s*$/, '').split(/,\s+(?=[^,]{1,40}:)/)))].join(', ');
+      const names = S.map((x, k) => k === S.length - 1 ? (k ? lowerFirstA(x.title) : x.title) : (k ? lowerFirstA(x.title.replace(/\s+of the studied (groups|patients)( over time)?$/, '')) : x.title.replace(/\s+of the studied (groups|patients)( over time)?$/, '')));
+      const title = names.length === 2 ? `${names[0]} and ${names[1]}` : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+      res.sections[idx[0]] = { ...first, head: wide.head, title, rows: S.flatMap(x => [sub(x.title), ...x.rows]), footnote: foot ? foot + '.' : '', comment: S.map(x => x.comment).filter(Boolean).join(' '), figures: S.flatMap(x => x.figures || []), merged: S.map(x => x.title) };
+      idx.slice(1).sort((x, y) => y - x).forEach(i => res.sections.splice(i, 1)); });
   }
-  const lowerFirstA = t => t && /^[A-Z][a-z]/.test(t) ? t[0].toLowerCase() + t.slice(1) : t;
+  // repeated measures put in the same table (step 5): the pairs of their sections' titles
+  const repMergePairs = res => (state.cfg.repMerge || []).map(([a, b]) => { const t = id => (res.sections.find(x => x.kind === 'repeated' && x.vid === id) || {}).title; return [t(a), t(b)]; }).filter(p => p[0] && p[1]);
+  const lowerFirstA = t => t && /^[A-Z][a-z]+(?=[\s,;:.)-]|$)/.test(t) ? t[0].toLowerCase() + t.slice(1) : t; // (QoR-15, HbA1c, NRS kept as written)
   // citations in the statistical analysis: [1] (Vancouver) or (Author, year) (APA) at the end of the sentence naming the method
   function citeMethods(methods, style) {
     const hits = METHOD_REFS.map(([re, ref]) => { const m = re.exec(methods); return m ? { at: m.index, ref } : null; }).filter(Boolean).sort((a, b) => a.at - b.at);
@@ -39498,7 +39531,7 @@ document.querySelectorAll('img').forEach(function(im){im.style.cursor='zoom-in';
             parts.forEach(p => { if (isAb(p.trim())) { const [k2, ...v2] = p.trim().split(': '); if (!ab.has(k2)) ab.set(k2, v2.join(': ')); } else keep.push(p); }); s.footnote = keep.length ? keep.join(', ') + '.' : ''; });
           res.abbrev = ab.size ? [...ab.entries()].sort((a2, b2) => a2[0].localeCompare(b2[0])).map(([k2, v2]) => `${k2}: ${v2.replace(/\.$/, '')}`).join('; ') + '.' : ''; }
         applyOwnGroups(res, cfg); applyTableLook(res);
-        mergeTables(res, tbMergePairs());
+        mergeTables(res, [...tbMergePairs(), ...repMergePairs(res)]); if ((state.mergeSkip || []).length) setTimeout(() => toast(`Not merged (different columns): ${state.mergeSkip.join('; ')}`), 1200);
         applyCellNotes(res);
         writeExtras(res, cfg);
         styleTexts(res, cfg.options);
@@ -40334,7 +40367,7 @@ document.getElementById('out').textContent=L?(100/(1+Math.exp(-z))).toFixed(1)+'
     const mg = e.target.closest('[data-mergenext]'), um = e.target.closest('[data-unmerge]');
     if (mg) { const i = +mg.dataset.mergenext, a = state.result.sections[i], b = state.result.sections[i + 1], nc = h => h.reduce((t, c) => t + ((typeof c === 'string' ? 1 : c.span) || 1), 0); if (!b) return;
       if (nc(a.head) !== nc(b.head)) { toast('The two tables have different columns'); return; } (state.cfg.mergeTables = state.cfg.mergeTables || []).push([a.merged ? a.merged[0] : a.title, b.title]); runAnalysis(); toast('Tables merged'); return; }
-    if (um) { const s2 = state.result.sections[+um.dataset.unmerge]; state.cfg.mergeTables = (state.cfg.mergeTables || []).filter(p => !(s2.merged && p[0] === s2.merged[0] && p[1] === s2.merged[1])); runAnalysis(); toast('Tables split'); return; }
+    if (um) { const s2 = state.result.sections[+um.dataset.unmerge], inM = t => (s2.merged || []).includes(t); state.cfg.mergeTables = (state.cfg.mergeTables || []).filter(p => !(inM(p[0]) && inM(p[1]))); runAnalysis(); toast('Tables split'); return; }
     const rph = e.target.closest('[data-rephrase]'), rvn = e.target.closest('[data-revnote]');
     if (rph) { const i = +rph.dataset.rephrase, ta = document.querySelector(`[data-comment="${i}"]`); if (!ta) return; const k = state.rephraseK = state.rephraseK || {}; k[i] = (k[i] || 0) + 1;
       const base = (state.rephraseBase = state.rephraseBase || {})[i] ?? (state.rephraseBase[i] = ta.value); const t = rephrase(base, k[i]); if (t === ta.value) { toast('No other wording found for this comment'); return; } ta.value = t; syncEdits(); toast('Reworded — click again for another wording'); return; }
