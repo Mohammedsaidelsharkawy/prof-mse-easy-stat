@@ -42288,6 +42288,36 @@ document.getElementById('out').textContent=L?(100/(1+Math.exp(-z))).toFixed(1)+'
     if (f.kind === 'rcount') return isFinite(thr) ? ys.filter(y => y >= thr).length : null; if (f.kind === 'rfirst') { const q = ok.find(z => isFinite(thr) && z[1] >= thr); return q ? q[2] : null; }
     if (f.kind === 'rauc' || f.kind === 'rtwa') { if (ok.length < 2) return null; let a = 0; for (let i = 1; i < ok.length; i++) a += (ok[i][2] - ok[i - 1][2]) * (ok[i][1] + ok[i - 1][1]) / 2; const T = ok[ok.length - 1][2] - ok[0][2]; return f.kind === 'rauc' ? a : (T > 0 ? a / T : null); }
     return null; }
+  // cell(id, k): the cell of a variable at a visit (k), or null; key: the visit of the calculated column ('once' for one column)
+  function ownExcel(D, v, f, cell, key) { const dd = v.dec !== '' && v.dec !== undefined && isFinite(+v.dec) ? +v.dec : 2, ks = D.visits.map(x => x.id), first = ks[0];
+    const top = id => cell(id, key) || cell(id, first) || cell(id, 'once'), guard = (refs, fx) => refs.length ? `IF(OR(${refs.map(r => `ISBLANK(${r})`).join(',')}),"",${fx})` : fx;
+    if (/^r(chg|pct|prev|mean|max|min|count)$/.test(f.kind)) { const L = ks.map(k => cell(f.a, k)).filter(Boolean); if (!L.length) return null; const R0 = L[0], N = r => `ISNUMBER(${r})`;
+      if (/^r(chg|pct|prev)$/.test(f.kind)) { const i = ks.indexOf(key), cur = cell(f.a, key); if (!cur) return null; const ref = f.kind === 'rprev' ? (() => { for (let j = i - 1; j >= 0; j--) { const r = cell(f.a, ks[j]); if (r) return r; } return null; })() : R0; if (!ref || ref === cur && f.kind !== 'rchg') return null;
+        return f.kind === 'rpct' ? `IF(AND(${N(cur)},${N(ref)},${ref}<>0),ROUND((${cur}-${ref})/${ref}*100,${dd}),"")` : `IF(AND(${N(cur)},${N(ref)}),ROUND(${cur}-${ref},${dd}),"")`; }
+      if (f.kind === 'rcount') { const t = +f.thr; if (!isFinite(t)) return null; return `IF(COUNT(${L.join(',')})=0,"",${L.map(r => `IF(${N(r)},--(${r}>=${t}),0)`).join('+')})`; }
+      const fn = { rmean: 'AVERAGE', rmax: 'MAX', rmin: 'MIN' }[f.kind]; return `IF(COUNT(${L.join(',')})=0,"",ROUND(${fn}(${L.join(',')}),${dd}))`; }
+    if (f.kind !== 'custom' || !String(f.expr || '').trim() || Object.values(f.exprBy || {}).some(x => String(x || '').trim())) return null;
+    let x; try { compileExpr(D, f.expr); } catch (e) { return null; }
+    // the same reading as compileExpr, kept as text: [Name] → V("id",K); count( … ) → AG("count",K=>( … ))
+    x = String(f.expr); const strs = []; x = x.replace(/"([^"]*)"|'([^']*)'/g, (m, a, b) => { strs.push(a ?? b); return ` §${strs.length - 1}§ `; });
+    x = x.replace(/\[([^\]]+)\]/g, (m, nm) => { const n0 = nm.trim().toLowerCase(), q = D.vars.find(y => y.label.toLowerCase() === n0) || D.vars.find(y => (y.name || '').toLowerCase() === n0) || D.vars.find(y => y.label.toLowerCase().replace(/\s*\([^)]*\)\s*$/, '') === n0); return ` V(${JSON.stringify(q.id)},K) `; });
+    x = x.replace(/×/g, '*').replace(/÷/g, '/').replace(/≥/g, '>=').replace(/≤/g, '<=').replace(/≠/g, '<>').replace(/!=/g, '<>').replace(/==/g, '=');
+    if (/\b(and|or|not|randbetween|rand|first|last|any)\b|&&|\|\||%|!/i.test(x)) return null; // not written as a formula: the values only
+    const FX = { abs: 'ABS', sqrt: 'SQRT', log: 'LN', ln: 'LN', log10: 'LOG10', exp: 'EXP', round: 'ROUND', floor: 'INT', ceil: 'CEILING.MATH', pow: 'POWER', if: 'IF' };
+    const tr = (e, K) => { // aggregates first (each of its visits), then the cells at visit K
+      for (let g = 0; g < 50; g++) { const m = /\b(count|sum|mean|min|max)\s*\(/i.exec(e); if (!m) break; let dep = 1, j = m.index + m[0].length; for (; j < e.length && dep; j++) { if (e[j] === '(') dep++; else if (e[j] === ')') dep--; } if (dep) return null;
+        const inner = e.slice(m.index + m[0].length, j - 1), kind = m[1].toLowerCase(), parts = [];
+        for (const k of ks) { const refs = []; const t = tr(inner.replace(/V\(("[^"]*"),K\)/g, (mm, id) => { const c = cell(JSON.parse(id), k); if (!c) return '§NONE§'; refs.push(c); return c; }), k); if (t === null) return null; if (t.includes('§NONE§') || !refs.length) continue;
+          parts.push(kind === 'count' ? `IF(OR(${refs.map(r => `ISBLANK(${r})`).join(',')}),0,IF(${t},1,0))` : `IF(OR(${refs.map(r => `ISBLANK(${r})`).join(',')}),"",${t})`); }
+        if (!parts.length) return null; const agg = kind === 'count' ? `(${parts.join('+')})` : `${{ sum: 'SUM', mean: 'AVERAGE', min: 'MIN', max: 'MAX' }[kind]}(${parts.join(',')})`;
+        e = e.slice(0, m.index) + agg + e.slice(j); }
+      e = e.replace(/\b([a-z][a-z0-9]*)\s*\(/gi, (m, fn) => FX[fn.toLowerCase()] ? FX[fn.toLowerCase()] + '(' : /^(IF|AND|OR|ISBLANK|SUM|AVERAGE|MIN|MAX|ROUND|ABS|SQRT|LN|LOG10|EXP|INT|POWER|CEILING)$/.test(fn) || /^CEILING/.test(fn) ? m : m);
+      return e.replace(/ROUND\(([^,()]+)\)/g, 'ROUND($1,0)'); };
+    const refs = []; let body = x.replace(/V\(("[^"]*"),K\)/g, (m, id, off) => { const before = x.slice(0, off); const open = (before.match(/\b(count|sum|mean|min|max)\s*\(/gi) || []).length; void open; return m; });
+    body = tr(body, key); if (body === null) return null;
+    body = body.replace(/V\(("[^"]*"),K\)/g, (m, id) => { const c = top(JSON.parse(id)); if (!c) return '§NONE§'; refs.push(c); return c; }); if (body.includes('§NONE§')) return null;
+    body = body.replace(/§(\d+)§/g, (m, i) => `"${String(strs[+i]).replace(/"/g, '""')}"`).replace(/\s+/g, '');
+    return `IFERROR(${guard([...new Set(refs)], `ROUND(${body},${dd})`)},"")`; }
   // a calculated column that gives categories (written as words)
   const calcCats = v => v.type !== 'calc' || !v.formula ? null : v.formula.kind === 'cut' ? (labsOf(v.formula).length === cutsOf(v.formula).length + 1 ? labsOf(v.formula) : null) : ['any', 'eligible'].includes(v.formula.kind) ? ['Yes', 'No'] : null;
   const yesCat = x => x ? (x.cats.find(c => /^(yes|present|positive|true)$/i.test(c)) || x.cats[0]) : 'Yes', femCat = x => x ? (x.cats.find(c => /^(f|female|woman|women|girl)/i.test(c)) || x.cats[1] || x.cats[0]) : 'Female';
@@ -42717,6 +42747,9 @@ document.getElementById('out').textContent=L?(100/(1+Math.exp(-z))).toFixed(1)+'
             if (f.kind === 'pct' && !long) { const vs = all.map((x, k) => [x, k]).filter(([x]) => x.v && x.v.id === f.a), first = vs[0], last = vs[vs.length - 1]; if (first && last && first !== last) { const L1 = `${colL(last[1])}${R}`, F1 = `${colL(first[1])}${R}`; fx = `IF(AND(ISNUMBER(${L1}),ISNUMBER(${F1}),${F1}<>0),ROUND((${L1}-${F1})/${F1}*100,1),"")`; } }
             if (!fx && !['bmi', 'days', 'age', 'change', 'pct'].includes(f.kind) && !((f.kind === 'sum' || f.kind === 'mean') && !(f.rev || []).length)) fx = calcExcel(D, v, f, id => { const k = at(id, c.visit && c.visit.id); return k >= 0 ? `${colL(k)}${R}` : null; });
             if ((f.kind === 'sum' || f.kind === 'mean') && (f.list || []).length && !(f.rev || []).length) { const refs = f.list.map(id => at(id, c.visit && c.visit.id)).filter(k => k >= 0).map(k => `${colL(k)}${R}`); if (refs.length) fx = `IF(COUNT(${refs.join(',')})=${refs.length},${f.kind === 'sum' ? 'SUM' : 'AVERAGE'}(${refs.join(',')}),"")`; }
+            if (!fx && !long && (f.kind === 'custom' || /^r(chg|pct|prev|mean|max|min|count)$/.test(f.kind))) { const cellAt = (id, k) => { const cs = all.map((x, i) => [x, i]).filter(([x]) => x.v && x.v.id === id && !x.opt && !x.helper); if (!cs.length) return null;
+                if (cs.length === 1) { const x0 = cs[0][0]; return !x0.visit || x0.visit.id === k || k === 'once' && x0.visit.id === D.visits[0].id ? `${colL(cs[0][1])}${R}` : null; } const m = cs.find(([x0]) => x0.visit && x0.visit.id === k); return m ? `${colL(m[1])}${R}` : null; };
+              try { fx = ownExcel(D, v, f, cellAt, c.visit ? c.visit.id : 'once'); } catch (e) { fx = null; } }
             return fx ? { f: fx, s: CALC_STYLE, cv: fill ? val : undefined } : { v: fill ? val : null, s: CALC_STYLE }; }
           return null; });
         // the helper cells of the row: what is filled, what is missing, the due dates (their values are kept for programs that do not calculate)
@@ -43512,7 +43545,7 @@ Date of surgery">${esc(pasteTxt)}</textarea>
   // the entry on step 1
   const anchor = $('#btnTemplate'); if (anchor) { const b = document.createElement('button'); b.className = 'btn ghost small'; b.type = 'button'; b.id = 'btnBuilder'; b.title = 'Design the master sheet of a new study: variables, visits, groups, ranges, randomisation — then an Excel sheet, a case report form and a REDCap dictionary'; b.textContent = '🧱 Master sheet builder'; anchor.parentNode.insertBefore(b, anchor); b.onclick = open; }
   setPhase('analyse');
-  window.EasyBuilder = { repValue, visitHours, compileExpr, customEval, setVisits: list => { const ok = setVisits(list); if (ok) save(); return ok; }, setLists: txt => { const ok = setLists(txt); if (ok) save(); return ok; }, listsOf: d => listsOf(d || D), EX_LISTS, get canUndo() { return undoS.length > 0; }, get canRedo() { return redoS.length > 0; }, buildCrf: (d, raw) => buildCrf(d || D, raw), open, close, setPhase, get phase() { return phase; }, buildWorkbook: (d, fill) => buildWorkbook(d || D, fill), setupFor, columns, visitsOf: v => visitsOf(D, v), baseName: v => baseName(D, v), tagOf, expectOf, prng, randomisation, redcap, fromTemplate, fileBase, save, render: () => render(), designFromDict, isRepeating: v => isRepeating(D, v), X, colL, sheetXml, xlsxBlob, secOrder, whenTxt, whenParent, xlOpts, SS_METHODS, LIB, TEMPLATES, findLib, uid, calcValue, calcCats, addSpec, addEligibility, SCALES, FK, nAnova, convert, ssCalc: d => ssCalc(d || D), designFromSheet, fromLine: (l, sec) => fromLine(D, l, sec || 'Other'), addScale: (n, it, lo, hi, def) => addScale(D, n, it, lo, hi, def), problems: d => problems(d || D), undo, get design() { return D; }, set design(x) { D = x; save(); } };
+  window.EasyBuilder = { ownExcel, repValue, visitHours, compileExpr, customEval, setVisits: list => { const ok = setVisits(list); if (ok) save(); return ok; }, setLists: txt => { const ok = setLists(txt); if (ok) save(); return ok; }, listsOf: d => listsOf(d || D), EX_LISTS, get canUndo() { return undoS.length > 0; }, get canRedo() { return redoS.length > 0; }, buildCrf: (d, raw) => buildCrf(d || D, raw), open, close, setPhase, get phase() { return phase; }, buildWorkbook: (d, fill) => buildWorkbook(d || D, fill), setupFor, columns, visitsOf: v => visitsOf(D, v), baseName: v => baseName(D, v), tagOf, expectOf, prng, randomisation, redcap, fromTemplate, fileBase, save, render: () => render(), designFromDict, isRepeating: v => isRepeating(D, v), X, colL, sheetXml, xlsxBlob, secOrder, whenTxt, whenParent, xlOpts, SS_METHODS, LIB, TEMPLATES, findLib, uid, calcValue, calcCats, addSpec, addEligibility, SCALES, FK, nAnova, convert, ssCalc: d => ssCalc(d || D), designFromSheet, fromLine: (l, sec) => fromLine(D, l, sec || 'Other'), addScale: (n, it, lo, hi, def) => addScale(D, n, it, lo, hi, def), problems: d => problems(d || D), undo, get design() { return D; }, set design(x) { D = x; save(); } };
 })();
 
 /* Prof Easy Stat — phase 1, more from the design: a protocol and statistical analysis plan, the schedule of assessments,
@@ -44896,18 +44929,7 @@ function exportAll(){const a=all(),h=['id','date',...F.map(f=>f.lab)],csv=[h.joi
     // calculated columns (also written as Excel formulas)
     const num = x => (typeof x === 'number' && isFinite(x) ? x : NaN), days = (a, b) => (Date.parse(b) - Date.parse(a)) / 864e5;
     const rcx = B.prng(((+opt.seed || +G.seed || 1) + 77007) >>> 0); // randbetween( ) of your own formulas
-    P.forEach(p => vars.filter(v => v.type === 'calc' && v.formula).forEach(v => { const f = v.formula, o = p.vals[v.id] = {}, at = (id, key) => { const x = p.vals[id] || {}; return x[key] ?? x.once ?? x[D.visits[0].id]; };
-      visitKeys(D, v).forEach(key => { let r = null;
-        if (f.kind === 'bmi') { const w = num(at(f.a, key)), h = num(at(f.b, key)); if (w > 0 && h > 0) r = +(w / (h / 100) ** 2).toFixed(1); }
-        if (f.kind === 'days') { const a = at(f.a, key), b = at(f.b, key); if (a && b) r = Math.round(days(a, b)); }
-        if (f.kind === 'age') { const a = at(f.a, key), b = f.b ? at(f.b, key) : new Date().toISOString().slice(0, 10); if (a && b) r = Math.floor(days(a, b) / 365.25); }
-        if (f.kind === 'pct') { const x = p.vals[f.a] || {}, ks = Object.keys(x); if (ks.length > 1) { const a = num(x[ks[0]]), b = num(x[ks[ks.length - 1]]); if (isFinite(a) && isFinite(b) && a !== 0) r = +((b - a) / a * 100).toFixed(1); } }
-        if (/^r(chg|pct|prev|mean|max|min|auc|twa|tmax|count|first)$/.test(f.kind)) { const x = B.repValue(D, f, p.vals, key); if (x !== null && isFinite(x)) { const dd = v.dec !== '' && v.dec !== undefined && isFinite(+v.dec) ? +v.dec : 2; r = +(+x).toFixed(dd); } }
-        if (f.kind === 'custom') { try { const x = B.customEval(D, f, p.vals, key, p.g, rcx); if (x !== null) { const dd = v.dec !== '' && v.dec !== undefined && isFinite(+v.dec) ? +v.dec : 2; r = +x.toFixed(dd); } } catch (e) { r = null; } }
-        if (!['bmi', 'days', 'age', 'change', 'pct', 'custom'].includes(f.kind) && !/^r(chg|pct|prev|mean|max|min|auc|twa|tmax|count|first)$/.test(f.kind) && !((f.kind === 'sum' || f.kind === 'mean') && !(f.rev || []).length)) { const r2 = B.calcValue(D, v, f, id => at(id, key)); if (r2 !== undefined) r = r2; }
-        if (f.kind === 'change') { const x = p.vals[f.a] || {}, ks = Object.keys(x); if (ks.length > 1) { const a = num(x[ks[0]]), b = num(x[ks[ks.length - 1]]); if (isFinite(a) && isFinite(b)) r = +(b - a).toFixed(2); } }
-        if ((f.kind === 'sum' || f.kind === 'mean') && (f.list || []).length && !(f.rev || []).length) { const xs = f.list.map(id => num(at(id, key))); if (xs.every(isFinite)) { const s = xs.reduce((a, b) => a + b, 0); r = +(f.kind === 'sum' ? s : s / xs.length).toFixed(2); } }
-        o[key] = r; }); }));
+    P.forEach(p => calcVals(D, p, rcx, vars));
     // rules between columns (e.g. discharge ≥ admission) are kept
     P.forEach(p => (D.checks || []).forEach(ch => { const a = p.vals[ch.a], b = p.vals[ch.b]; if (!a || !b) return; Object.keys(a).forEach(key => { const bv = b[key] ?? b.once; let av = a[key]; if (av == null || bv == null) return;
       const isD = typeof av === 'string', x = isD ? Date.parse(av) : av, y = isD ? Date.parse(bv) : bv, ok = { '>': x > y, '>=': x >= y, '<': x < y, '<=': x <= y, '=': x === y }[ch.op]; if (ok !== false) return;
@@ -45256,7 +45278,7 @@ function exportAll(){const a=all(),h=['id','date',...F.map(f=>f.lab)],csv=[h.joi
   function calcOut(D, v, g) { if (!last) return '<span class="legend-note">🎲 Generate to see its values</span>';
     const ps = last.filter(p => p.g === g), keys = [...new Set(ps.flatMap(p => Object.keys(p.vals[v.id] || {})))].sort((a, b) => D.visits.findIndex(x => x.id === a) - D.visits.findIndex(x => x.id === b));
     if (!keys.length) return '<span class="legend-note">—</span>';
-    return keys.map(key => { const xs = ps.map(p => (p.vals[v.id] || {})[key]).filter(x => x !== null && x !== undefined && x !== ''), lbl = keys.length > 1 || key !== 'once' ? `<span class="legend-note">${esc(visitName(D, key))}</span> ` : '';
+    return keys.map(key => { const xs = ps.map(p => (withEdits(p)[v.id] || {})[key]).filter(x => x !== null && x !== undefined && x !== ''), lbl = keys.length > 1 || key !== 'once' ? `<span class="legend-note">${esc(visitName(D, key))}</span> ` : '';
       if (!xs.length) return `<div class="gen-cell">${lbl}<span class="legend-note">empty</span></div>`;
       const nums = xs.map(Number); if (nums.every(isFinite)) { const m = nums.reduce((a, c) => a + c, 0) / nums.length, sd = nums.length > 1 ? Math.sqrt(nums.reduce((a, c) => a + (c - m) ** 2, 0) / (nums.length - 1)) : 0, d = Math.max(1, Math.min(3, (+decOf(v, sd || 1) || 0) + 1));
         return `<div class="gen-cell" title="The calculated values of this group (n = ${nums.length}): mean ± SD, and min – max">${lbl}<b>${m.toFixed(d)}</b> ± ${sd.toFixed(d)} <span class="legend-note">(${Math.min(...nums)} – ${Math.max(...nums)}, n ${nums.length})</span></div>`; }
@@ -45517,8 +45539,25 @@ function exportAll(){const a=all(),h=['id','date',...F.map(f=>f.lab)],csv=[h.joi
   const dataCode = P => { if (!P || !P.length) return ''; const sig = JSON.stringify(P.slice(0, 40).map(p => [p.id, p.g, Object.values(p.vals).slice(0, 6)])); let h1 = 2166136261 >>> 0, h2 = 5381; for (const c of sig) { h1 = Math.imul(h1 ^ c.charCodeAt(0), 16777619) >>> 0; h2 = ((h2 * 33) ^ c.charCodeAt(0)) >>> 0; } return `SIM-${(h1 % 46656).toString(36).toUpperCase().padStart(3, '0')}-${(h2 % 46656).toString(36).toUpperCase().padStart(3, '0')}`; };
   // values changed by hand, case by case (patient ID | variable | visit → value), kept over the generated ones
   const editKey = (pid, vid, key) => `${pid}|${vid}|${key}`;
+  // the calculated columns of one patient, from its values (also after values changed by hand)
+  function calcVals(D, p, rcx, vars0) { const num = x => (typeof x === 'number' && isFinite(x) ? x : NaN), days = (a, b) => (Date.parse(b) - Date.parse(a)) / 864e5;
+    (vars0 || D.vars).filter(v => v.type === 'calc' && v.formula).forEach(v => { const f = v.formula, o = p.vals[v.id] = {}, at = (id, key) => { const x = p.vals[id] || {}; return x[key] ?? x.once ?? x[D.visits[0].id]; };
+      visitKeys(D, v).forEach(key => { let r = null;
+        if (f.kind === 'bmi') { const w = num(at(f.a, key)), h = num(at(f.b, key)); if (w > 0 && h > 0) r = +(w / (h / 100) ** 2).toFixed(1); }
+        if (f.kind === 'days') { const a = at(f.a, key), b = at(f.b, key); if (a && b) r = Math.round(days(a, b)); }
+        if (f.kind === 'age') { const a = at(f.a, key), b = f.b ? at(f.b, key) : new Date().toISOString().slice(0, 10); if (a && b) r = Math.floor(days(a, b) / 365.25); }
+        if (f.kind === 'pct') { const x = p.vals[f.a] || {}, ks = Object.keys(x); if (ks.length > 1) { const a = num(x[ks[0]]), b = num(x[ks[ks.length - 1]]); if (isFinite(a) && isFinite(b) && a !== 0) r = +((b - a) / a * 100).toFixed(1); } }
+        if (/^r(chg|pct|prev|mean|max|min|auc|twa|tmax|count|first)$/.test(f.kind)) { const x = B.repValue(D, f, p.vals, key); if (x !== null && isFinite(x)) { const dd = v.dec !== '' && v.dec !== undefined && isFinite(+v.dec) ? +v.dec : 2; r = +(+x).toFixed(dd); } }
+        if (f.kind === 'custom') { try { const x = B.customEval(D, f, p.vals, key, p.g, rcx); if (x !== null) { const dd = v.dec !== '' && v.dec !== undefined && isFinite(+v.dec) ? +v.dec : 2; r = +x.toFixed(dd); } } catch (e) { r = null; } }
+        if (!['bmi', 'days', 'age', 'change', 'pct', 'custom'].includes(f.kind) && !/^r(chg|pct|prev|mean|max|min|auc|twa|tmax|count|first)$/.test(f.kind) && !((f.kind === 'sum' || f.kind === 'mean') && !(f.rev || []).length)) { const r2 = B.calcValue(D, v, f, id => at(id, key)); if (r2 !== undefined) r = r2; }
+        if (f.kind === 'change') { const x = p.vals[f.a] || {}, ks = Object.keys(x); if (ks.length > 1) { const a = num(x[ks[0]]), b = num(x[ks[ks.length - 1]]); if (isFinite(a) && isFinite(b)) r = +(b - a).toFixed(2); } }
+        if ((f.kind === 'sum' || f.kind === 'mean') && (f.list || []).length && !(f.rev || []).length) { const xs = f.list.map(id => num(at(id, key))); if (xs.every(isFinite)) { const s = xs.reduce((a, b) => a + b, 0); r = +(f.kind === 'sum' ? s : s / xs.length).toFixed(2); } }
+        o[key] = r; }); }); }
+  // the values changed by hand, and the calculated columns made again from them (a calculated value changed by hand stays as typed)
   function withEdits(p) { const E = G.caseEdits || {}, mine = Object.keys(E).filter(k => k.startsWith(p.id + '|')); if (!mine.length) return p.vals;
-    const vals = JSON.parse(JSON.stringify(p.vals)); mine.forEach(k => { const [, vid, key] = k.split('|'); (vals[vid] = vals[vid] || {})[key] = E[k]; }); return vals; }
+    const D = D0(), vals = JSON.parse(JSON.stringify(p.vals)), isCalc = id => (D.vars.find(v => v.id === id) || {}).type === 'calc'; mine.forEach(k => { const [, vid, key] = k.split('|'); (vals[vid] = vals[vid] || {})[key] = E[k]; });
+    if (mine.some(k => !isCalc(k.split('|')[1])) && D.vars.some(v => v.type === 'calc')) { const q = { ...p, vals }; try { calcVals(D, q, B.prng(((+G.seed || 1) + 77007 + (+p.id || String(p.id).length)) >>> 0)); } catch (e) { console.error(e); } mine.forEach(k => { const [, vid, key] = k.split('|'); if (isCalc(vid)) vals[vid][key] = E[k]; }); return q.vals; }
+    return vals; }
   function fill(D) { return { patients: last.map(p => ({ id: p.id, site: p.site, group: p.group, vals: withEdits(p) })), simulated: { at: new Date().toISOString().slice(0, 10), seed: G.seed, n: last.length, code: dataCode(last), consort: lastConsort || undefined }, targets: targetsList(D).map(t => ({ ...t, cols: B.columns(D).filter(c => c.v.id === t.varId && (t.visit === 'once' ? !c.visit || c.visit.id === D.visits[0].id : c.visit && c.visit.id === t.visit)).map(c => c.col) })) }; }
   const fileName = D => `Simulated - ${B.fileBase()} - master sheet.xlsx`;
   async function send(D) { if (!last) { last = generate(D); } const blob = B.buildWorkbook(D, fill(D)), f = new File([blob], fileName(D)); B.setPhase('analyse'); U.go(1); await U.loadFile(f);
