@@ -16,7 +16,7 @@
     ['data', '📂 Data', /dataset|lock|outlier|detective|select cases|split file|tidy the column|merge a colleague|add rows|paste a table|data checks|generate \/ change|variable sets|what these data look like|compare with another dataset|variable templates/],
     ['analysis', '📊 Analysis and report', /analyses at a glance|settings templates|batch report|reports from these data|analysis log|make my report|how the test was chosen|sample-size|sample size|roc cut-off|live report|suggested changes|examiner|export|audit log|house style|setup|print this screen|compare with another project|history of the settings|autosaved/],
     ['project', '🗂 Project management', /dashboard|what's left|what’s left|task board|milestones|timeline|notebook|this week|time log|people|discussions|read-only|checklist|your name|auto-save|storage|diagnostic file|recent actions|try without risk|sandbox/],
-    ['help', '🎓 Help and learning', /tour|course|help centre|guided first|guess the test|show me how|questions people ask|what’s new|what's new|tips again|shortcuts|show the app for/],
+    ['help', '🎓 Help and learning', /first study|tour|course|help centre|guided first|guess the test|show me how|questions people ask|what’s new|what's new|tips again|shortcuts|show the app for/],
     ['display', '🎨 Display and setup', /display settings|interface colour|arrange the header|install as an app|easier view/],
     ['other', '🧰 Other tools', null]];
   const classify = n => { const t = ((n.textContent || '') + ' ' + (n.title || '')).toLowerCase(); for (const [k, , re] of GROUPS) if (re && re.test(t)) return k; return 'other'; };
