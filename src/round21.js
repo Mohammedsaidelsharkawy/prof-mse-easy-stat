@@ -17,7 +17,7 @@ html.r21-all .ux2-pane::before{content:attr(data-r21lab);flex-basis:100%;font-we
   // a details section the user closes stays closed until the page is drawn again
   document.addEventListener('toggle', e => { const d = e.target; if (d.tagName === 'DETAILS' && !d.open && on()) d.dataset.r21 = 'shut'; }, true);
   function openAll() { if (!on()) return;
-    document.querySelectorAll('#mbWrap details:not([open]):not([data-r21]), #genWrap details:not([open]):not([data-r21]), main section.panel details:not([open]):not([data-r21])').forEach(d => { if (d.closest('#report')) return; d.dataset.r21 = 'auto'; d.open = true; });
+    document.querySelectorAll('#mbWrap details:not([open]):not([data-r21]), #genWrap details:not([open]):not([data-r21]), main section.panel details:not([open]):not([data-r21])').forEach(d => { if (d.closest('#report') || d.id === 'prepBox' || d.closest('#prepBox')) return; d.dataset.r21 = 'auto'; d.open = true; });
     document.querySelectorAll('.ux2-pane:not([data-r21lab])').forEach(p => { const b = document.querySelector(`[data-ux2tab="${p.dataset.ux2pane}"]`); p.dataset.r21lab = b ? b.textContent.trim() : ''; });
     if (H.classList.contains('e-simple')) { H.classList.remove('e-simple'); try { localStorage.setItem('ez.simple', 'false'); } catch (e) { /* none */ } document.querySelectorAll('[data-ezsimple],[data-ezv2="simple"]').forEach(x => { x.checked = false; }); } }
   function set(v) { H.classList.toggle('r21-all', v); LS.set('all', v); const sw = $('#r21All'); if (sw) sw.checked = v;

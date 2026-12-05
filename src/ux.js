@@ -306,8 +306,8 @@
 
   /* ---------- 5. recent work ---------- */
   function recordRecent() { const st = S(), list = ls.get('recent', []).filter(r => r.file !== st.file); list.unshift({ file: st.file, rows: st.data.rows.length, at: Date.now() }); ls.set('recent', list.slice(0, 6)); drawRecent(); }
-  function drawRecent() { const list = ls.get('recent', []); let box = $('#uxRecent'); if (!p1card) return; if (!box) { box = el('div', 'ux-recent'); box.id = 'uxRecent'; p1card.appendChild(box); }
-    box.innerHTML = list.length ? `<h4 style="margin:10px 0 4px">Recent work</h4>${list.map((r, i) => `<button class="chip ux-rc" type="button" data-uxrecent="${i}" title="Continue this work">📄 ${esc(String(r.file || '').replace(/\.[^.]+$/, ''))} · ${r.rows} rows · ${new Date(r.at).toLocaleDateString()}</button>`).join(' ')}` : ''; }
+  function drawRecent() { const list = ls.get('recent', []); let box = $('#uxRecent'); const pm = $('.r25-fmenu') || (drawRecent.n > 4 ? p1card : null); if (!pm) { drawRecent.n = (drawRecent.n || 0) + 1; setTimeout(drawRecent, 1500); return; } if (!box) { box = el('div', 'ux-recent r26-recent'); box.id = 'uxRecent'; pm.appendChild(box); } else if (box.parentElement !== pm) pm.appendChild(box);
+    box.innerHTML = list.length ? `<div class="legend-note">🕘 Recent work</div>${list.map((r, i) => `<button class="btn light small" type="button" data-uxrecent="${i}" title="Continue this work">📄 ${esc(String(r.file || '').replace(/\.[^.]+$/, ''))} · ${r.rows} rows · ${new Date(r.at).toLocaleDateString()}</button>`).join(' ')}` : ''; }
   drawRecent();
   document.addEventListener('click', e => { const b = e.target.closest('[data-uxrecent]'); if (!b) return; const r = ls.get('recent', [])[+b.dataset.uxrecent]; let j = null; try { j = JSON.parse(localStorage.getItem('easystat.autosave') || 'null'); } catch (err) { /* none */ }
     if (j && j.file === r.file) { if (!S().data || confirm('Continue this work? The current data are replaced.')) U.openProject(j, j.file); } else U.toast(`“${r.file}” is not kept in this browser — open its project file (📂 Open project) or the data file again`); });
@@ -454,7 +454,7 @@
       if (v.length > 5 && new Set(v.map(String)).size === 1) out.push({ id: 'const|' + h, text: `“${h}” has the same value in every row`, fix: null }); });
     const id = st.cfg && st.cfg.idCols && st.cfg.idCols[0]; if (id) { const seen = {}, d = []; rows.forEach((r, i) => { const k = String(r[id] ?? ''); if (k && seen[k] !== undefined) d.push(i); else seen[k] = i; }); if (d.length) out.push({ id: 'dupid', text: `${d.length} repeated ${esc(id)} value${d.length > 1 ? 's' : ''}`, fix: null }); }
     return out.filter(o => !dis.has(o.id)); }
-  function drawChecks() { if (!p1card || !S().data) return; let box = $('#uxChecks'); if (!box) { box = el('details', 'ux-checks'); box.id = 'uxChecks'; const rc = $('#uxRecent'); p1card.insertBefore(box, rc || null); }
+  function drawChecks() { if (!p1card || !S().data) return; let box = $('#uxChecks'); if (!box) { box = el('details', 'ux-checks'); box.id = 'uxChecks'; const rc = $('#uxRecent'); p1card.insertBefore(box, rc && rc.parentElement === p1card ? rc : null); }
     const is = cleanIssues(); box.style.display = is.length ? '' : 'none'; const open = box.open;
     box.innerHTML = `<summary><b>🧽 Data checks to do (${is.length})</b></summary>${is.map((o, i) => `<div class="ux-issue">${o.text} <span class="spacer"></span>${o.fix ? `<button class="btn ghost small" type="button" data-ifix="${i}">Fix</button>` : ''}<button class="btn ghost small" type="button" data-idis="${i}">Dismiss</button></div>`).join('')}`; box.open = open;
     box.onclick = e => { const f = e.target.closest('[data-ifix]'), d = e.target.closest('[data-idis]'); if (f) { is[+f.dataset.ifix].fix(); U.toast('Fixed (Undo is available)'); drawChecks(); } if (d) { S().uxDismiss.add(is[+d.dataset.idis].id); drawChecks(); onStepper(); } }; }

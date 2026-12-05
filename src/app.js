@@ -408,8 +408,36 @@
     $('#to2').disabled = false;
     renderStepper(); renderPrep();
     toast(`Loaded ${rows.length} patients · ${state.cfg.variables.length} variables detected`);
+    if (!prevCfg && !mbSetup) setTimeout(offerFixes, 700);
   }
   $('#to2').onclick = () => go(2);
+  /* ---------- after an upload: codes turned into words (to confirm) ---------- */
+  const ROMAN6 = ['I', 'II', 'III', 'IV', 'V', 'VI'], AR_DIG = s => String(s).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
+  function fixSuggestions() { const d = state.data, cfg = state.cfg; if (!d || !cfg) return []; const out = [], dv = h => [...new Set(d.rows.map(r => r[h]).filter(x => x !== null && x !== undefined && String(x).trim() !== '').map(x => String(x).trim()))];
+    const used = new Set([...(cfg.idCols || [])]);
+    // 1. the group column: 1, 2 → Group 1, Group 2; A, B → Group A, Group B
+    const g = cfg.groupCol; if (g && !cfg.noGroups) { const v = dv(g); if (v.length >= 2 && v.length <= 12 && v.every(x => /^(\d{1,2}|[A-Za-z])$/.test(AR_DIG(x)))) { const map = Object.fromEntries(v.map(x => [x, `Group ${/^[a-z]$/i.test(x) ? x.toUpperCase() : AR_DIG(x)}`])); out.push({ key: 'group', cols: [g], map, text: `Group column “${g}”: ${v.slice(0, 6).map(x => `${x} → ${map[x]}`).join(', ')}` }); } used.add(g); }
+    // 2. sex / gender: 1 or M → Male, 2 or F → Female
+    d.headers.filter(h => /^(sex|gender)\b/i.test(String(h).trim()) && !used.has(h)).forEach(h => { const v = dv(h), m = {}; let ok = v.length >= 2 && v.length <= 3;
+      v.forEach(x => { const y = AR_DIG(x).toLowerCase(); if (/^(1|m)$/.test(y)) m[x] = 'Male'; else if (/^(2|f)$/.test(y)) m[x] = 'Female'; else if (!/^(male|female)$/i.test(x)) ok = false; }); if (ok && Object.keys(m).length) { out.push({ key: 'sex', cols: [h], map: m, text: `“${h}”: ${Object.entries(m).map(([a, b]) => `${a} → ${b}`).join(', ')}` }); used.add(h); } });
+    // 3. ASA: 1 … 6 (also ١ … ٦) → I … VI
+    d.headers.filter(h => /\basa\b|^asa/i.test(String(h)) && !used.has(h)).forEach(h => { const v = dv(h), m = {}; let ok = !!v.length; v.forEach(x => { const y = AR_DIG(x).replace(/\s+/g, ''); const k = /^[1-6]$/.test(y) ? +y : 0; if (k) m[x] = ROMAN6[k - 1]; else if (!/^(I|II|III|IV|V|VI)E?$/i.test(y)) ok = false; });
+      if (ok && Object.keys(m).length) { out.push({ key: 'asa', cols: [h], map: m, text: `“${h}” (ASA): ${Object.entries(m).sort().map(([a, b]) => `${a} → ${b}`).join(', ')}` }); used.add(h); } });
+    // 4. yes / no columns: 1 or Y → Yes, 0 or N → No
+    const yn = d.headers.filter(h => !used.has(h)).filter(h => { const v = dv(h).map(x => AR_DIG(x).toLowerCase()); return v.length >= 1 && v.length <= 2 && v.every(x => /^(0|1|y|n)$/.test(x)) && (v.some(x => /^[01]$/.test(x)) ? v.every(x => /^[01]$/.test(x)) : true); });
+    if (yn.length) out.push({ key: 'yn', cols: yn, map: null, text: `${yn.length} yes / no column${yn.length > 1 ? 's' : ''} (1 or Y → Yes, 0 or N → No): ${yn.slice(0, 8).join(', ')}${yn.length > 8 ? ' …' : ''}` });
+    return out; }
+  function offerFixes() { const L = fixSuggestions(); if (!L.length) return; let dlg = document.getElementById('fixDlg'); if (!dlg) { dlg = document.createElement('dialog'); dlg.id = 'fixDlg'; dlg.className = 'app-dlg'; document.body.append(dlg); }
+    dlg.innerHTML = `<form method="dialog" onsubmit="return false"><h3>✨ Codes into words?</h3><p class="legend-note" style="margin-top:0">These columns hold codes. Tick what to change (the sheet keeps the change; Undo brings the codes back).</p>
+      ${L.map((x, i) => `<label class="check" style="align-items:flex-start;margin:6px 0"><input type="checkbox" data-fix="${i}" checked><span>${esc(x.text)}</span></label>${x.key === 'yn' ? `<div style="margin:0 0 6px 28px;display:flex;flex-wrap:wrap;gap:2px 12px">${x.cols.map(c => `<label class="check" style="margin:0"><input type="checkbox" data-fixcol="${i}|${esc(c)}" checked><span class="mono">${esc(c)}</span></label>`).join('')}</div>` : ''}`).join('')}
+      <div class="row" style="justify-content:flex-end;gap:6px;margin-top:10px"><button class="btn ghost" type="button" data-fixgo="no">Keep the codes</button><button class="btn primary" type="button" data-fixgo="yes">Change the ticked ones</button></div></form>`;
+    dlg.onclick = e => { const b = e.target.closest('[data-fixgo]'); if (!b) return; if (b.dataset.fixgo === 'no') { dlg.close(); return; }
+      const picks = L.filter((_, i) => dlg.querySelector(`[data-fix="${i}"]`).checked); if (!picks.length) { dlg.close(); return; } let n = 0;
+      editSheet(() => { picks.forEach(x => { const cols = x.key === 'yn' ? x.cols.filter(c => { const cb = [...dlg.querySelectorAll('[data-fixcol]')].find(q => q.dataset.fixcol === `${L.indexOf(x)}|${c}`); return !cb || cb.checked; }) : x.cols;
+          state.data.rows.forEach(r => cols.forEach(c => { const v = r[c]; if (v === null || v === undefined || String(v).trim() === '') return; const s0 = String(v).trim(); let to = x.map ? x.map[s0] : (/^(1|y)$/i.test(AR_DIG(s0)) ? 'Yes' : /^(0|n)$/i.test(AR_DIG(s0)) ? 'No' : undefined); if (to !== undefined && to !== v) { r[c] = to; n++; } })); });
+        state.cfg = detect(state.data); }, 'Codes into words');
+      dlg.close(); renderStepper(); toast(`${n} values changed into words (${picks.map(x => ({ group: 'groups', sex: 'sex', asa: 'ASA', yn: 'yes / no' })[x.key]).join(', ')}) — Undo brings the codes back`); };
+    dlg.showModal(); }
 
   /* ---------- reload or watch the data file: the setup is kept and the changes since the last reading are listed ---------- */
   let watchHandle = null, watchTimer = null, watchStamp = 0;
@@ -2055,7 +2083,7 @@
       const t = tokens(h);
       t.forEach((tok, ti) => {
         if (!TP_RE.test(tok)) return;
-        const base = [...t.slice(0, ti), ...t.slice(ti + 1)];
+        const base = [...t.slice(0, ti), ...t.slice(ti + 1)]; if (!base.length) return; // (HR0, HR15: a name, not a time alone — found below as a known measure)
         const key = base.join('_').toLowerCase();
         if (!fam.has(key)) fam.set(key, { base, cols: [] });
         fam.get(key).cols.push({ col: h, tp: tok, pos });
@@ -2064,7 +2092,11 @@
     const inRepeated = new Set(), repeated = [];
     for (const [key, f] of fam) {
       const tps = new Set(f.cols.map(c => c.tp.toLowerCase()));
-      if (f.cols.length >= 2 && tps.size === f.cols.length && f.cols.every(c => info[c.col].numeric && !inRepeated.has(c.col))) {
+      const fewInts = () => { const u = new Set(f.cols.flatMap(c => info[c.col].distinct.map(Number))); return u.size >= 2 && u.size <= 4 && [...u].every(x => Number.isInteger(x)); }; // (VAS 1, 2, 3; not Apgar 6–10)
+      if (f.cols.length >= 2 && tps.size === f.cols.length && f.cols.every(c => info[c.col].numeric && !inRepeated.has(c.col)) && fewInts()) {
+        const lv = [...new Set(f.cols.flatMap(c => info[c.col].distinct))]; f.cols.forEach(c => inRepeated.add(c.col));
+        repeated.push({ key, ...f, cat: true, levels: defaultLevels(lv) });
+      } else if (f.cols.length >= 2 && tps.size === f.cols.length && f.cols.every(c => info[c.col].numeric && !inRepeated.has(c.col))) {
         f.cols.forEach(c => inRepeated.add(c.col));
         repeated.push({ key, ...f });
       } else if (f.cols.length >= 2 && tps.size === f.cols.length && f.cols.every(c => !info[c.col].numeric && !inRepeated.has(c.col))) {
@@ -2074,6 +2106,15 @@
         repeated.push({ key, ...f, cat: true, levels: defaultLevels(lv) });
       }
     }
+    { const KN = /^(heart[\s_.-]*rate|hr|pulse(?:[\s_.-]*rate)?|mean[\s_.-]*arterial[\s_.-]*(?:blood[\s_.-]*)?pressure|map|sbp|dbp|systolic(?:[\s_.-]*bp)?|diastolic(?:[\s_.-]*bp)?|spo2|sao2|resp(?:iratory)?[\s_.-]*rate|rr|temp(?:erature)?|vas|nrs|vrs|pain[\s_.-]*score|etco2|bis)[\s_.:-]*(.+)$/i;
+      const NICE = { hr: 'Heart rate', heartrate: 'Heart rate', pulse: 'Heart rate', pulserate: 'Heart rate', map: 'MAP', meanarterialpressure: 'MAP', meanarterialbloodpressure: 'MAP', sbp: 'Systolic BP', systolic: 'Systolic BP', systolicbp: 'Systolic BP', dbp: 'Diastolic BP', diastolic: 'Diastolic BP', diastolicbp: 'Diastolic BP', spo2: 'SpO2', sao2: 'SaO2', rr: 'Respiratory rate', resprate: 'Respiratory rate', respiratoryrate: 'Respiratory rate', temp: 'Temperature', temperature: 'Temperature', vas: 'VAS', nrs: 'NRS', vrs: 'VRS', painscore: 'Pain score', etco2: 'EtCO2', bis: 'BIS' };
+      const timeLike = r => r.length <= 24 && (/\d/.test(r) || TP_RE.test(r) || /^(baseline|base|bl|pre|post|preop|postop|pacu|induction|incision|intraop|end|final|recovery|discharge|before|after)$/i.test(r));
+      const kn = new Map(); headers.forEach((h, pos) => { if (h === groupCol || idCols.includes(h) || inRepeated.has(h)) return; const m = KN.exec(String(h).trim()); if (!m) return; const rest = m[2].replace(/^[\s_.:-]+|[\s_.:-]+$/g, ''); if (!rest || !timeLike(rest)) return;
+        const canon = m[1].toLowerCase().replace(/[^a-z0-9]/g, ''), key = 'kn:' + (NICE[canon] || canon); if (!kn.has(key)) kn.set(key, { base: [NICE[canon] || m[1]], cols: [] }); kn.get(key).cols.push({ col: h, tp: rest, pos }); });
+      for (const [key, f] of kn) { const tps = new Set(f.cols.map(c => c.tp.toLowerCase())); if (f.cols.length < 2 || tps.size !== f.cols.length || f.cols.some(c => inRepeated.has(c.col))) continue;
+        const nums = f.cols.every(c => info[c.col].numeric), u = new Set(f.cols.flatMap(c => info[c.col].distinct.map(String)));
+        if (nums && !(u.size <= 4 && [...u].every(x => Number.isInteger(+x)))) { f.cols.forEach(c => inRepeated.add(c.col)); repeated.push({ key, ...f }); }
+        else if (u.size >= 2 && u.size <= 12) { f.cols.forEach(c => inRepeated.add(c.col)); repeated.push({ key, ...f, cat: true, levels: defaultLevels([...new Set(f.cols.flatMap(c => info[c.col].distinct))]) }); } } }
     const firstRepPos = Math.min(...repeated.map(r => r.cols[0].pos), Infinity);
     const variables = [];
     headers.forEach((h, pos) => {
