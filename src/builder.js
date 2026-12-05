@@ -1045,7 +1045,7 @@
   const TABS = [['study', '1 · Study'], ['visits', '2 · Groups & visits'], ['vars', '3 · Variables'], ['rules', '4 · Rules'], ['preview', '5 · Preview'], ['export', '6 · Export']];
   const TYPES = [['num', 'Number'], ['yn', 'Yes / no'], ['cat', 'Categories'], ['multi', 'Tick all that apply (several answers)'], ['date', 'Date'], ['time', 'Time'], ['text', 'Text'], ['calc', 'Calculated (Excel formula)'], ['calcown', 'Calculated (own formula)']];
   /* ---------- the three phases: 🧱 Build · 🎲 Generate · 📊 Analyze ---------- */
-  const PHASES = [['build', '🧱 Build the master sheet'], ['generate', '🎲 Generate the data'], ['analyse', '📊 Analyze (Easy Stat)']];
+  const PHASES = [['build', '🧱 Build the master sheet'], ['generate', '🎲 Generate the data'], ['analyse', '📊 Analyze']];
   let phase = 'analyse';
   function setPhase(ph) {
     phase = ph; window.__phaseAt = Date.now(); const h = document.documentElement; PHASES.forEach(([k]) => h.classList.toggle('ph-' + k, k === ph));

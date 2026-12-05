@@ -9,7 +9,9 @@
   .r26-recent{border-top:1px solid var(--line);margin-top:4px;padding-top:4px}.r26-recent .legend-note{padding:2px 10px}
   .r26-coach{position:fixed;right:18px;bottom:18px;z-index:9999;width:min(360px,calc(100vw - 36px));background:var(--card);border:2px solid var(--accent,#7c3aed);border-radius:14px;box-shadow:0 14px 40px rgba(28,22,72,.3);padding:12px 14px}
   .r26-coach h4{margin:0 0 4px}.r26-hl{outline:3px solid #F59E0B!important;outline-offset:3px;border-radius:8px;animation:r26p 1.2s ease-in-out infinite}
-  @keyframes r26p{50%{outline-color:#FCD34D}}`;
+  @keyframes r26p{50%{outline-color:#FCD34D}}
+  main{padding-top:4px!important}.phase-bar{margin:2px auto 4px!important;padding:2px 6px!important}.stepper{margin-bottom:10px!important;padding:6px 8px 4px!important}
+  h2 > #btnEntryForm{margin-left:auto!important}h2 > #btnEntryForm + #ezQuickB{margin-left:6px!important}`;
   document.head.appendChild(css);
 
   /* 12. step 4: patients with missing visits — the linear mixed model keeps every visit they have */
@@ -54,5 +56,9 @@
   function end() { cur = -1; if (card) { card.remove(); card = null; } document.querySelectorAll('.r26-hl').forEach(x => x.classList.remove('r26-hl')); }
   function addMenu() { const m = $('.ux-menu:not(.r25-fmenu)'); if (!m || m.querySelector('#r26First')) return; const b = document.createElement('button'); b.type = 'button'; b.className = 'btn light small'; b.id = 'r26First'; b.textContent = '🚀 First study in 10 minutes'; b.title = 'A guided first study: a template, simulated data, the analysis and the Word report — each step shown, or done for you'; b.onclick = () => { if (B() && B().design && B().design.vars && B().design.vars.length && !confirm('The guide starts from a template: the current design is replaced at step 1 if you press “Do it for me”. Go on?')) return; show(0); }; m.appendChild(b); }
   setTimeout(addMenu, 2500);
+  // 🎲 Demo data (then its design and size) at the end of the line of step 1, whatever else is added to it
+  setInterval(() => { const d = $('#demoBox'); if (d && d.parentElement && d.parentElement.lastElementChild !== d) d.parentElement.appendChild(d); }, 1000);
+  // ⬇ Data-entry sheet just before ⚡ Make my report (step 1)
+  setInterval(() => { const q = [...document.querySelectorAll('#ezQuickB, #r16Quick')].find(x => x.offsetParent) || $('#ezQuickB'), d = $('#btnEntryForm'); if (q && d && q.previousElementSibling !== d) { q.before(d); } }, 1500);
   window.EasyR26 = { lmmHint, recent, guide: show, endGuide: end };
 })();

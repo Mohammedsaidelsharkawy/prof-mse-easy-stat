@@ -393,7 +393,7 @@
       // the rows of patients not entered yet (only the pre-filled ID and group) are left out
       for (let i = rows.length - 1; i >= 0; i--) if (!headers.some(h => !lead.has(h) && !isMissing(rows[i][h]))) rows.splice(i, 1); }
     state.data = { headers, rows };
-    state.undo = []; state.redo = []; state.grid.page = 0; state.grid.sort = null;
+    state.undo = []; state.redo = []; state.grid.page = 0; state.grid.sort = null; state.grid.per = rows.length <= 200 ? 'all' : '100'; { const gp = $('#gridPer'); if (gp) gp.value = state.grid.per; }
     let prevCfg = state.pendingCfg;
     // a locked setup (step 2) is used again for a new file with the same columns
     if (!prevCfg) { try { const L = JSON.parse(localStorage.getItem('easystat.lockedSetup') || 'null'); if (L && L.setupLocked) { const cols = new Set(L.variables.flatMap(v => v.cols.map(c => c.col))), hit = headers.filter(x => cols.has(x)).length; if (hit >= 0.8 * cols.size) { prevCfg = L; setTimeout(() => toast('The locked setup was used for this file (step 2 · unlock to change it)'), 700); } } } catch (e) { /* none */ } }
@@ -425,18 +425,24 @@
       if (ok && Object.keys(m).length) { out.push({ key: 'asa', cols: [h], map: m, text: `“${h}” (ASA): ${Object.entries(m).sort().map(([a, b]) => `${a} → ${b}`).join(', ')}` }); used.add(h); } });
     // 4. yes / no columns: 1 or Y → Yes, 0 or N → No
     const yn = d.headers.filter(h => !used.has(h)).filter(h => { const v = dv(h).map(x => AR_DIG(x).toLowerCase()); return v.length >= 1 && v.length <= 2 && v.every(x => /^(0|1|y|n)$/.test(x)) && (v.some(x => /^[01]$/.test(x)) ? v.every(x => /^[01]$/.test(x)) : true); });
+    const few = cfg.variables.filter(v => v.type === 'numeric' && v.cols.length && (() => { const u = new Set(v.cols.flatMap(c => dv(c.col))); return u.size >= 2 && u.size <= 5 && [...u].every(x => /^-?\d+$/.test(AR_DIG(x))); })());
+    if (few.length) out.push({ key: 'few', cols: few.map(v => v.id), labels: few.map(v => v.label), map: null, off: true, text: `Few whole-number values — kept as numbers (mean, median); tick to treat as categories (n, %) instead` });
     if (yn.length) out.push({ key: 'yn', cols: yn, map: null, text: `${yn.length} yes / no column${yn.length > 1 ? 's' : ''} (1 or Y → Yes, 0 or N → No): ${yn.slice(0, 8).join(', ')}${yn.length > 8 ? ' …' : ''}` });
     return out; }
   function offerFixes() { const L = fixSuggestions(); if (!L.length) return; let dlg = document.getElementById('fixDlg'); if (!dlg) { dlg = document.createElement('dialog'); dlg.id = 'fixDlg'; dlg.className = 'app-dlg'; document.body.append(dlg); }
     dlg.innerHTML = `<form method="dialog" onsubmit="return false"><h3>✨ Codes into words?</h3><p class="legend-note" style="margin-top:0">These columns hold codes. Tick what to change (the sheet keeps the change; Undo brings the codes back).</p>
-      ${L.map((x, i) => `<label class="check" style="align-items:flex-start;margin:6px 0"><input type="checkbox" data-fix="${i}" checked><span>${esc(x.text)}</span></label>${x.key === 'yn' ? `<div style="margin:0 0 6px 28px;display:flex;flex-wrap:wrap;gap:2px 12px">${x.cols.map(c => `<label class="check" style="margin:0"><input type="checkbox" data-fixcol="${i}|${esc(c)}" checked><span class="mono">${esc(c)}</span></label>`).join('')}</div>` : ''}`).join('')}
+      ${L.map((x, i) => `<label class="check" style="align-items:flex-start;margin:6px 0"><input type="checkbox" data-fix="${i}" ${x.off ? '' : 'checked'}><span>${esc(x.text)}</span></label>${x.key === 'yn' || x.key === 'few' ? `<div style="margin:0 0 6px 28px;display:flex;flex-wrap:wrap;gap:2px 12px">${x.cols.map((c, j) => `<label class="check" style="margin:0"><input type="checkbox" data-fixcol="${i}|${esc(c)}" ${x.off ? '' : 'checked'}><span class="${x.key === 'few' ? '' : 'mono'}">${esc(x.key === 'few' ? x.labels[j] : c)}</span></label>`).join('')}</div>` : ''}`).join('')}
       <div class="row" style="justify-content:flex-end;gap:6px;margin-top:10px"><button class="btn ghost" type="button" data-fixgo="no">Keep the codes</button><button class="btn primary" type="button" data-fixgo="yes">Change the ticked ones</button></div></form>`;
+    dlg.onchange = e => { const t = e.target; if (t.dataset.fixcol) { const i = t.dataset.fixcol.split('|')[0], all = [...dlg.querySelectorAll(`[data-fixcol^="${i}|"]`)]; dlg.querySelector(`[data-fix="${i}"]`).checked = all.some(q => q.checked); } else if (t.dataset.fix !== undefined) dlg.querySelectorAll(`[data-fixcol^="${t.dataset.fix}|"]`).forEach(q => { q.checked = t.checked; }); };
     dlg.onclick = e => { const b = e.target.closest('[data-fixgo]'); if (!b) return; if (b.dataset.fixgo === 'no') { dlg.close(); return; }
-      const picks = L.filter((_, i) => dlg.querySelector(`[data-fix="${i}"]`).checked); if (!picks.length) { dlg.close(); return; } let n = 0;
-      editSheet(() => { picks.forEach(x => { const cols = x.key === 'yn' ? x.cols.filter(c => { const cb = [...dlg.querySelectorAll('[data-fixcol]')].find(q => q.dataset.fixcol === `${L.indexOf(x)}|${c}`); return !cb || cb.checked; }) : x.cols;
+      const picks0 = L.filter((_, i) => dlg.querySelector(`[data-fix="${i}"]`).checked); if (!picks0.length) { dlg.close(); return; } let n = 0;
+      const fewX = picks0.find(x => x.key === 'few'), fewVars = fewX ? fewX.cols.map((id, j) => { const cb = [...dlg.querySelectorAll('[data-fixcol]')].find(q => q.dataset.fixcol === `${L.indexOf(fewX)}|${id}`); return cb && cb.checked ? state.cfg.variables.find(v => v.id === id) : null; }).filter(Boolean).map(v => v.cols.map(c => c.col)) : [];
+      const picks = picks0.filter(x => x.key !== 'few');
+      if (picks.length) editSheet(() => { picks.forEach(x => { const cols = x.key === 'yn' ? x.cols.filter(c => { const cb = [...dlg.querySelectorAll('[data-fixcol]')].find(q => q.dataset.fixcol === `${L.indexOf(x)}|${c}`); return !cb || cb.checked; }) : x.cols;
           state.data.rows.forEach(r => cols.forEach(c => { const v = r[c]; if (v === null || v === undefined || String(v).trim() === '') return; const s0 = String(v).trim(); let to = x.map ? x.map[s0] : (/^(1|y)$/i.test(AR_DIG(s0)) ? 'Yes' : /^(0|n)$/i.test(AR_DIG(s0)) ? 'No' : undefined); if (to !== undefined && to !== v) { r[c] = to; n++; } })); });
         state.cfg = detect(state.data); }, 'Codes into words');
-      dlg.close(); renderStepper(); toast(`${n} values changed into words (${picks.map(x => ({ group: 'groups', sex: 'sex', asa: 'ASA', yn: 'yes / no' })[x.key]).join(', ')}) — Undo brings the codes back`); };
+      fewVars.forEach(cols => { const v = state.cfg.variables.find(y => y.cols.some(c => cols.includes(c.col))); if (!v) return; v.type = 'categorical'; v.levels = defaultLevels([...new Set(v.cols.flatMap(c => state.data.rows.map(r => r[c.col]).filter(x => x !== null && x !== undefined && String(x).trim() !== '')))]); n++; });
+      dlg.close(); renderStepper(); if (fewVars.length) renderVariables(); toast(`${picks.length ? `Values changed into words (${picks.map(x => ({ group: 'groups', sex: 'sex', asa: 'ASA', yn: 'yes / no' })[x.key]).join(', ')}) — Undo brings the codes back` : ''}${fewVars.length ? `${picks.length ? '; ' : ''}${fewVars.length} variable${fewVars.length > 1 ? 's' : ''} as categories` : ''}`); };
     dlg.showModal(); }
 
   /* ---------- reload or watch the data file: the setup is kept and the changes since the last reading are listed ---------- */
@@ -969,6 +975,13 @@
   $('#varBulk').addEventListener('click', e => {
     const lb = e.target.closest('[data-vlabel]'); if (!lb || !state.cfg) return;
     readUiIntoCfg(); const k = lb.dataset.vlabel;
+    if (k === 'tocols') { const cfg = state.cfg, sel = state.varSel && state.varSel.size ? cfg.variables.filter(v => state.varSel.has(v.id)) : cfg.variables.filter(v => v.include);
+      const H = state.data.headers, taken = new Set(H), plan = []; const uniq = n => { let x = n, k2 = 2; while (taken.has(x) && !plan.some(p => p[1] === x)) x = `${n} (${k2++})`; return x; };
+      sel.forEach(v => { const base = String(v.label || '').replace(/\s+/g, ' ').trim(); if (!base) return; v.cols.forEach(c => { const want = v.kind === 'repeated' ? `${base} ${String(c.label || cfg.tpLabels[c.tp] || c.tp).trim()}` : base; if (want === c.col) return; taken.delete(c.col); const nn = uniq(want); taken.add(nn); plan.push([c.col, nn]); }); });
+      if (!plan.length) { toast('The column names are already the labels'); return; }
+      if (!confirm(`Rename ${plan.length} column${plan.length > 1 ? 's' : ''} after ${state.varSel && state.varSel.size ? 'the ticked variables’' : 'their'} labels?\n\n${plan.slice(0, 12).map(([a, b]) => `${a} → ${b}`).join('\n')}${plan.length > 12 ? `\n… ${plan.length - 12} more` : ''}\n\n(Undo brings the old names back.)`)) return;
+      editSheet(() => { plan.forEach(([from, to]) => { const i = H.indexOf(from); if (i < 0) return; H[i] = to; state.data.rows.forEach(r => { r[to] = r[from]; delete r[from]; }); replaceCol(cfg, from, to); }); }, 'Labels as column names');
+      renderVariables(); toast(`${plan.length} column${plan.length > 1 ? 's' : ''} renamed after the labels`); return; }
     state.cfg.variables.forEach(v => { v.label = k === 'cols' ? (v.kind === 'repeated' ? labelFrom(tokens(v.cols[0].col).filter(t => !TP_RE.test(t))) : labelFrom(tokens(v.cols[0].col))) : k === 'title' ? titleCase(v.label) : sentence(v.label); });
     renderVariables(); toast(k === 'cols' ? 'Labels made from the column names' : `Labels in ${k === 'title' ? 'Title Case' : 'sentence case'}`);
   });
@@ -2092,11 +2105,7 @@
     const inRepeated = new Set(), repeated = [];
     for (const [key, f] of fam) {
       const tps = new Set(f.cols.map(c => c.tp.toLowerCase()));
-      const fewInts = () => { const u = new Set(f.cols.flatMap(c => info[c.col].distinct.map(Number))); return u.size >= 2 && u.size <= 4 && [...u].every(x => Number.isInteger(x)); }; // (VAS 1, 2, 3; not Apgar 6–10)
-      if (f.cols.length >= 2 && tps.size === f.cols.length && f.cols.every(c => info[c.col].numeric && !inRepeated.has(c.col)) && fewInts()) {
-        const lv = [...new Set(f.cols.flatMap(c => info[c.col].distinct))]; f.cols.forEach(c => inRepeated.add(c.col));
-        repeated.push({ key, ...f, cat: true, levels: defaultLevels(lv) });
-      } else if (f.cols.length >= 2 && tps.size === f.cols.length && f.cols.every(c => info[c.col].numeric && !inRepeated.has(c.col))) {
+      if (f.cols.length >= 2 && tps.size === f.cols.length && f.cols.every(c => info[c.col].numeric && !inRepeated.has(c.col))) {
         f.cols.forEach(c => inRepeated.add(c.col));
         repeated.push({ key, ...f });
       } else if (f.cols.length >= 2 && tps.size === f.cols.length && f.cols.every(c => !info[c.col].numeric && !inRepeated.has(c.col))) {
@@ -2108,12 +2117,18 @@
     }
     { const KN = /^(heart[\s_.-]*rate|hr|pulse(?:[\s_.-]*rate)?|mean[\s_.-]*arterial[\s_.-]*(?:blood[\s_.-]*)?pressure|map|sbp|dbp|systolic(?:[\s_.-]*bp)?|diastolic(?:[\s_.-]*bp)?|spo2|sao2|resp(?:iratory)?[\s_.-]*rate|rr|temp(?:erature)?|vas|nrs|vrs|pain[\s_.-]*score|etco2|bis)[\s_.:-]*(.+)$/i;
       const NICE = { hr: 'Heart rate', heartrate: 'Heart rate', pulse: 'Heart rate', pulserate: 'Heart rate', map: 'MAP', meanarterialpressure: 'MAP', meanarterialbloodpressure: 'MAP', sbp: 'Systolic BP', systolic: 'Systolic BP', systolicbp: 'Systolic BP', dbp: 'Diastolic BP', diastolic: 'Diastolic BP', diastolicbp: 'Diastolic BP', spo2: 'SpO2', sao2: 'SaO2', rr: 'Respiratory rate', resprate: 'Respiratory rate', respiratoryrate: 'Respiratory rate', temp: 'Temperature', temperature: 'Temperature', vas: 'VAS', nrs: 'NRS', vrs: 'VRS', painscore: 'Pain score', etco2: 'EtCO2', bis: 'BIS' };
-      const timeLike = r => r.length <= 24 && (/\d/.test(r) || TP_RE.test(r) || /^(baseline|base|bl|pre|post|preop|postop|pacu|induction|incision|intraop|end|final|recovery|discharge|before|after)$/i.test(r));
-      const kn = new Map(); headers.forEach((h, pos) => { if (h === groupCol || idCols.includes(h) || inRepeated.has(h)) return; const m = KN.exec(String(h).trim()); if (!m) return; const rest = m[2].replace(/^[\s_.:-]+|[\s_.:-]+$/g, ''); if (!rest || !timeLike(rest)) return;
-        const canon = m[1].toLowerCase().replace(/[^a-z0-9]/g, ''), key = 'kn:' + (NICE[canon] || canon); if (!kn.has(key)) kn.set(key, { base: [NICE[canon] || m[1]], cols: [] }); kn.get(key).cols.push({ col: h, tp: rest, pos }); });
-      for (const [key, f] of kn) { const tps = new Set(f.cols.map(c => c.tp.toLowerCase())); if (f.cols.length < 2 || tps.size !== f.cols.length || f.cols.some(c => inRepeated.has(c.col))) continue;
+      const TW = /^(baseline|base|bl|pre|post|preop|preoperative|postop|postoperative|pacu|induction|intubation|extubation|incision|skin|intra|intraop|intraoperative|end|start|final|recovery|ward|arrival|discharge|before|after|block|after[\s_-]*block|admission)$/i;
+      const timeLike = r => r.length <= 24 && (/\d/.test(r) || TP_RE.test(r) || TW.test(r) || r.split(/[\s_.-]+/).every(w => TW.test(w) || /^\d+(\.\d+)?$/.test(w) || TP_RE.test(w)));
+      const KNR = new RegExp('^(.+?)[\\s_.:-]+(' + KN.source.slice(2, KN.source.indexOf(')[\\s_.:-]*(.+)$')) + ')$', 'i');
+      const kn = new Map(), put = (h, pos, meas, rest) => { const canon = meas.toLowerCase().replace(/[^a-z0-9]/g, ''), key = 'kn:' + (NICE[canon] || canon); if (!kn.has(key)) kn.set(key, { base: [NICE[canon] || meas], cols: [] }); kn.get(key).cols.push({ col: h, tp: rest, pos }); };
+      headers.forEach((h, pos) => { if (h === groupCol || idCols.includes(h) || inRepeated.has(h)) return; const s0 = String(h).trim(), m = KN.exec(s0); let rest = m ? m[2].replace(/^[\s_.:-]+|[\s_.:-]+$/g, '') : '';
+        if (m && rest && timeLike(rest)) return put(h, pos, m[1], rest); const r = KNR.exec(s0); if (r) { const t0 = r[1].replace(/^[\s_.:-]+|[\s_.:-]+$/g, ''); if (t0 && timeLike(t0)) put(h, pos, r[2], t0); } });
+      const byName = {}; repeated.forEach(r => { const nm = NICE[String(r.key).replace(/^kn:/, '').toLowerCase().replace(/[^a-z0-9]/g, '')]; if (nm) byName[nm] = r; });
+      for (const [key, f] of kn) { const nm = f.base[0], tgt = byName[nm];
+        if (tgt) { const have = new Set(tgt.cols.map(c => String(c.tp).toLowerCase())); f.cols.forEach(c => { if (!inRepeated.has(c.col) && !have.has(c.tp.toLowerCase())) { tgt.cols.push(c); have.add(c.tp.toLowerCase()); inRepeated.add(c.col); } }); tgt.cols.sort((a, b) => a.pos - b.pos); continue; }
+        const tps = new Set(f.cols.map(c => c.tp.toLowerCase())); if (f.cols.length < 2 || tps.size !== f.cols.length || f.cols.some(c => inRepeated.has(c.col))) continue;
         const nums = f.cols.every(c => info[c.col].numeric), u = new Set(f.cols.flatMap(c => info[c.col].distinct.map(String)));
-        if (nums && !(u.size <= 4 && [...u].every(x => Number.isInteger(+x)))) { f.cols.forEach(c => inRepeated.add(c.col)); repeated.push({ key, ...f }); }
+        if (nums) { f.cols.forEach(c => inRepeated.add(c.col)); repeated.push({ key, ...f }); }
         else if (u.size >= 2 && u.size <= 12) { f.cols.forEach(c => inRepeated.add(c.col)); repeated.push({ key, ...f, cat: true, levels: defaultLevels([...new Set(f.cols.flatMap(c => info[c.col].distinct))]) }); } } }
     const firstRepPos = Math.min(...repeated.map(r => r.cols[0].pos), Infinity);
     const variables = [];
@@ -2239,8 +2254,11 @@
     if (gl) cfg.groupOrder.forEach(g => { if (gl[g]) cfg.groupLabels[g] = gl[g]; });
   }
   // a single (one-column) variable with the detected type and default levels
+  // 3–5 whole numbers (e.g. VAS 1, 2, 3, a score 0–4): numbers by default (✨ Codes into words? offers categories); two codes or a named class (ASA, grade, stage …) stay categories
+  const FEW_CAT = /\b(asa|nyha|ecog|who[\s_]*ps|performance[\s_]*status|killip|child|gold|mallampati|grade|class|stage|type|group|arm|sex|gender|code|category|level|site|cent(er|re)|status|race|ethnic|education|marital|smok)/i;
+  const fewNum = (h, inf) => inf.numeric && inf.distinct.length >= 3 && inf.distinct.length <= 5 && inf.distinct.every(x => Number.isInteger(+x)) && !FEW_CAT.test(String(h));
   function singleVariable(rows, h, pos, table, inf = columnInfo(rows, h)) {
-    const type = inf.numeric && inf.distinct.length > 5 ? 'numeric' : 'categorical';
+    const type = inf.numeric && (inf.distinct.length > 5 || fewNum(h, inf)) ? 'numeric' : 'categorical';
     return { id: 'v' + pos, kind: 'single', pos, cols: [{ col: h }], label: labelFrom(tokens(h)), type, dist: 'auto', table,
       levels: type === 'categorical' ? defaultLevels(inf.distinct) : [], note: '', include: true };
   }

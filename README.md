@@ -250,6 +250,10 @@ This writes `Prof_MSE_Easy_Stat.html` at the repository root.
 
 ## Newest additions
 
+**Tidier step 1 and the data**: *📊 Analyze* (no “(Easy Stat)”); less space above the steps; the line under the drop zone ends with **🎲 Demo data**, its design and its size; **⬇ Data-entry sheet** stands beside **⚡ Make my report**; **🔄 Upload the changed sheet** and **Watch** are in the row of File, Sheet and Rows / columns; *Your data never leaves this computer* removed. The data sheet shows **all rows up to 200** (else 100 a page), with **heat shading** on by default; **🧽 Data checks to do** has **✕ Dismiss all**. Step 2 has **Labels → column names** (all the variables, or only the ticked ones).
+
+**Few whole-number values stay numbers; more repeated measures found**: a variable (or repeated measure) with 3–5 whole-number values (e.g. VAS 1, 2, 3, a 0–4 score, mRS) is analysed as numbers by default; **✨ Codes into words?** lists them, unticked, to turn any into categories (two codes, and named classes such as ASA, NYHA, ECOG or a grade, stay categories). Repeated measures of known names are found with the time before or after the name (*Baseline HR*, *HR Intra*, *MAP_2h*, *15 min HR*) and joined to a measure already found.
+
 **After an upload: codes into words, repeated measures by name, Prepare the data closed**: after a new file is uploaded, **✨ Codes into words?** offers (ticked, to confirm) the group codes (1, 2 → Group 1, Group 2; A → Group A), sex (1 or M → Male, 2 or F → Female), ASA (1, 2, 3 — also ١ ٢ ٣ — → I, II, III) and yes / no columns (1 or Y → Yes, 0 or N → No); Undo brings the codes back. Columns of known measures followed by a time or a number — HR / heart rate, MAP, SBP, DBP, SpO2, RR, temperature, VAS, NRS, pain score, EtCO2, BIS (e.g. HR0, HR15, MAP 30, NRS_PACU) — become one repeated measure; a repeated measure with 4 or fewer whole-number values (e.g. VAS 1, 2, 3) is categorical. *Prepare the data* no longer opens by itself, and **Recent work** is in **📁 Project ▾** (not in step 1).
 
 **18 additions across Build, Generate and Analyze**
