@@ -69,5 +69,15 @@
     const p2 = $('#p2'); if (p2 && !p2.dataset.r26m) { const kids = [...p2.children], pick = re => kids.find(c => re.test(((c.querySelector('h2, summary') || {}).textContent || '').trim().replace(/^[▸▾]\s*/, ''))), sg = pick(/^Subgroup analysis/), og = pick(/^Other groupings/);
       if (sg && og) { const nav = p2.querySelector(':scope > .nav'); [sg, og].forEach(c => nav ? p2.insertBefore(c, nav) : p2.appendChild(c)); p2.dataset.r26m = 1; } } }
   setInterval(folds, 1000); setTimeout(folds, 300);
+  // the filter, unfold / fold all and essential options only: on the line of the step's name, at its right
+  function stepBars() { for (let n = 2; n <= 11; n++) { const pnl = $('#p' + n); if (!pnl) continue; const bar = pnl.querySelector('.e-filter'); if (!bar) continue; const card = pnl.querySelector('.card'), h = card && card.querySelector(':scope > h2, :scope > div > h2');
+      if (!h || bar.parentElement === h) continue; h.style.display = 'flex'; h.style.alignItems = 'center'; h.style.flexWrap = 'wrap'; h.style.gap = '6px'; bar.style.margin = '0 0 0 auto'; bar.style.fontSize = '13px'; bar.style.fontWeight = '400'; h.appendChild(bar); } }
+  setInterval(stepBars, 1000); setTimeout(stepBars, 400);
+  // the data sheet: every row at once, without a scroll bar of its own (the default), or in a box with a scroll bar
+  function fullSheet() { const wrap = $('#preview') && $('#preview').closest('.tbl-wrap'), bar = $('.grid-bar'); if (!wrap || !bar) return; let on = true; try { on = localStorage.getItem('r26.full') !== '0'; } catch (e) { /* storage */ }
+    if (!$('#r26Full')) { const l = document.createElement('label'); l.className = 'check'; l.style.margin = '0'; l.title = 'Every row of the page shown at once (no scroll bar inside the table); untick for a box with its own scroll bar'; l.innerHTML = '<input type="checkbox" id="r26Full"><span>Whole sheet (no scroll bar)</span>'; const hm = $('#uxHeat'); (hm ? hm.closest('label') : bar.lastElementChild).after(l);
+      $('#r26Full').onchange = e => { try { localStorage.setItem('r26.full', e.target.checked ? '1' : '0'); } catch (er) { /* storage */ } fullSheet(); }; }
+    $('#r26Full').checked = on; wrap.style.maxHeight = on ? 'none' : '480px'; }
+  setInterval(fullSheet, 1500); setTimeout(fullSheet, 500);
   window.EasyR26 = { lmmHint, recent, guide: show, endGuide: end };
 })();

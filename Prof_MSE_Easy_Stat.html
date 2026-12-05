@@ -35653,10 +35653,11 @@ if (typeof module !== 'undefined') module.exports = Sav;
   let repEdit = null; // { id (null = new), label, cols: [{ col, tp }] } while the editor is open
   const tpText = tp => state.cfg.tpLabels[tp] || tp;
   function renderRepeated() {
+    { const ed0 = $('#repEditor'), rl = $('#repList'); if (ed0 && rl && ed0.parentElement === rl) rl.after(ed0); setTimeout(() => { const ed = $('#repEditor'), card = repEdit && repEdit.id && document.querySelector(`#repList [data-repdrop="${CSS.escape(repEdit.id)}"]`); if (ed && card && ed.innerHTML) card.after(ed); }, 0); }
     const cfg = state.cfg, reps = cfg.variables.filter(v => v.kind === 'repeated');
     $('#repList').innerHTML = reps.length ? reps.map(v => `<div class="gcard row" style="margin-bottom:6px" data-repdrop="${v.id}" title="Drop a variable here (dragged by ⋮⋮ in the table above) to add it to this repeated measure">
         <div style="flex:1"><b>${esc(v.label)}</b> <span class="legend-note">— ${v.cols.map(c => `${esc(c.label || tpText(c.tp))} <span class="mono">(${esc(c.col)})</span>`).join(' → ')}</span></div>
-        <button class="btn ghost small" data-repedit="${v.id}" type="button">✎ Edit</button>
+        <button class="btn ghost small" data-repedit="${v.id}" type="button">✎ Edit</button><button class="btn ghost small" data-repsplit="${v.id}" type="button" title="Two measures from one: at a timepoint, or the timepoints you tick">✂ Split</button>
         <button class="btn ghost small" data-repungroup="${v.id}" type="button" title="Turn the columns back into single variables">Ungroup</button></div>`).join('')
       : '<p class="legend-note">No repeated measures yet. Create one from columns measured at several timepoints.</p>';
     if (!repEdit) { $('#repEditor').innerHTML = ''; return; }
@@ -35669,7 +35670,7 @@ if (typeof module !== 'undefined') module.exports = Sav;
     let avail = state.data.headers.filter(h => h !== cfg.groupCol && !cfg.idCols.includes(h) && !used.has(h) && !repEdit.cols.some(c => c.col === h) && (kind === 'categorical' ? !isNumCol(h) && columnInfo(rowsD, h).distinct.length <= 12 : kind === 'numeric' ? columnInfo(rowsD, h).numeric : true));
     if (kind === 'categorical' && lvSet.size) { const same = avail.filter(h => shared(h) > 0); if (same.length) avail = same.sort((x, y) => shared(y) - shared(x)); }
     $('#repEditor').innerHTML = `<div class="gcard" style="margin-top:10px">
-      <h4>${repEdit.id ? 'Edit repeated measure' : 'New repeated measure'}</h4>
+      <div class="row" style="align-items:center;gap:6px"><h4 style="margin:0">${repEdit.id ? 'Edit repeated measure' : 'New repeated measure'}</h4><span class="spacer"></span><button class="btn ghost small" data-repact="cancel" type="button">Cancel</button><button class="btn primary small" data-repact="save" type="button">Save repeated measure</button></div>
       <div class="grid g2"><div><label class="f">Name (outcome label)</label><input type="text" id="repName" value="${esc(repEdit.label)}" placeholder="e.g. Pain score"></div></div>
       <label class="f" style="margin-top:10px">Columns in time order — give each its timepoint label (this order is kept in tables and charts)</label>
       ${repEdit.cols.length > 1 ? `<div class="row" style="gap:4px;flex-wrap:wrap;align-items:center;margin:6px 0"><label class="check" style="margin:0"><input type="checkbox" id="repSelAll" ${repEdit.cols.every(c => (repEdit.sel || []).includes(c.col)) ? 'checked' : ''}><span>All</span></label>
@@ -35735,22 +35736,47 @@ if (typeof module !== 'undefined') module.exports = Sav;
     renderVariables();
     toast(`“${v.label}” ungrouped into ${v.cols.length} single variables`);
   }
-  // a variable dropped into a repeated measure: on its card, its row of the table, the open editor, or ＋ Create (a new measure)
-  function addToRepeated(vid, repId) { const cfg = state.cfg, v = cfg.variables.find(x => x.id === vid); if (!v) return;
-    if (v.kind === 'repeated') { toast('Drop a single variable (a repeated measure is already one)'); return; }
-    readUiIntoCfg(); readRepEditor(); const col = v.cols[0].col;
-    if (!(repEdit && (repId === undefined || repEdit.id === repId))) { if (repId) { const r = cfg.variables.find(x => x.id === repId); if (!r) return; repEdit = { id: r.id, label: r.label, cols: r.cols.map(c => ({ ...c })), keepCopy: false }; } else repEdit = { id: null, label: v.label, cols: [] }; }
-    if (repEdit.cols.some(c => c.col === col)) { toast(`“${v.label}” is already in this repeated measure`); renderRepeated(); return; }
-    const toks = tokens(col), tp = toks.find(t => TP_RE.test(t)); repEdit.cols.push({ col, tp: tp || ('T' + (repEdit.cols.length + 1)), label: tp ? tpLabel(tp) : 'T' + (repEdit.cols.length + 1) });
-    renderRepeated(); const ed = $('#repEditor'); if (ed) ed.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    toast(`“${v.label}” added to ${repEdit.label ? `“${repEdit.label}”` : 'a new repeated measure'} — check its timepoint label and position, then Save`); }
+  function pickPlace(title, places, def) { return new Promise(res => { let d = document.getElementById('placeDlg'); if (!d) { d = document.createElement('dialog'); d.id = 'placeDlg'; d.className = 'app-dlg'; document.body.append(d); }
+    d.innerHTML = `<form method="dialog" onsubmit="return false"><h3>${esc(title)}</h3><select id="placeSel" size="${Math.min(10, places.length)}" style="width:100%">${places.map((p, i) => `<option value="${i}" ${i === def ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>
+      <div class="row" style="justify-content:flex-end;gap:6px;margin-top:10px"><button class="btn ghost" type="button" data-pl="x">Cancel</button><button class="btn primary" type="button" data-pl="ok">Put it there</button></div></form>`;
+    const done = v => { d.close(); res(v); }; d.onclick = e => { const b = e.target.closest('[data-pl]'); if (b) done(b.dataset.pl === 'ok' ? +$('#placeSel').value : null); }; d.querySelector('#placeSel').ondblclick = () => done(+$('#placeSel').value); d.oncancel = () => res(null); d.showModal(); }); }
+  // variables dropped into a repeated measure (on its card, its row, the open editor, a table card, or ＋ Create): where in its timepoints is asked
+  async function addToRepeated(vids, repId) { const cfg = state.cfg, vs = [].concat(vids).map(id => cfg.variables.find(x => x.id === id)).filter(Boolean).filter(v => v.kind !== 'repeated'); if (!vs.length) { toast('Drop a single variable (a repeated measure is already one)'); return; }
+    readUiIntoCfg(); readRepEditor();
+    if (!(repEdit && (repId === undefined || repEdit.id === repId))) { if (repId) { const r = cfg.variables.find(x => x.id === repId); if (!r) return; repEdit = { id: r.id, label: r.label, cols: r.cols.map(c => ({ ...c })), keepCopy: false }; } else repEdit = { id: null, label: vs[0].label, cols: [] }; }
+    const add = vs.filter(v => !repEdit.cols.some(c => c.col === v.cols[0].col)); if (!add.length) { toast('Already in this repeated measure'); renderRepeated(); return; }
+    const items = add.map(v => { const col = v.cols[0].col, toks = tokens(col), tp = toks.find(t => TP_RE.test(t)); return { col, tp: tp || ('T' + (repEdit.cols.length + 1)), label: tp ? tpLabel(tp) : v.label }; });
+    let at = repEdit.cols.length;
+    if (repEdit.cols.length) { const L = repEdit.cols.map(c => c.label || tpText(c.tp)), places = ['At the start (before ' + L[0] + ')', ...L.map((l, i) => i < L.length - 1 ? `After ${l} (before ${L[i + 1]})` : `At the end (after ${l})`)];
+      const k = await pickPlace(`Where in “${repEdit.label || 'the repeated measure'}” should ${add.length > 1 ? `these ${add.length} columns` : `“${add[0].label}”`} go?`, places, places.length - 1); if (k === null) { renderRepeated(); return; } at = k; }
+    repEdit.cols.splice(at, 0, ...items); renderRepeated(); const ed = $('#repEditor'); if (ed) ed.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    toast(`${add.length > 1 ? `${add.length} columns` : `“${add[0].label}”`} added to ${repEdit.label ? `“${repEdit.label}”` : 'a new repeated measure'} — check the timepoint labels, then Save`); }
   { const card = $('#repCard'), target = e => e.target.closest && (e.target.closest('[data-repdrop]') || e.target.closest('#repEditor .gcard') || e.target.closest('#repCreate'));
     card.addEventListener('dragover', e => { if (!window.__varDrag) return; const t = target(e); if (!t) return; e.preventDefault(); document.querySelectorAll('.rep-dropto').forEach(x => x.classList.remove('rep-dropto')); t.classList.add('rep-dropto'); });
     card.addEventListener('dragleave', e => { const t = target(e); if (t && !t.contains(e.relatedTarget)) t.classList.remove('rep-dropto'); });
     card.addEventListener('drop', e => { const vid = window.__varDrag; if (!vid) return; const t = target(e); if (!t) return; e.preventDefault(); e.stopPropagation(); window.__varDrag = null; t.classList.remove('rep-dropto');
       addToRepeated(vid, t.id === 'repCreate' ? null : t.dataset.repdrop || undefined); }); }
+  // ✂ split a repeated measure: from a timepoint on, or the ticked timepoints, into a new measure (one column left: a single variable)
+  function splitRepeated(id) { const cfg = state.cfg, v = cfg.variables.find(x => x.id === id); if (!v || v.cols.length < 2) return; readUiIntoCfg(); const L = v.cols.map(c => c.label || tpText(c.tp));
+    let d = document.getElementById('repSplitDlg'); if (!d) { d = document.createElement('dialog'); d.id = 'repSplitDlg'; d.className = 'app-dlg'; document.body.append(d); }
+    d.innerHTML = `<form method="dialog" onsubmit="return false"><h3>✂ Split “${esc(v.label)}”</h3>
+      <label class="check"><input type="radio" name="rsHow" value="at" checked><span>Into two measures: the second starts at <select id="rsAt" style="width:auto">${L.slice(1).map((l, i) => `<option value="${i + 1}" ${i + 1 === Math.ceil(L.length / 2) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></span></label>
+      <label class="check"><input type="radio" name="rsHow" value="pick"><span>The ticked timepoints into a new measure:</span></label><div style="margin-left:28px;display:flex;flex-wrap:wrap;gap:2px 12px">${L.map((l, i) => `<label class="check" style="margin:0"><input type="checkbox" data-rsp="${i}"><span>${esc(l)}</span></label>`).join('')}</div>
+      <div class="grid g2" style="margin-top:8px"><div><label class="f">Name of the first</label><input type="text" id="rsN1" value="${esc(v.label)}"></div><div><label class="f">Name of the new one</label><input type="text" id="rsN2" value="${esc(v.label)} (2)"></div></div>
+      <p class="legend-note">A part with a single column becomes a single variable.</p>
+      <div class="row" style="justify-content:flex-end;gap:6px;margin-top:8px"><button class="btn ghost" type="button" data-rs="x">Cancel</button><button class="btn primary" type="button" data-rs="ok">Split</button></div></form>`;
+    d.onchange = e => { if (e.target.dataset.rsp !== undefined) d.querySelector('[name="rsHow"][value="pick"]').checked = true; };
+    d.onclick = e => { const b = e.target.closest('[data-rs]'); if (!b) return; if (b.dataset.rs === 'x') { d.close(); return; }
+      const how = d.querySelector('[name="rsHow"]:checked').value, take = how === 'at' ? v.cols.map((_, i) => i >= +$('#rsAt').value) : v.cols.map((_, i) => !!d.querySelector(`[data-rsp="${i}"]`).checked);
+      const A = v.cols.filter((_, i) => !take[i]), Bc = v.cols.filter((_, i) => take[i]); if (!A.length || !Bc.length) { toast('Each part needs at least one timepoint'); return; }
+      const h = state.data.headers, rows = state.data.rows, mk = (cols, label, keepId) => cols.length >= 2 ? { ...JSON.parse(JSON.stringify(v)), id: keepId ? v.id : 'rs' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), label, cols: cols.map(c => ({ ...c })), pos: Math.min(...cols.map(c => h.indexOf(c.col))) }
+        : { ...singleVariable(rows, cols[0].col, h.indexOf(cols[0].col), v.table || 'Other outcomes'), id: 'rs' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), label: `${label} ${cols[0].label || tpText(cols[0].tp)}`.trim() };
+      const n1 = mk(A, $('#rsN1').value.trim() || v.label, true), n2 = mk(Bc, $('#rsN2').value.trim() || v.label + ' (2)', false);
+      cfg.variables.splice(cfg.variables.indexOf(v), 1, n1, n2); cfg.variables.sort((a, b2) => (a.pos ?? 0) - (b2.pos ?? 0)); d.close(); repEdit = null; renderVariables(); toast(`“${v.label}” split: ${A.length} + ${Bc.length} timepoints`); };
+    d.showModal(); }
   $('#repCreate').onclick = () => { readUiIntoCfg(); repEdit = { id: null, label: '', cols: [] }; renderRepeated(); };
   $('#repCard').addEventListener('click', e => {
+    { const sp = e.target.closest('[data-repsplit]'); if (sp) { splitRepeated(sp.dataset.repsplit); return; } }
     const b = e.target.closest('[data-repedit],[data-repungroup],[data-repmove],[data-repdel],[data-repact],[data-repbulk]'); if (!b) return;
     readUiIntoCfg(); readRepEditor();
     if (b.dataset.repedit) { const v = state.cfg.variables.find(x => x.id === b.dataset.repedit); repEdit = { id: v.id, label: v.label, cols: v.cols.map(c => ({ ...c })), keepCopy: v.cols.some(c => state.cfg.variables.some(y => y.kind === 'single' && y.cols[0].col === c.col)) }; }
@@ -36206,7 +36232,8 @@ if (typeof module !== 'undefined') module.exports = Sav;
       let b = blocks.find(x => !x.rep && x.name === (v.table || '')); if (!b) blocks.push(b = { name: v.table || '', vars: [], pos: v.pos ?? 0 }); b.vars.push(v); });
     blocks.forEach(b => { if (b.vars) b.vars = b.vars.map((v, i) => [v, i]).sort((x, y) => (TB_RANK[x[0].role] ?? 3) - (TB_RANK[y[0].role] ?? 3) || x[1] - y[1]).map(x => x[0]); });
     blocks.sort((a, b) => a.pos - b.pos);
-    (cfg.emptyTables || []).filter(n => !blocks.some(b => !b.rep && b.name === n)).forEach(n => blocks.push({ name: n, vars: [], empty: true }));
+    (cfg.emptyTables || []).filter(n => !blocks.some(b => !b.rep && b.name === n)).forEach(n => { const nb = { name: n, vars: [], empty: true }, at = (cfg.emptyAt || {})[n]; let i = -1;
+      if (at === '^') i = 0; else if (at) { const j = blocks.findIndex(b => at === (b.rep ? 'r:' + b.v.id : 'n:' + b.name)); if (j >= 0) i = j + 1; } if (i < 0) blocks.push(nb); else blocks.splice(i, 0, nb); });
     // copies: a variable also shown in another table
     blocks.forEach(b => { if (!b.rep) b.copies = []; });
     cfg.variables.filter(v => v.include && v.kind !== 'repeated' && (v.alsoTables || []).length).forEach(v => v.alsoTables.forEach(t => { if (t === (v.table || '')) return; let b = blocks.find(x => !x.rep && x.name === t); if (!b) blocks.push(b = { name: t, vars: [], copies: [], empty: true }); b.copies.push(v); }));
@@ -36220,6 +36247,7 @@ if (typeof module !== 'undefined') module.exports = Sav;
     const rest = seq.filter(v => cfg.variables.includes(v)); slots.forEach((i, k) => { cfg.variables[i] = rest[k]; });
     cfg.variables.forEach((v, i) => { v.pos = i; });
     cfg.emptyTables = blocks.filter(b => !b.rep && !b.vars.length).map(b => b.name);
+    cfg.emptyAt = {}; blocks.forEach((b, i) => { if (!b.rep && !b.vars.length) cfg.emptyAt[b.name] = i ? (blocks[i - 1].rep ? 'r:' + blocks[i - 1].v.id : 'n:' + blocks[i - 1].name) : '^'; });
   }
   // more of a table's own settings: split columns, tests, decimals, a note on a variable
   function tbMorePanel(b) {
@@ -36328,11 +36356,11 @@ if (typeof module !== 'undefined') module.exports = Sav;
       return `<div class="tb-many">${grp('Not in the report', others.filter(v => !v.include))}${names.filter(n => n !== name).map(n => grp(`From ${n || '(no name)'}`, others.filter(v => v.include && (v.table || '') === n))).join('')}
         <div class="row" style="gap:6px;margin-top:6px"><button class="btn primary small" type="button" data-tbaddgo="move|${esc(name)}" ${nP ? '' : 'disabled'}>Move here (${nP})</button><button class="btn ghost small" type="button" data-tbaddgo="copy|${esc(name)}" ${nP ? '' : 'disabled'} title="Keep them in their own tables too — you are asked first">⧉ Also show here (${nP})</button><button class="btn ghost small" type="button" data-tbaddgo="close|${esc(name)}">Close</button></div></div>`; };
     box.innerHTML = `<div class="tb-board">${blocks.map((b, i) => { const mv = `<button class="btn ghost small" type="button" data-tbmove="${i}|-1" title="Earlier in the report" ${i ? '' : 'disabled'}>↑</button><button class="btn ghost small" type="button" data-tbmove="${i}|1" title="Later in the report" ${i < blocks.length - 1 ? '' : 'disabled'}>↓</button>`;
-      if (b.rep) return `<div class="tb-card tb-rep" data-tbrep="${esc(b.v.id)}" title="Drop a variable here to add it to this repeated measure"><div class="tb-head"><b>Table ${++tn}</b> <span class="tb-name">${esc(b.v.label)}</span> <span class="legend-note">repeated measure, ${b.v.cols.length} timepoints${b.v.split ? `, by timepoint in “${esc(b.v.splitTable || b.v.table || '')}”` : ' — its own table'}</span></div><div class="tb-tools">${mv}<span class="legend-note">Timepoints and their tests: step 3</span><input type="text" data-tbcut="${esc(b.v.id)}" value="${esc(b.v.cutoff || '')}" placeholder="responder cut-off, e.g. <= 3" title="Patients reaching it at the last timepoint, in a table of their own" style="width:190px;font-size:12px">${(() => { const R = blocks.filter(x => x.rep && x.v.id !== b.v.id), M3 = state.cfg.repMerge || [], with1 = M3.filter(p => p[0] === b.v.id || p[1] === b.v.id).map(p => p[0] === b.v.id ? p[1] : p[0]), lab = id => (state.cfg.variables.find(v => v.id === id) || {}).label || id;
+      if (b.rep) return `<div class="tb-card tb-rep" data-tbrep="${esc(b.v.id)}" title="Drop a variable here to add it to this repeated measure"><div class="tb-head"><b>Table ${++tn}</b> <span class="tb-name" data-tbrenrep="${esc(b.v.id)}" title="Click to rename this table (the name of the repeated measure)">${esc(b.v.label)} ✎</span><button class="btn ghost small" type="button" data-tbnewafter="r:${esc(b.v.id)}" title="A new table just after this one">＋ New</button> <span class="legend-note">repeated measure, ${b.v.cols.length} timepoints${b.v.split ? `, by timepoint in “${esc(b.v.splitTable || b.v.table || '')}”` : ' — its own table'}</span></div><div class="tb-tools">${mv}<span class="legend-note">Timepoints and their tests: step 3</span><input type="text" data-tbcut="${esc(b.v.id)}" value="${esc(b.v.cutoff || '')}" placeholder="responder cut-off, e.g. <= 3" title="Patients reaching it at the last timepoint, in a table of their own" style="width:190px;font-size:12px">${(() => { const R = blocks.filter(x => x.rep && x.v.id !== b.v.id), M3 = state.cfg.repMerge || [], with1 = M3.filter(p => p[0] === b.v.id || p[1] === b.v.id).map(p => p[0] === b.v.id ? p[1] : p[0]), lab = id => (state.cfg.variables.find(v => v.id === id) || {}).label || id;
           return R.length ? `<span class="legend-note">${with1.length ? `in one table with ${with1.map(lab).map(esc).join(', ')}` : ''}</span><select data-repmergewith="${esc(b.v.id)}" style="width:auto;font-size:12px" title="Two or more repeated measures in one table (the same columns), each under its own sub-heading"><option value="">⇲ Same table as…</option>${R.filter(x => !with1.includes(x.v.id)).map(x => `<option value="${esc(x.v.id)}">${esc(x.v.label)}</option>`).join('')}</select>${with1.length ? `<button class="btn ghost small" type="button" data-repunmerge="${esc(b.v.id)}" title="Its own table again">⇹ Own table</button>` : ''}` : ''; })()}</div></div>`;
       const rows = [...b.vars, ...(b.copies || [])].reduce((t, v) => t + tbRows(v), 0), m = M[b.name] || {}, own = TO[b.name] || {}, nm = esc(b.name), prevOn = (state.tbPrev || new Set()).has(b.name), setOn = (state.tbSet || new Set()).has(b.name), nOwn = Object.keys(own).length;
       const eff = x => own[x] !== undefined ? own[x] : O[x];
-      return `<div class="tb-card ${prevOn ? 'tb-wide' : ''}" data-tbname="${nm}"><div class="tb-head"><b>Table ${++tn}</b> <span class="tb-name" data-tbren="${nm}" title="Click to rename">${esc(b.name || '(no name)')} ✎</span> <span class="legend-note">${b.vars.length} variable${b.vars.length === 1 ? '' : 's'} · <span class="${rows > 25 ? 'tb-long' : ''}" title="${rows > 25 ? 'A long table: think of splitting it (select variables, then move them to a new table)' : 'Rows of the table'}">≈ ${rows} rows${rows > 25 ? ' ⚠' : ''}</span></span>${m.title || m.note ? ' <span class="chip" title="Own title or note">title/note</span>' : ''}${nOwn ? ` <span class="chip info" title="Options of its own">${nOwn} own option${nOwn > 1 ? 's' : ''}</span>` : ''}</div>
+      return `<div class="tb-card ${prevOn ? 'tb-wide' : ''}" data-tbname="${nm}"><div class="tb-head"><b>Table ${++tn}</b> <span class="tb-name" data-tbren="${nm}" title="Click to rename">${esc(b.name || '(no name)')} ✎</span><button class="btn ghost small" type="button" data-tbnewafter="n:${nm}" title="A new table just after this one">＋ New</button><button class="btn ghost small" type="button" data-tbaddm="${nm}" title="Choose several variables to move or show in this table">＋ Variables</button> <span class="legend-note">${b.vars.length} variable${b.vars.length === 1 ? '' : 's'} · <span class="${rows > 25 ? 'tb-long' : ''}" title="${rows > 25 ? 'A long table: think of splitting it (select variables, then move them to a new table)' : 'Rows of the table'}">≈ ${rows} rows${rows > 25 ? ' ⚠' : ''}</span></span>${m.title || m.note ? ' <span class="chip" title="Own title or note">title/note</span>' : ''}${nOwn ? ` <span class="chip info" title="Options of its own">${nOwn} own option${nOwn > 1 ? 's' : ''}</span>` : ''}</div>
         <div class="tb-tools">${mv}<button class="btn ghost small ${prevOn ? 'on' : ''}" type="button" data-tbprev="${nm}" title="Preview the table as in the report">👁 Preview</button><button class="btn ghost small ${setOn ? 'on' : ''}" type="button" data-tbset="${nm}" title="Title, note, columns and order of this table">⚙ Options</button>
           <select data-tbsort="${nm}" title="Order the variables of this table" style="width:auto;padding:1px 4px;font-size:12px"><option value="">⇅ Sort</option><option value="sheet">As in the sheet</option><option value="az">A → Z</option><option value="num">Numbers first</option><option value="cat">Categories first</option><option value="sig">Significant first</option></select>
           <button class="btn ghost small" type="button" data-tbdel="${nm}" title="Remove the table (its variables leave the report)">✕</button>
@@ -36424,7 +36452,7 @@ if (typeof module !== 'undefined') module.exports = Sav;
   $('#tablesBoard').addEventListener('dragstart', e => { const c = e.target.closest('[data-tvid]'); if (c) { tbDrag = c.dataset.tvid; e.dataTransfer.effectAllowed = 'move'; c.classList.add('dragging'); } });
   $('#tablesBoard').addEventListener('dragover', e => { const rc = e.target.closest('.tb-card[data-tbrep]'); if (rc && tbDrag) { e.preventDefault(); document.querySelectorAll('#tablesBoard .over').forEach(x => x.classList.remove('over')); rc.classList.add('over'); } });
   $('#tablesBoard').addEventListener('drop', e => { const rc = e.target.closest('.tb-card[data-tbrep]'); if (!rc || !tbDrag || !state.cfg) return; e.preventDefault(); e.stopPropagation(); rc.classList.remove('over');
-    const S = state.tbSel || new Set(), ids = S.has(tbDrag) && S.size > 1 ? [...S] : [tbDrag]; tbDrag = null; ids.forEach(id => addToRepeated(id, rc.dataset.tbrep)); state.tbSel = new Set();
+    const S = state.tbSel || new Set(), ids = S.has(tbDrag) && S.size > 1 ? [...S] : [tbDrag]; tbDrag = null; addToRepeated(ids, rc.dataset.tbrep); state.tbSel = new Set();
     const ed = $('#repEditor'); if (ed) ed.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, true);
   $('#tablesBoard').addEventListener('dragover', e => { const card = e.target.closest('.tb-card[data-tbname]'); if (!card || !tbDrag) return; e.preventDefault();
     document.querySelectorAll('#tablesBoard .over,#tablesBoard .dropto').forEach(x => x.classList.remove('over', 'dropto')); card.classList.add('over'); const c = e.target.closest('[data-tvid]'); if (c && c.dataset.tvid !== tbDrag) c.classList.add('dropto'); });
@@ -36472,6 +36500,7 @@ if (typeof module !== 'undefined') module.exports = Sav;
       readUiIntoCfg(); let n = 0; if (how === 'move') { tbMove(ids, name); n = ids.length; } else n = tbCopy(ids, name);
       if (n) { state.tbAddOpen = null; state.tbPick = new Set(); renderVariables(); toast(how === 'move' ? `${n} variable${n > 1 ? 's' : ''} moved to “${name}”` : `${n} variable${n > 1 ? 's' : ''} also shown in “${name}”`); } return; }
     const x = e.target.closest('[data-tbx]'); if (x && state.cfg) { readUiIntoCfg(); const v = state.cfg.variables.find(y => y.id === x.dataset.tbx); if (v) { v.include = !v.include; if (state.tbSel) state.tbSel.delete(v.id); renderVariables(); $('#tablesBox').open = true; toast(`${v.label}: ${v.include ? `back in “${v.table || '(no name)'}”` : 'left out of the report'}`); } return; }
+    const rr = e.target.closest('[data-tbrenrep]'); if (rr && state.cfg) { const v = state.cfg.variables.find(x => x.id === rr.dataset.tbrenrep); if (!v) return; const n = (prompt('Name of this repeated-measure table (the name of the measure):', v.label) || '').trim(); if (!n || n === v.label) return; readUiIntoCfg(); v.label = n; renderVariables(); toast(`Renamed “${n}”`); return; }
     const rn = e.target.closest('.tb-name[data-tbren]'); if (rn) { const fake = document.createElement('button'); fake.dataset.tbren = rn.dataset.tbren; return tbClick(fake); }
     const bb = e.target.closest('button'); if (bb && state.cfg) { const S = state.tbSel || new Set();
       if (bb.id === 'tbSelUp' || bb.id === 'tbSelDown') { readUiIntoCfg(); const dir = bb.id === 'tbSelUp' ? -1 : 1, blocks = tableModel(); blocks.forEach(b => { if (b.rep) return; const idx = b.vars.map((v, i) => S.has(v.id) ? i : -1).filter(i => i >= 0); (dir < 0 ? idx : idx.reverse()).forEach(i => { const j = i + dir; if (j < 0 || j >= b.vars.length || S.has(b.vars[j].id)) return; [b.vars[i], b.vars[j]] = [b.vars[j], b.vars[i]]; }); }); tableCommit(blocks); renderVariables(); $('#tablesBox').open = true; return; }
@@ -36496,7 +36525,11 @@ if (typeof module !== 'undefined') module.exports = Sav;
     if (d.tbdel !== undefined) { readUiIntoCfg(); const vs = cfg.variables.filter(v => v.include && v.kind !== 'repeated' && (v.table || '') === d.tbdel);
       if (vs.length && !confirm(`Remove “${d.tbdel}”? Its ${vs.length} variable${vs.length > 1 ? 's leave' : ' leaves'} the report (drag them back from “Not in the report”).`)) return;
       vs.forEach(v => { v.include = false; }); cfg.emptyTables = (cfg.emptyTables || []).filter(x => x !== d.tbdel); if (cfg.tableOpts) delete cfg.tableOpts[d.tbdel]; if (cfg.tableMeta) delete cfg.tableMeta[d.tbdel]; cfg.variables.forEach(v => { if (v.alsoTables) v.alsoTables = v.alsoTables.filter(t => t !== d.tbdel); }); renderVariables(); $('#tablesBox').open = true; return; }
-    if (b.id === 'tbNew') { const n = (prompt('Name of the new table:', 'Outcomes') || '').trim(); if (!n) return; if (tableModel().some(x => !x.rep && x.name === n)) { toast(`“${n}” exists already`); return; } readUiIntoCfg(); (cfg.emptyTables = cfg.emptyTables || []).push(n); renderVariables(); $('#tablesBox').open = true; toast(`Table “${n}” added — drag variables into it`); return; }
+    if (b.id === 'tbNew' || b.dataset.tbnewafter) { const n = (prompt('Name of the new table:', 'Outcomes') || '').trim(); if (!n) return; if (tableModel().some(x => !x.rep && x.name === n)) { toast(`“${n}” exists already`); return; } readUiIntoCfg();
+      const put = at => { (cfg.emptyTables = cfg.emptyTables || []).push(n); (cfg.emptyAt = cfg.emptyAt || {})[n] = at; renderVariables(); $('#tablesBox').open = true; toast(`Table “${n}” added — drag variables into it, or ＋ Variables`); };
+      if (b.dataset.tbnewafter) { put(b.dataset.tbnewafter); return; }
+      const bl = tableModel(), key = x => x.rep ? 'r:' + x.v.id : 'n:' + x.name, lab = x => x.rep ? x.v.label : (x.name || '(no name)');
+      pickPlace(`Where should “${n}” go?`, ['At the start', ...bl.map(x => `After “${lab(x)}”`)], bl.length).then(k => { if (k === null) return; put(k ? key(bl[k - 1]) : '^'); }); return; }
     if (b.dataset.tbauto) { readUiIntoCfg(); const how = b.dataset.tbauto; let n = 0;
       if (how === 'names') { $('#autoTables').click(); $('#tablesBox').open = true; return; }
       cfg.variables.forEach(v => { if (v.kind === 'repeated' || !v.include) return; let t = null;
@@ -49347,6 +49380,16 @@ html.r21-all .ux2-pane::before{content:attr(data-r21lab);flex-basis:100%;font-we
     const p2 = $('#p2'); if (p2 && !p2.dataset.r26m) { const kids = [...p2.children], pick = re => kids.find(c => re.test(((c.querySelector('h2, summary') || {}).textContent || '').trim().replace(/^[▸▾]\s*/, ''))), sg = pick(/^Subgroup analysis/), og = pick(/^Other groupings/);
       if (sg && og) { const nav = p2.querySelector(':scope > .nav'); [sg, og].forEach(c => nav ? p2.insertBefore(c, nav) : p2.appendChild(c)); p2.dataset.r26m = 1; } } }
   setInterval(folds, 1000); setTimeout(folds, 300);
+  // the filter, unfold / fold all and essential options only: on the line of the step's name, at its right
+  function stepBars() { for (let n = 2; n <= 11; n++) { const pnl = $('#p' + n); if (!pnl) continue; const bar = pnl.querySelector('.e-filter'); if (!bar) continue; const card = pnl.querySelector('.card'), h = card && card.querySelector(':scope > h2, :scope > div > h2');
+      if (!h || bar.parentElement === h) continue; h.style.display = 'flex'; h.style.alignItems = 'center'; h.style.flexWrap = 'wrap'; h.style.gap = '6px'; bar.style.margin = '0 0 0 auto'; bar.style.fontSize = '13px'; bar.style.fontWeight = '400'; h.appendChild(bar); } }
+  setInterval(stepBars, 1000); setTimeout(stepBars, 400);
+  // the data sheet: every row at once, without a scroll bar of its own (the default), or in a box with a scroll bar
+  function fullSheet() { const wrap = $('#preview') && $('#preview').closest('.tbl-wrap'), bar = $('.grid-bar'); if (!wrap || !bar) return; let on = true; try { on = localStorage.getItem('r26.full') !== '0'; } catch (e) { /* storage */ }
+    if (!$('#r26Full')) { const l = document.createElement('label'); l.className = 'check'; l.style.margin = '0'; l.title = 'Every row of the page shown at once (no scroll bar inside the table); untick for a box with its own scroll bar'; l.innerHTML = '<input type="checkbox" id="r26Full"><span>Whole sheet (no scroll bar)</span>'; const hm = $('#uxHeat'); (hm ? hm.closest('label') : bar.lastElementChild).after(l);
+      $('#r26Full').onchange = e => { try { localStorage.setItem('r26.full', e.target.checked ? '1' : '0'); } catch (er) { /* storage */ } fullSheet(); }; }
+    $('#r26Full').checked = on; wrap.style.maxHeight = on ? 'none' : '480px'; }
+  setInterval(fullSheet, 1500); setTimeout(fullSheet, 500);
   window.EasyR26 = { lmmHint, recent, guide: show, endGuide: end };
 })();
 </script>
