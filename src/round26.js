@@ -60,5 +60,14 @@
   setInterval(() => { const d = $('#demoBox'); if (d && d.parentElement && d.parentElement.lastElementChild !== d) d.parentElement.appendChild(d); }, 1000);
   // ⬇ Data-entry sheet just before ⚡ Make my report (step 1)
   setInterval(() => { const q = [...document.querySelectorAll('#ezQuickB, #r16Quick')].find(x => x.offsetParent) || $('#ezQuickB'), d = $('#btnEntryForm'); if (q && d && q.previousElementSibling !== d) { q.before(d); } }, 1500);
+  // folded by default (until opened): roles at a glance, Word document extras, subgroup analysis, other groupings; the last two at the end of step 2
+  const FOLD = /^\s*[▸▾]?\s*(🎭 Roles at a glance|Word document extras|Subgroup analysis|Other groupings)/;
+  function folds() { document.querySelectorAll('main .card[data-u15c]:not([data-r26f])').forEach(c => { const h = c.querySelector('h2, h3'); const t = h ? h.textContent.replace(/[▾▸☆★]/g, '').trim() : ''; if (!/^(Subgroup analysis|Other groupings)/.test(t)) return; c.dataset.r26f = 1; let kept = null; try { kept = localStorage.getItem('r26open|' + t); } catch (e) { /* storage */ }
+      if (!kept) { c.classList.add('u15-coll'); const b = c.querySelector('.u15-ct'); if (b) b.setAttribute('aria-expanded', 'false'); }
+      const b = c.querySelector('.u15-ct'); if (b) b.addEventListener('click', () => setTimeout(() => { try { if (c.classList.contains('u15-coll')) localStorage.removeItem('r26open|' + t); else localStorage.setItem('r26open|' + t, '1'); } catch (e) { /* storage */ } }, 0)); });
+    document.querySelectorAll('main details:not([data-r26f])').forEach(d => { const s = d.querySelector(':scope > summary'); if (!s || !FOLD.test(s.textContent)) return; d.dataset.r26f = 1; d.open = false; d.dataset.r21 = 'shut'; });
+    const p2 = $('#p2'); if (p2 && !p2.dataset.r26m) { const kids = [...p2.children], pick = re => kids.find(c => re.test(((c.querySelector('h2, summary') || {}).textContent || '').trim().replace(/^[▸▾]\s*/, ''))), sg = pick(/^Subgroup analysis/), og = pick(/^Other groupings/);
+      if (sg && og) { const nav = p2.querySelector(':scope > .nav'); [sg, og].forEach(c => nav ? p2.insertBefore(c, nav) : p2.appendChild(c)); p2.dataset.r26m = 1; } } }
+  setInterval(folds, 1000); setTimeout(folds, 300);
   window.EasyR26 = { lmmHint, recent, guide: show, endGuide: end };
 })();

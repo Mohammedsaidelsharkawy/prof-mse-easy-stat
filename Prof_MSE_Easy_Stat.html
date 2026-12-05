@@ -35344,7 +35344,7 @@ if (typeof module !== 'undefined') module.exports = Sav;
     const variables = [];
     headers.forEach((h, pos) => {
       if (h === groupCol || idCols.includes(h) || inRepeated.has(h)) return;
-      variables.push(singleVariable(rows, h, pos, pos < firstRepPos ? 'Demographic and baseline data' : 'Other outcomes', info[h]));
+      const sv = singleVariable(rows, h, pos, pos < firstRepPos ? 'Demographic and baseline data' : 'Other outcomes', info[h]); if (sv.type === 'categorical' && isComplication(h)) sv.table = 'Complications'; variables.push(sv);
     });
     repeated.forEach(r => variables.push({
       id: 'r' + r.cols[0].pos, kind: 'repeated', pos: r.cols[0].pos, cols: r.cols.map(c => ({ col: c.col, tp: c.tp })),
@@ -35467,6 +35467,9 @@ if (typeof module !== 'undefined') module.exports = Sav;
   // 3–5 whole numbers (e.g. VAS 1, 2, 3, a score 0–4): numbers by default (✨ Codes into words? offers categories); two codes or a named class (ASA, grade, stage …) stay categories
   const FEW_CAT = /\b(asa|nyha|ecog|who[\s_]*ps|performance[\s_]*status|killip|child|gold|mallampati|grade|class|stage|type|group|arm|sex|gender|code|category|level|site|cent(er|re)|status|race|ethnic|education|marital|smok)/i;
   const fewNum = (h, inf) => inf.numeric && inf.distinct.length >= 3 && inf.distinct.length <= 5 && inf.distinct.every(x => Number.isInteger(+x)) && !FEW_CAT.test(String(h));
+  // the usual complications (anaesthesia, regional blocks, surgery): a yes / no column with one of these names goes into a Complications table
+  const COMPL_RE = /\b(hypotension|bradycardia|tachycardia|sedation|over[\s_-]*sedation|nausea|vomiting|ponv|respiratory[\s_-]*depression|desaturation|hypoxa?emia|intravascular[\s_-]*injection|vascular[\s_-]*puncture|nerve[\s_-]*injury|paresthesia|paraesthesia|ha?ematoma|hoarseness|horner|phrenic|respiratory[\s_-]*compromise|diaphragm(atic)?[\s_-]*paresis|(upper[\s_-]*limb[\s_-]*)?motor[\s_-]*weakness|limb[\s_-]*weakness|local[\s_-]*ana?esthetic[\s_-]*systemic[\s_-]*toxicity|systemic[\s_-]*toxicity|pruritus|itching|urinary[\s_-]*retention|shivering|pneumothorax|block[\s_-]*related[\s_-]*complications?|complications?)\b/i;
+  const isComplication = h => { const s = String(h).replace(/_/g, ' ').trim(); return COMPL_RE.test(s) || /^l\.?a\.?s\.?t\.?$/i.test(s); };
   function singleVariable(rows, h, pos, table, inf = columnInfo(rows, h)) {
     const type = inf.numeric && (inf.distinct.length > 5 || fewNum(h, inf)) ? 'numeric' : 'categorical';
     return { id: 'v' + pos, kind: 'single', pos, cols: [{ col: h }], label: labelFrom(tokens(h)), type, dist: 'auto', table,
@@ -36325,7 +36328,7 @@ if (typeof module !== 'undefined') module.exports = Sav;
       return `<div class="tb-many">${grp('Not in the report', others.filter(v => !v.include))}${names.filter(n => n !== name).map(n => grp(`From ${n || '(no name)'}`, others.filter(v => v.include && (v.table || '') === n))).join('')}
         <div class="row" style="gap:6px;margin-top:6px"><button class="btn primary small" type="button" data-tbaddgo="move|${esc(name)}" ${nP ? '' : 'disabled'}>Move here (${nP})</button><button class="btn ghost small" type="button" data-tbaddgo="copy|${esc(name)}" ${nP ? '' : 'disabled'} title="Keep them in their own tables too — you are asked first">⧉ Also show here (${nP})</button><button class="btn ghost small" type="button" data-tbaddgo="close|${esc(name)}">Close</button></div></div>`; };
     box.innerHTML = `<div class="tb-board">${blocks.map((b, i) => { const mv = `<button class="btn ghost small" type="button" data-tbmove="${i}|-1" title="Earlier in the report" ${i ? '' : 'disabled'}>↑</button><button class="btn ghost small" type="button" data-tbmove="${i}|1" title="Later in the report" ${i < blocks.length - 1 ? '' : 'disabled'}>↓</button>`;
-      if (b.rep) return `<div class="tb-card tb-rep"><div class="tb-head"><b>Table ${++tn}</b> <span class="tb-name">${esc(b.v.label)}</span> <span class="legend-note">repeated measure, ${b.v.cols.length} timepoints${b.v.split ? `, by timepoint in “${esc(b.v.splitTable || b.v.table || '')}”` : ' — its own table'}</span></div><div class="tb-tools">${mv}<span class="legend-note">Timepoints and their tests: step 3</span><input type="text" data-tbcut="${esc(b.v.id)}" value="${esc(b.v.cutoff || '')}" placeholder="responder cut-off, e.g. <= 3" title="Patients reaching it at the last timepoint, in a table of their own" style="width:190px;font-size:12px">${(() => { const R = blocks.filter(x => x.rep && x.v.id !== b.v.id), M3 = state.cfg.repMerge || [], with1 = M3.filter(p => p[0] === b.v.id || p[1] === b.v.id).map(p => p[0] === b.v.id ? p[1] : p[0]), lab = id => (state.cfg.variables.find(v => v.id === id) || {}).label || id;
+      if (b.rep) return `<div class="tb-card tb-rep" data-tbrep="${esc(b.v.id)}" title="Drop a variable here to add it to this repeated measure"><div class="tb-head"><b>Table ${++tn}</b> <span class="tb-name">${esc(b.v.label)}</span> <span class="legend-note">repeated measure, ${b.v.cols.length} timepoints${b.v.split ? `, by timepoint in “${esc(b.v.splitTable || b.v.table || '')}”` : ' — its own table'}</span></div><div class="tb-tools">${mv}<span class="legend-note">Timepoints and their tests: step 3</span><input type="text" data-tbcut="${esc(b.v.id)}" value="${esc(b.v.cutoff || '')}" placeholder="responder cut-off, e.g. <= 3" title="Patients reaching it at the last timepoint, in a table of their own" style="width:190px;font-size:12px">${(() => { const R = blocks.filter(x => x.rep && x.v.id !== b.v.id), M3 = state.cfg.repMerge || [], with1 = M3.filter(p => p[0] === b.v.id || p[1] === b.v.id).map(p => p[0] === b.v.id ? p[1] : p[0]), lab = id => (state.cfg.variables.find(v => v.id === id) || {}).label || id;
           return R.length ? `<span class="legend-note">${with1.length ? `in one table with ${with1.map(lab).map(esc).join(', ')}` : ''}</span><select data-repmergewith="${esc(b.v.id)}" style="width:auto;font-size:12px" title="Two or more repeated measures in one table (the same columns), each under its own sub-heading"><option value="">⇲ Same table as…</option>${R.filter(x => !with1.includes(x.v.id)).map(x => `<option value="${esc(x.v.id)}">${esc(x.v.label)}</option>`).join('')}</select>${with1.length ? `<button class="btn ghost small" type="button" data-repunmerge="${esc(b.v.id)}" title="Its own table again">⇹ Own table</button>` : ''}` : ''; })()}</div></div>`;
       const rows = [...b.vars, ...(b.copies || [])].reduce((t, v) => t + tbRows(v), 0), m = M[b.name] || {}, own = TO[b.name] || {}, nm = esc(b.name), prevOn = (state.tbPrev || new Set()).has(b.name), setOn = (state.tbSet || new Set()).has(b.name), nOwn = Object.keys(own).length;
       const eff = x => own[x] !== undefined ? own[x] : O[x];
@@ -36419,6 +36422,10 @@ if (typeof module !== 'undefined') module.exports = Sav;
   }
   let tbDrag = null;
   $('#tablesBoard').addEventListener('dragstart', e => { const c = e.target.closest('[data-tvid]'); if (c) { tbDrag = c.dataset.tvid; e.dataTransfer.effectAllowed = 'move'; c.classList.add('dragging'); } });
+  $('#tablesBoard').addEventListener('dragover', e => { const rc = e.target.closest('.tb-card[data-tbrep]'); if (rc && tbDrag) { e.preventDefault(); document.querySelectorAll('#tablesBoard .over').forEach(x => x.classList.remove('over')); rc.classList.add('over'); } });
+  $('#tablesBoard').addEventListener('drop', e => { const rc = e.target.closest('.tb-card[data-tbrep]'); if (!rc || !tbDrag || !state.cfg) return; e.preventDefault(); e.stopPropagation(); rc.classList.remove('over');
+    const S = state.tbSel || new Set(), ids = S.has(tbDrag) && S.size > 1 ? [...S] : [tbDrag]; tbDrag = null; ids.forEach(id => addToRepeated(id, rc.dataset.tbrep)); state.tbSel = new Set();
+    const ed = $('#repEditor'); if (ed) ed.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, true);
   $('#tablesBoard').addEventListener('dragover', e => { const card = e.target.closest('.tb-card[data-tbname]'); if (!card || !tbDrag) return; e.preventDefault();
     document.querySelectorAll('#tablesBoard .over,#tablesBoard .dropto').forEach(x => x.classList.remove('over', 'dropto')); card.classList.add('over'); const c = e.target.closest('[data-tvid]'); if (c && c.dataset.tvid !== tbDrag) c.classList.add('dropto'); });
   $('#tablesBoard').addEventListener('drop', e => { const card = e.target.closest('.tb-card[data-tbname]'); if (!card || !tbDrag || !state.cfg) return; e.preventDefault(); readUiIntoCfg();
@@ -49331,6 +49338,15 @@ html.r21-all .ux2-pane::before{content:attr(data-r21lab);flex-basis:100%;font-we
   setInterval(() => { const d = $('#demoBox'); if (d && d.parentElement && d.parentElement.lastElementChild !== d) d.parentElement.appendChild(d); }, 1000);
   // ⬇ Data-entry sheet just before ⚡ Make my report (step 1)
   setInterval(() => { const q = [...document.querySelectorAll('#ezQuickB, #r16Quick')].find(x => x.offsetParent) || $('#ezQuickB'), d = $('#btnEntryForm'); if (q && d && q.previousElementSibling !== d) { q.before(d); } }, 1500);
+  // folded by default (until opened): roles at a glance, Word document extras, subgroup analysis, other groupings; the last two at the end of step 2
+  const FOLD = /^\s*[▸▾]?\s*(🎭 Roles at a glance|Word document extras|Subgroup analysis|Other groupings)/;
+  function folds() { document.querySelectorAll('main .card[data-u15c]:not([data-r26f])').forEach(c => { const h = c.querySelector('h2, h3'); const t = h ? h.textContent.replace(/[▾▸☆★]/g, '').trim() : ''; if (!/^(Subgroup analysis|Other groupings)/.test(t)) return; c.dataset.r26f = 1; let kept = null; try { kept = localStorage.getItem('r26open|' + t); } catch (e) { /* storage */ }
+      if (!kept) { c.classList.add('u15-coll'); const b = c.querySelector('.u15-ct'); if (b) b.setAttribute('aria-expanded', 'false'); }
+      const b = c.querySelector('.u15-ct'); if (b) b.addEventListener('click', () => setTimeout(() => { try { if (c.classList.contains('u15-coll')) localStorage.removeItem('r26open|' + t); else localStorage.setItem('r26open|' + t, '1'); } catch (e) { /* storage */ } }, 0)); });
+    document.querySelectorAll('main details:not([data-r26f])').forEach(d => { const s = d.querySelector(':scope > summary'); if (!s || !FOLD.test(s.textContent)) return; d.dataset.r26f = 1; d.open = false; d.dataset.r21 = 'shut'; });
+    const p2 = $('#p2'); if (p2 && !p2.dataset.r26m) { const kids = [...p2.children], pick = re => kids.find(c => re.test(((c.querySelector('h2, summary') || {}).textContent || '').trim().replace(/^[▸▾]\s*/, ''))), sg = pick(/^Subgroup analysis/), og = pick(/^Other groupings/);
+      if (sg && og) { const nav = p2.querySelector(':scope > .nav'); [sg, og].forEach(c => nav ? p2.insertBefore(c, nav) : p2.appendChild(c)); p2.dataset.r26m = 1; } } }
+  setInterval(folds, 1000); setTimeout(folds, 300);
   window.EasyR26 = { lmmHint, recent, guide: show, endGuide: end };
 })();
 </script>
