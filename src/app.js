@@ -367,6 +367,9 @@
       const wmax = Math.max(...aoa.slice(0, 30).map(filled));
       hdr.row = 1 + Math.max(0, aoa.slice(0, 20).findIndex(r => filled(r) >= Math.max(2, 0.6 * wmax)));
       hdr.two = (ws['!merges'] || []).some(m => m.s.r === r0.r + lead + hdr.row - 1 && m.e.c > m.s.c && m.e.r === m.s.r) && !!aoa[hdr.row];
+      if (!hdr.two && aoa[hdr.row] && aoa[hdr.row + 1]) { const T = aoa[hdr.row - 1] || [], Sb = aoa[hdr.row], Dn = aoa[hdr.row + 1], txt = v => v !== null && v !== undefined && String(v).trim() !== '' && !isFinite(+String(v).trim().replace(',', '.')) || /^\s*\d+\s*(h|hr|min|d|day|w|wk|m|mo)?\s*$/i.test(String(v ?? ''));
+        let under = 0; for (let i = 1; i < Sb.length; i++) { const top = String(T[i] ?? '').trim(), sub = String(Sb[i] ?? '').trim(); if (!top && sub && T.slice(0, i).some(x => String(x ?? '').trim())) under++; }
+        const subTxt = Sb.filter(txt).length, dataNum = Dn.filter(v => v !== null && v !== '' && isFinite(+v)).length; if (under >= 2 && subTxt >= 2 && dataNum >= 2) hdr.two = true; }
       hdr.auto = false;
       if (hdr.row > 1 || hdr.two) setTimeout(() => toast(`Column names found in row ${hdr.row}${hdr.two ? ` and ${hdr.row + 1} (two header rows)` : ''} — change it in “Prepare the data” if needed`), 600);
     }
@@ -380,6 +383,8 @@
       // a title merged across several columns names each of them (from the sheet's merged cells)
       const top = [...names];
       (ws['!merges'] || []).forEach(m => { if (m.s.r === r0.r + lead + hr) for (let c = m.s.c + 1; c <= m.e.c; c++) if (!top[c - r0.c]) top[c - r0.c] = top[m.s.c - r0.c]; });
+      // no merged cells: a name carried over the blank cells to its right that have a sub-name (HR over Baseline, 15, 30)
+      if (!(ws['!merges'] || []).some(m => m.s.r === r0.r + lead + hr)) for (let i = 1; i < top.length; i++) if (!top[i] && cell(aoa[hr + 1][i]) && top[i - 1]) top[i] = top[i - 1];
       names = names.map((_, i) => { const a = top[i], b = cell(aoa[hr + 1][i]); return a && b && a !== b ? `${a}_${b}` : a || b; });
     }
     const seen = {};
@@ -427,10 +432,38 @@
     const yn = d.headers.filter(h => !used.has(h)).filter(h => { const v = dv(h).map(x => AR_DIG(x).toLowerCase()); return v.length >= 1 && v.length <= 2 && v.every(x => /^(0|1|y|n)$/.test(x)) && (v.some(x => /^[01]$/.test(x)) ? v.every(x => /^[01]$/.test(x)) : true); });
     const few = cfg.variables.filter(v => v.type === 'numeric' && v.cols.length && (() => { const u = new Set(v.cols.flatMap(c => dv(c.col))); return u.size >= 2 && u.size <= 5 && [...u].every(x => /^-?\d+$/.test(AR_DIG(x))); })());
     if (few.length) out.push({ key: 'few', cols: few.map(v => v.id), labels: few.map(v => v.label), map: null, off: true, text: `Few whole-number values — kept as numbers (mean, median); tick to treat as categories (n, %) instead` });
+    const raw = h => d.rows.map(r => r[h]).filter(x => x !== null && x !== undefined && String(x).trim() !== ''), med = a => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : NaN; }, f2 = x => +(+x).toFixed(2);
+    const free = d.headers.filter(h => !used.has(h) && !yn.includes(h));
+    // 8. numbers written as text: 12,5 · ≥ 60 · < 0.01 (half the limit) · 3 days
+    free.forEach(h => { const v = raw(h), sv = v.filter(x => typeof x === 'string'); if (!sv.length) return; const m = {}; let ok = 0;
+      v.forEach(x => { if (typeof x === 'number') { ok++; return; } const s0 = AR_DIG(String(x).trim()); let y = null, k;
+        if (/^[-+]?\d+(\.\d+)?$/.test(s0)) y = +s0; else if (/^[-+]?\d+,\d+$/.test(s0)) y = +s0.replace(',', '.'); else if ((k = /^(≥|>=|=>|>|≤|<=|=<|<)\s*([-+]?\d+(?:[.,]\d+)?)$/.exec(s0))) { const n = +k[2].replace(',', '.'); y = /</.test(k[1]) || k[1] === '≤' ? (k[1] === '<' ? n / 2 : n) : n; }
+        else if ((k = /^([-+]?\d+(?:[.,]\d+)?)\s*([a-zµ%°/][a-zµ%°/\s.]*)$/i.exec(s0)) && k[2].length <= 12) y = +k[1].replace(',', '.');
+        if (y !== null && isFinite(y)) { ok++; if (String(x).trim() !== String(y)) m[String(x).trim()] = y; } });
+      if (Object.keys(m).length && ok >= 0.8 * v.length) { const ex = Object.entries(m).slice(0, 3).map(([a, b]) => `“${a}” → ${b}`).join(', '); out.push({ key: 'num', cols: [h], map: m, text: `“${h}”: ${Object.keys(m).length} value${Object.keys(m).length > 1 ? 's' : ''} written as text → numbers (${ex}${/</.test(Object.keys(m).join('')) ? '; “< x” as half the limit' : ''})` }); used.add(h); } });
+    // 7. units mixed in a column, and impossible values
+    const UN = [[/height|^ht\b|\bht_/i, (x, M) => M > 100 && x >= 1 && x <= 2.5 ? [f2(x * 100), 'metres → cm'] : M > 140 && x >= 48 && x <= 84 ? [f2(x * 2.54), 'inches → cm'] : null],
+      [/weight|^wt\b|\bwt_|body[\s_]*mass(?!\s*index)/i, (x, M) => M > 25 && x > 1.7 * M && x / 2.2046 > 0.6 * M && x / 2.2046 < 1.6 * M ? [f2(x / 2.2046), 'lb → kg'] : null],
+      [/temp/i, (x, M) => M < 45 && x >= 90 && x <= 110 ? [f2((x - 32) * 5 / 9), '°F → °C'] : null],
+      [/glucose|\bfbs\b|\brbs\b|\bfbg\b|\bfpg\b|blood[\s_]*sugar/i, (x, M) => M > 50 && x < 30 ? [f2(x * 18.016), 'mmol/L → mg/dL'] : M < 30 && x > 50 ? [f2(x / 18.016), 'mg/dL → mmol/L'] : null],
+      [/creatinine|\bcreat\b|\bscr\b/i, (x, M) => M < 15 && x > 30 ? [f2(x / 88.42), 'µmol/L → mg/dL'] : M > 30 && x < 15 ? [f2(x * 88.42), 'mg/dL → µmol/L'] : null]];
+    const IMP = [[/^age\b|\bage$|age[\s_(]/i, 0, 120], [/heart[\s_]*rate|\bhr\b|\bhr_|pulse/i, 20, 250], [/\bsbp\b|systolic/i, 40, 300], [/\bdbp\b|diastolic/i, 20, 200], [/spo2|sao2|saturation/i, 50, 100], [/\bbmi\b|body[\s_]*mass[\s_]*index/i, 10, 80], [/temp/i, 30, 45], [/\brr\b|resp(iratory)?[\s_]*rate/i, 4, 70], [/height|^ht\b/i, 40, 230], [/weight|^wt\b/i, 1, 350]];
+    d.headers.filter(h => !used.has(h) && !(cfg.idCols || []).includes(h) && h !== cfg.groupCol).forEach(h => { const v = raw(h).filter(x => typeof x === 'number'); if (v.length < 3) return; const M = med(v), m = {}, why = new Set();
+      const un = UN.find(([re]) => re.test(h)); if (un) v.forEach(x => { const r = un[1](x, M); if (r) { m[String(x)] = r[0]; why.add(r[1]); } });
+      const im = IMP.find(([re]) => re.test(h)); if (im) v.forEach(x => { const y = m[String(x)] ?? x; if (y < im[1] || y > im[2]) { m[String(x)] = null; why.add(`impossible (outside ${im[1]}–${im[2]}) → empty`); } });
+      if (Object.keys(m).length) out.push({ key: 'unit', cols: [h], map: m, text: `“${h}”: ${[...why].join('; ')} — ${Object.entries(m).slice(0, 4).map(([a, b]) => `${a} → ${b === null ? 'empty' : b}`).join(', ')}${Object.keys(m).length > 4 ? ' …' : ''}` }); });
+    // 9. the same category written in several ways (HTN, htn, Hypertension, Hypertention)
+    const SYN = { htn: 'hypertension', ht: 'hypertension', hypertensive: 'hypertension', dm: 'diabetes', t2dm: 'diabetes', t2d: 'diabetes', diabetic: 'diabetes', diabetesmellitus: 'diabetes', ihd: 'ischemicheartdisease', ischaemicheartdisease: 'ischemicheartdisease', cad: 'coronaryarterydisease', ckd: 'chronickidneydisease', copd: 'chronicobstructivepulmonarydisease', ba: 'asthma', bronchialasthma: 'asthma', af: 'atrialfibrillation', mi: 'myocardialinfarction', cva: 'stroke', y: 'yes', n: 'no', nil: 'none', nothing: 'none', no: 'no', yes: 'yes' };
+    const lev = (a, b) => { if (Math.abs(a.length - b.length) > 1) return 9; const D = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]); for (let j = 1; j <= b.length; j++) D[0][j] = j; for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) D[i][j] = Math.min(D[i - 1][j] + 1, D[i][j - 1] + 1, D[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return D[a.length][b.length]; };
+    d.headers.filter(h => !used.has(h) && !(cfg.idCols || []).includes(h)).forEach(h => { const v = raw(h); if (v.some(x => typeof x === 'number')) return; const cnt = {}; v.forEach(x => { const s0 = String(x).trim(); cnt[s0] = (cnt[s0] || 0) + 1; }); const lv = Object.keys(cnt); if (lv.length < 2 || lv.length > 40) return;
+      const keyOf = s0 => { const k = s0.toLowerCase().replace(/[^a-z0-9؀-ۿ]+/g, ''); return SYN[k] || k; }, groups = {}; lv.forEach(s0 => { const k = keyOf(s0); (groups[k] = groups[k] || []).push(s0); });
+      const ks = Object.keys(groups); ks.forEach((a, i) => ks.slice(i + 1).forEach(b => { if (!groups[a] || !groups[b] || a.length < 5 || b.length < 5 || lev(a, b) > 1) return; groups[a].push(...groups[b]); delete groups[b]; }));
+      const m = {}, show = []; Object.values(groups).filter(g => g.length > 1).forEach(g => { const best = [...g].sort((x, y) => cnt[y] - cnt[x] || y.length - x.length)[0]; g.forEach(x => { if (x !== best) m[x] = best; }); show.push(`${g.join(', ')} → ${best}`); });
+      if (show.length) { out.push({ key: 'cat', cols: [h], map: m, text: `“${h}”: the same category written differently — ${show.slice(0, 3).join('; ')}${show.length > 3 ? ' …' : ''}` }); used.add(h); } });
     if (yn.length) out.push({ key: 'yn', cols: yn, map: null, text: `${yn.length} yes / no column${yn.length > 1 ? 's' : ''} (1 or Y → Yes, 0 or N → No): ${yn.slice(0, 8).join(', ')}${yn.length > 8 ? ' …' : ''}` });
     return out; }
   function offerFixes() { const L = fixSuggestions(); if (!L.length) return; let dlg = document.getElementById('fixDlg'); if (!dlg) { dlg = document.createElement('dialog'); dlg.id = 'fixDlg'; dlg.className = 'app-dlg'; document.body.append(dlg); }
-    dlg.innerHTML = `<form method="dialog" onsubmit="return false"><h3>✨ Codes into words?</h3><p class="legend-note" style="margin-top:0">These columns hold codes. Tick what to change (the sheet keeps the change; Undo brings the codes back).</p>
+    dlg.innerHTML = `<form method="dialog" onsubmit="return false"><h3>✨ Tidy the data?</h3><p class="legend-note" style="margin-top:0">Codes into words, numbers written as text, units mixed in a column, impossible values, the same category written differently. Tick what to change (the sheet keeps the change; Undo brings the values back).</p>
       ${L.map((x, i) => `<label class="check" style="align-items:flex-start;margin:6px 0"><input type="checkbox" data-fix="${i}" ${x.off ? '' : 'checked'}><span>${esc(x.text)}</span></label>${x.key === 'yn' || x.key === 'few' ? `<div style="margin:0 0 6px 28px;display:flex;flex-wrap:wrap;gap:2px 12px">${x.cols.map((c, j) => `<label class="check" style="margin:0"><input type="checkbox" data-fixcol="${i}|${esc(c)}" ${x.off ? '' : 'checked'}><span class="${x.key === 'few' ? '' : 'mono'}">${esc(x.key === 'few' ? x.labels[j] : c)}</span></label>`).join('')}</div>` : ''}`).join('')}
       <div class="row" style="justify-content:flex-end;gap:6px;margin-top:10px"><button class="btn ghost" type="button" data-fixgo="no">Keep the codes</button><button class="btn primary" type="button" data-fixgo="yes">Change the ticked ones</button></div></form>`;
     dlg.onchange = e => { const t = e.target; if (t.dataset.fixcol) { const i = t.dataset.fixcol.split('|')[0], all = [...dlg.querySelectorAll(`[data-fixcol^="${i}|"]`)]; dlg.querySelector(`[data-fix="${i}"]`).checked = all.some(q => q.checked); } else if (t.dataset.fix !== undefined) dlg.querySelectorAll(`[data-fixcol^="${t.dataset.fix}|"]`).forEach(q => { q.checked = t.checked; }); };
@@ -442,7 +475,7 @@
           state.data.rows.forEach(r => cols.forEach(c => { const v = r[c]; if (v === null || v === undefined || String(v).trim() === '') return; const s0 = String(v).trim(); let to = x.map ? x.map[s0] : (/^(1|y)$/i.test(AR_DIG(s0)) ? 'Yes' : /^(0|n)$/i.test(AR_DIG(s0)) ? 'No' : undefined); if (to !== undefined && to !== v) { r[c] = to; n++; } })); });
         state.cfg = detect(state.data); }, 'Codes into words');
       fewVars.forEach(cols => { const v = state.cfg.variables.find(y => y.cols.some(c => cols.includes(c.col))); if (!v) return; v.type = 'categorical'; v.levels = defaultLevels([...new Set(v.cols.flatMap(c => state.data.rows.map(r => r[c.col]).filter(x => x !== null && x !== undefined && String(x).trim() !== '')))]); n++; });
-      dlg.close(); renderStepper(); if (fewVars.length) renderVariables(); toast(`${picks.length ? `Values changed into words (${picks.map(x => ({ group: 'groups', sex: 'sex', asa: 'ASA', yn: 'yes / no' })[x.key]).join(', ')}) — Undo brings the codes back` : ''}${fewVars.length ? `${picks.length ? '; ' : ''}${fewVars.length} variable${fewVars.length > 1 ? 's' : ''} as categories` : ''}`); };
+      dlg.close(); renderStepper(); if (fewVars.length) renderVariables(); toast(`${picks.length ? `Data tidied (${[...new Set(picks.map(x => ({ group: 'groups', sex: 'sex', asa: 'ASA', yn: 'yes / no', num: 'text into numbers', unit: 'units and impossible values', cat: 'categories' })[x.key]))].join(', ')}) — Undo brings the old values back` : ''}${fewVars.length ? `${picks.length ? '; ' : ''}${fewVars.length} variable${fewVars.length > 1 ? 's' : ''} as categories` : ''}`); };
     dlg.showModal(); }
 
   /* ---------- reload or watch the data file: the setup is kept and the changes since the last reading are listed ---------- */
