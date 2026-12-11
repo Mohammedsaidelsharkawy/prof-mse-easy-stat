@@ -3074,6 +3074,30 @@ const Analysis = (() => {
     }
     // missing values of one column among the analysed patients
     const missingIn = (col, numeric) => byGroup.flat().filter(r => numeric ? !isFinite(toNum(r[col])) : toCat(r[col]) === null).length;
+    // automatic analysis of a numeric repeated measure compared between groups: each extra part is chosen from the measure's own data
+    // (groups, timepoints, normality, missing visits, study type); a part set by hand on the measure (v.rmPlan) wins, then a part ticked for every measure
+    function repPlan(v, tps, param, r0) {
+      const T = tps.length, auto = opts.rmAuto !== false, own = v.rmPlan || {}, plan = [], out = {};
+      const nRows = byGroup.reduce((a, rs) => a + rs.length, 0), miss = byGroup.reduce((a, rs) => a + rs.reduce((b, r) => b + v.cols.filter(c => !isFinite(toNum(r[c.col]))).length, 0), 0);
+      const mShare = nRows && T ? miss / (nRows * T) : 0, mPct = Math.round(mShare * 1000) / 10, rct = cfg._rct !== undefined ? !!cfg._rct : ((cfg.study || {}).type || '') === 'rct' || ['consort', 'crossover', 'cluster', 'factorial'].includes((cfg.consort || {}).type);
+      const add = (key, label, glob, autoVal, why, offWhy) => {
+        const o = own[key], none = key === 'change' ? 'none' : false; let val, src, by;
+        if (o !== undefined && o !== '' && o !== 'auto') { val = o === 'off' || o === 'none' ? none : key === 'change' ? o : true; src = 'set by hand for this measure'; by = 'hand'; }
+        else if (glob && glob !== 'none') { val = glob; src = 'ticked for every repeated measure below'; by = 'all'; }
+        else if (auto && autoVal) { val = autoVal; src = why; by = 'auto'; }
+        else { val = none; src = auto ? offWhy : 'automatic choice is off'; by = 'auto'; }
+        out[key] = val; plan.push({ key, label, on: !!val && val !== 'none', value: val, why: src, by });
+      };
+      plan.push({ key: 'main', label: param ? 'Mixed ANOVA (group × time) with t-test / ANOVA at each timepoint and repeated-measures ANOVA over time' : 'Mann-Whitney / Kruskal-Wallis at each timepoint and Friedman test over time',
+        on: true, why: param ? 'the values are close to normal' : 'the values are not normally distributed', by: 'auto' });
+      add('change', `Change from ${tps[r0]}`, opts.rmChange, k > 1 && T > 1 ? 'abs' : '', `compares how much each group changed from ${lowerFirst(tps[r0])}`, 'needs two groups and two timepoints');
+      add('lmm', 'Linear mixed model', opts.rmLmm, k > 1 && T > 1 && mShare >= 0.05, `${mPct}% of the measurements are missing, so a mixed model uses every available value`, `only ${mPct}% of the measurements are missing; the mixed ANOVA of the complete patients is enough`);
+      add('ancova', `ANCOVA adjusted for ${tps[r0]}`, opts.rmAncova, k > 1 && T > 1 && rct && param, `randomised trial: later values are compared after adjusting for ${lowerFirst(tps[r0])}`, !rct ? 'used in randomised trials (type of the study in step 1)' : !param ? 'the values are not normally distributed' : 'needs two groups and two timepoints');
+      add('auc', 'Area under the curve', opts.rmAuc, k > 1 && T >= 3, `${T} timepoints: the whole course summarised in one number per patient`, 'needs three or more timepoints');
+      add('trend', 'Linear trend over time', opts.rmTrend, T >= 4, `${T} timepoints: tests a steady rise or fall in each group`, 'needs four or more timepoints');
+      out.plan = { items: plan, missing: mPct, param, rct, auto };
+      return out;
+    }
 
     // table headings: a group can be given its own heading for the tables (e.g. "Group A (PRP)")
     const TH = cfg.tableHeads || {}, headName = (g, i) => (TH[groups[i]] || '').trim() || g;
@@ -3328,23 +3352,26 @@ const Analysis = (() => {
         };
         // the reference of the change: the outcome's own reference timepoint (step 3), else the first
         const r0 = Math.min(tps.length - 1, Math.max(0, +(v.refTp || 0) || 0));
-        if ((opts.rmChange === 'abs' || opts.rmChange === 'pct') && k > 1 && tps.length > 1) {
-          const pct = opts.rmChange === 'pct';
+        // the analysis of this repeated measure, chosen from its own data (step 4, "Analysis of each repeated measure");
+        // each part can also be set by hand for this measure (v.rmPlan) or ticked for every measure in step 4
+        const po = repPlan(v, tps, param, r0);
+        if ((po.change === 'abs' || po.change === 'pct') && k > 1 && tps.length > 1) {
+          const pct = po.change === 'pct';
           for (let t = 0; t < tps.length; t++) {
             if (t === r0) continue;
             const gv = byGroup.map(rs => rs.map(r => [toNum(r[v.cols[r0].col]), toNum(r[v.cols[t].col])]).filter(([a, b]) => isFinite(a) && isFinite(b) && (!pct || a !== 0)).map(([a, b]) => pct ? (b - a) / Math.abs(a) * 100 : b - a));
             if (gv.some(x => x.length < 2)) continue;
             const r = analyzeNumeric(gv, v.dist, used, opts);
-            extraRes.push({ kind: 'change', t, r }); trows.push(extraRow(`${pct ? '% change' : 'Change'} ${tps[t]} − ${tps[r0]}`, r));
+            extraRes.push({ kind: 'change', t, r }); used.add(pct ? 'rmChangePct' : 'rmChange'); trows.push(extraRow(`${pct ? '% change' : 'Change'} ${tps[t]} − ${tps[r0]}`, r));
           }
           extraNote.push(pct ? `% change: (later − ${tps[r0]}) / ${tps[r0]} × 100 in patients with both values` : `Change: value − ${tps[r0]} in patients with both values`);
         }
-        if (opts.rmAuc && k > 1 && tps.length > 1) {
+        if (po.auc && k > 1 && tps.length > 1) {
           // area under the curve over the timepoints by the trapezoid rule, timepoints one unit apart
           const tt = timesOf(v), gv = byGroup.map(rs => rs.map(r => v.cols.map(c => toNum(r[c.col]))).filter(a => a.every(isFinite)).map(a => a.slice(1).reduce((s2, y, i) => s2 + (y + a[i]) / 2 * (tt[i + 1] - tt[i]), 0)));
           if (gv.every(x => x.length >= 2)) {
             const r = analyzeNumeric(gv, 'auto', used, opts);
-            extraRes.push({ kind: 'auc', r }); trows.push(extraRow('AUC over time', r));
+            extraRes.push({ kind: 'auc', r }); used.add('rmAuc'); trows.push(extraRow('AUC over time', r));
             extraNote.push(`AUC: area under the curve over all timepoints (trapezoid rule, ${tt.real ? 'with the real time between the timepoints' : 'equal spacing'}; patients with every measurement)`);
           }
         }
@@ -3372,25 +3399,28 @@ const Analysis = (() => {
         }
         // linear mixed model: group, time (continuous) and group × time, a random intercept per patient, every available value (REML; Wald tests)
         let lmm = null;
-        if (opts.rmLmm && k > 1 && v.cols.length >= 2) {
-          const tt = timesOf(v), y = [], X = [], sid = [];
+        if (po.lmm && k > 1 && v.cols.length >= 2) {
+          // group and time as categories with sum-to-zero (effect) coding, so the group and time tests are averaged over the other factor (type III)
+          const T0 = v.cols.length, y = [], X = [], sid = [], eff = (i, n) => Array.from({ length: n - 1 }, (_, q) => i === n - 1 ? -1 : +(i === q));
           byGroup.forEach((rs, gi) => rs.forEach((r, ri) => v.cols.forEach((c, t) => { const val = toNum(r[c.col]); if (!isFinite(val)) return;
-            y.push(val); sid.push(gi + ':' + ri); const gd = gl.slice(1).map((_, q) => +(gi === q + 1)); X.push([1, ...gd, tt[t], ...gd.map(g => g * tt[t])]); })));
-          const m = y.length > k * 2 + 4 ? S.lmmRandomIntercept(y, X, sid) : null;
+            y.push(val); sid.push(gi + ':' + ri); const gd = eff(gi, k), td = eff(t, T0); X.push([1, ...gd, ...td, ...gd.flatMap(g => td.map(tq => g * tq))]); })));
+          const m = y.length > k * T0 + 4 ? S.lmmRandomIntercept(y, X, sid) : null;
           if (m) {
-            const G = gl.slice(1).map((_, q) => 1 + q), Tm = k, I = gl.slice(1).map((_, q) => k + 1 + q), wg = m.wald(G), wt = m.wald([Tm]), wi = m.wald(I);
-            lmm = { group: wg, time: wt, inter: wi, m }; used.add('lmm');
-            const fill = () => ({ t: [''], span: head.length - 1 - k });
-            trows.push([{ t: ['Mixed model: group'], b: true }, { t: [fmtP(wg.p, alpha)], span: k }, fill()], [{ t: ['Mixed model: time'], b: true }, { t: [fmtP(wt.p, alpha)], span: k }, fill()], [{ t: ['Mixed model: group × time'], b: true }, { t: [fmtP(wi.p, alpha)], span: k }, fill()]);
-            withinNote = [withinNote, `Mixed model: linear mixed model with a random intercept per patient (${m.nSubj} patients, ${m.nObs} measurements; time as ${timesOf(v).real ? 'its real value' : 'the timepoint number'}; Wald tests)`].filter(Boolean).join(', ');
+            const G = gl.slice(1).map((_, q) => 1 + q), Tm = Array.from({ length: T0 - 1 }, (_, q) => k + q), I = Array.from({ length: (k - 1) * (T0 - 1) }, (_, q) => k + T0 - 1 + q), wg = m.wald(G), wt = m.wald(Tm), wi = m.wald(I);
+            if (wg && wt && wi) {
+              lmm = { group: wg, time: wt, inter: wi, m }; used.add('lmm');
+              const fill = () => ({ t: [''], span: head.length - 1 - k });
+              trows.push([{ t: ['Mixed model: group'], b: true }, { t: [fmtP(wg.p, alpha)], span: k }, fill()], [{ t: ['Mixed model: time'], b: true }, { t: [fmtP(wt.p, alpha)], span: k }, fill()], [{ t: ['Mixed model: group × time'], b: true }, { t: [fmtP(wi.p, alpha)], span: k }, fill()]);
+              withinNote = [withinNote, `Mixed model: linear mixed model with group, time (as categories) and group × time and a random intercept per patient, using every available value (${m.nSubj} patients, ${m.nObs} measurements; Wald tests)`].filter(Boolean).join(', ');
+            }
           }
         }
         // linear trend over time within each group: the linear contrast of each patient's values, tested against zero
         let trend = null;
-        if (opts.rmTrend && v.cols.length >= 3) {
+        if (po.trend && v.cols.length >= 3) {
           const tt = timesOf(v), mt = S.mean(tt), cw = tt.map(x => x - mt), mats = byGroup.map(rs => rs.map(r => v.cols.map(c => toNum(r[c.col]))).filter(a => a.every(isFinite)));
           trend = mats.map(Y => { if (Y.length < 3) return null; const sc = Y.map(a => a.reduce((t, x, i) => t + x * cw[i], 0)), m0 = S.mean(sc), se = S.sd(sc) / Math.sqrt(sc.length), tv = m0 / se; return { slope: m0 / cw.reduce((t, x) => t + x * x, 0), p: se > 0 ? 2 * (1 - jStat.studentt.cdf(Math.abs(tv), sc.length - 1)) : 1 }; });
-          trows.push([{ t: ['P (linear trend over time)'], b: true }, ...trend.map(x => ({ t: [x ? fmtP(x.p, alpha) : '—'] })), { t: [''], span: head.length - 1 - k }]);
+          used.add('rmTrend'); trows.push([{ t: ['P (linear trend over time)'], b: true }, ...trend.map(x => ({ t: [x ? fmtP(x.p, alpha) : '—'] })), { t: [''], span: head.length - 1 - k }]);
           withinNote = [withinNote, 'P (linear trend over time): linear contrast of each patient\'s values against zero (one-sample t-test)'].filter(Boolean).join(', ');
         }
         // responders: patients whose value fell (or rose) by at least the chosen % from the reference timepoint
@@ -3411,7 +3441,7 @@ const Analysis = (() => {
         const matsC = byGroup.map(rs => rs.map(r => v.cols.map(c => toNum(r[c.col]))).filter(a => a.every(isFinite)));
         // ANCOVA at each later timepoint, adjusted for the reference (baseline) value
         let anc = null;
-        if (opts.rmAncova && k > 1 && tps.length > 1) { anc = [];
+        if (po.ancova && k > 1 && tps.length > 1) { anc = [];
           for (let t = 0; t < tps.length; t++) { if (t === r0) continue;
             const y = [], g = [], cv = []; byGroup.forEach((rs, gi) => rs.forEach(r => { const b0 = toNum(r[v.cols[r0].col]), x = toNum(r[v.cols[t].col]); if (isFinite(b0) && isFinite(x)) { y.push(x); g.push(gi); cv.push([b0]); } }));
             const a = y.length > k + 3 ? S.ancova(y, g, cv, k) : null; if (!a) continue; anc.push({ t, a });
@@ -3455,11 +3485,11 @@ const Analysis = (() => {
           const lab = lowerFirst(plain(v.label)), nsT = [];
           let aucNs = false;
           extraRes.forEach(x => {
-            const what = x.kind === 'auc' ? `The area under the curve of ${lab}` : `The ${opts.rmChange === 'pct' ? 'percentage change' : 'change'} in ${lab} from ${lowerFirst(tps[0])} to ${lowerFirst(tps[x.t])}`;
+            const what = x.kind === 'auc' ? `The area under the curve of ${lab}` : `The ${po.change === 'pct' ? 'percentage change' : 'change'} in ${lab} from ${lowerFirst(tps[r0])} to ${lowerFirst(tps[x.t])}`;
             if (x.r.p <= alpha) { const pd = pairDescription(x.r, gl, alpha); comment += ` ${what} was ${fillP(pd.key, pd.ps)}.`; }
             else if (x.kind === 'auc') aucNs = true; else nsT.push(lowerFirst(tps[x.t]));
           });
-          const parts = [nsT.length ? `the ${opts.rmChange === 'pct' ? 'percentage change' : 'change'} in ${lab} from ${lowerFirst(tps[0])} to ${tpGroup(nsT)}` : '', aucNs ? `the area under the curve of ${lab}` : ''].filter(Boolean);
+          const parts = [nsT.length ? `the ${po.change === 'pct' ? 'percentage change' : 'change'} in ${lab} from ${lowerFirst(tps[r0])} to ${tpGroup(nsT)}` : '', aucNs ? `the area under the curve of ${lab}` : ''].filter(Boolean);
           if (parts.length) comment += ` ${cap(listJoin(parts))} did not differ significantly ${amongTxt(k)}.`;
         }
         if (within) comment += ' ' + withinComment(plain(v.label), tps, within, results, gl, alpha, param);
@@ -3480,7 +3510,7 @@ const Analysis = (() => {
         const sigAny = anySig || (within && within.some(w => w.p <= alpha)) || (mixed && mixed.interaction.p <= alpha);
         const marks = opts.sigMarks ? { sigCat: results.map(r => r.p), alpha } : {};
         sections.push({
-          kind: 'repeated', vid: v.id, title: `${v.label} of the studied groups`, head, rows: trows,
+          kind: 'repeated', vid: v.id, plan: po.plan, title: `${v.label} of the studied groups`, head, rows: trows,
           footnote: footnote({ sig: sigAny, param, nonparam: !param, effect: opts.effect, posthoc: showPost, stats: results.map(r => r.stat),
             missing: v.cols.map((c, t) => [tps[t], missingIn(c.col, true)]).filter(x => x[1]).map(([t, m]) => `${t} (n=${m})`) }, [tm.note, ...extraNote, withinNote, v.note].filter(Boolean).join(', ')),
           comment: wording(comment), brief: opts.paperStyle ? wording(briefRepeated(plain(v.label), tps, results, within, gl, alpha, param, d)) : '', briefSig: !!sigAny,
@@ -4694,6 +4724,9 @@ const Analysis = (() => {
       s.push(`Quantitative non-parametric data were presented as median and interquartile range (IQR) and were analyzed by ${t}.`);
     }
     if (used.has('cat')) s.push(`Qualitative variables were presented as frequency and percentage (%) and were analyzed utilizing the Chi-square test${used.has('fisher') ? " or Fisher's exact test when appropriate" : ''}.`);
+    if (used.has('rmChange') || used.has('rmChangePct')) s.push(`The ${used.has('rmChangePct') && !used.has('rmChange') ? 'percentage change' : 'change'} from baseline was compared between the groups with the same tests as the measurements.`);
+    if (used.has('rmAuc')) s.push('The area under the curve of each patient (trapezoid rule) summarised the whole course and was compared between the groups.');
+    if (used.has('rmTrend')) s.push("A linear trend over time within each group was tested by the linear contrast of each patient's values against zero.");
     if (used.has('lmm')) s.push('Repeated measures were also analysed with a linear mixed model (group, time and their interaction as fixed effects, a random intercept per patient, restricted maximum likelihood), which uses every available measurement.');
     if (used.has('ordRank')) s.push(`Ordinal variables were compared with the ${used.has('ordDunn') ? "Mann-Whitney U or Kruskal-Wallis test (Dunn's post hoc test with Bonferroni correction)" : 'Mann-Whitney U or Kruskal-Wallis test'} on the order of their categories.`);
     if (used.has('ordTrend')) s.push('Ordinal variables were compared with the Chi-square test for trend (linear-by-linear association).');

@@ -1062,6 +1062,8 @@ dialog#figDlg::backdrop{background:rgba(20,17,34,.45)}
     <div class="card">
       <h2>Repeated measures</h2>
       <p class="hint">How outcomes measured several times in the same patients are tested. Change within each group needs <b>Change over time within each group</b> ticked above (one-group studies always test it).</p>
+      <label class="check"><input type="checkbox" id="optRmAuto"><span><b>Choose the analysis of each repeated measure automatically</b> — from its own data: change from baseline, a mixed model when visits are missing, ANCOVA in randomised trials, area under the curve (3+ timepoints) and trend (4+ timepoints)</span></label>
+      <div id="rmAutoBox"></div>
       <div class="grid g4">
         <div><label class="f">Post hoc comparisons over time</label><select id="optRmPost"><option value="first" selected>Each timepoint against the first</option><option value="consecutive">Consecutive timepoints</option><option value="all">All pairs of timepoints</option><option value="last">First versus last timepoint only</option></select></div>
         <div><label class="f">Adjustment for multiple comparisons</label><select id="optRmAdjust"><option value="bonferroni" selected>Bonferroni</option><option value="holm">Holm (less conservative)</option><option value="hochberg">Hochberg (step-up)</option><option value="sidak">Šidák</option><option value="none">None</option></select></div>

@@ -15,7 +15,7 @@
   document.head.appendChild(css);
 
   /* 12. step 4: patients with missing visits — the linear mixed model keeps every visit they have */
-  function lmmHint() { const st = S(), box = $('#p4'); if (!box || !st.cfg || !st.data || st.step !== 4) return; const cb = $('#optRmLmm'); let h = $('#r26Lmm');
+  function lmmHint() { const st = S(), box = $('#p4'); if (!box || !st.cfg || !st.data || st.step !== 4) return; const cb = $('#optRmLmm'); let h = $('#r26Lmm'); if ($('#optRmAuto') && $('#optRmAuto').checked) { if (h) h.remove(); return; }
     const R = st.cfg.variables.filter(v => v.kind === 'repeated' && v.include); let miss = 0, all = 0;
     R.forEach(v => v.cols.filter(c => c.include !== false).forEach(c => st.data.rows.forEach(r => { all++; const x = r[c.col]; if (x === null || x === undefined || x === '') miss++; })));
     const pct = all ? 100 * miss / all : 0, show = R.length && pct >= 5 && cb && !cb.checked;
