@@ -5207,7 +5207,7 @@
       state.data = { headers, rows }; state.xpComments = new Map(); state.xpSecs = new Map(); state.xpChanged = new Set(); state.xpOpen = new Set();
       const cfg = state.cfg = detect(state.data); if (S0) applyBuilderSetup(cfg, S0, true);
       cfg.explore = { ...XP_DEFAULT, view: opt.view || 'half', comments: opt.comments !== false };
-      const x = Analysis.explore(state.data, cfg, { fig: 'auto', out: '1.5' }), o = cfg.options, alpha = o.alpha;
+      const x = Analysis.explore(state.data, cfg, { fig: opt.fig || 'report', out: '1.5' }), o = cfg.options, alpha = o.alpha; // the figures of the report (parametric: bars of the mean; non-parametric: box plots)
       const list = x.items.filter(it => !opt.only || it.id === opt.only || it.label === opt.only);
       const figUrl = it => { if (opt.figs === false || ['compact', 'tables'].includes(cfg.explore.view) || !it.spec) return ''; try { return Charts.draw(it.spec, chartPalette(o), { ...chartStyle(o), res: 1 }).toDataURL('image/png'); } catch (e) { return ''; } };
       const idc = cfg.idCols && cfg.idCols[0], ed = opt.editable && idc;

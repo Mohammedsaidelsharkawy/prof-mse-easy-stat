@@ -2489,8 +2489,8 @@ const Analysis = (() => {
       }) });
     // figures of the stage: box (default), violin, histogram, normal Q-Q plot or means with 95% CI
     const ciH = a => a.length > 1 ? jStat.studentt.inv(S.QU(), a.length - 1) * S.sd(a) / Math.sqrt(a.length) : null;
-    const numSpec = (gv, label) => {
-      const f = xo.fig || 'auto';
+    const numSpec = (gv, label, f0) => {
+      const f = f0 || xo.fig || 'auto';
       if (f === 'violin') return { type: 'violin', perGroup: true, points: true, categories: gl, yLabel: label, series: [{ name: label, data: gv }] };
       if (f === 'qq') return { type: 'qq', yLabel: label, series: gl.map((g, i) => ({ name: g, data: gv[i] })), ...(k < 2 ? { legend: false } : {}) };
       if (f === 'meanci') return { type: 'line', noLine: true, perGroup: true, categories: gl, yLabel: label, series: [{ name: label, values: gv.map(a => a.length ? S.mean(a) : NaN), err: gv.map(ciH) }] };
@@ -2539,6 +2539,17 @@ const Analysis = (() => {
         if (k >= 2 && gv.every(x => x.length >= 2)) it.levP = S.levene(gv);
         if (k >= 2 && gv.every(x => x.length >= 2)) { const pp = k === 2 ? S.tTest(gv[0], gv[1]).p : S.anova(gv).p, pn = k === 2 ? S.mannWhitney(gv[0], gv[1]).p : S.kruskalWallis(gv).p;
           it.disagree = isFinite(pp) && isFinite(pn) && (pp <= alpha) !== (pn <= alpha); }
+        // the figure the report draws (🎲 Generate the data): parametric → bar of the mean ± SD (or SEM / 95% CI), non-parametric → box plot, or the chart chosen for the variable
+        if (xo.fig === 'report') { const flat = gv.flat(), nt0 = flat.length >= 3 ? normality(flat) : null, par = res ? res.param : v.dist === 'param' || (v.dist !== 'nonparam' && !(nt0 && nt0.p <= 0.05));
+          const ch = v.chart && v.chart !== 'auto' && v.chart !== 'none' ? v.chart : k < 2 ? (opts.chartStyle === 'box' ? 'box' : opts.chartStyle === 'bar' ? 'bar' : 'hist') : (par && opts.chartStyle !== 'box' ? 'bar' : 'box');
+          const ds = gv.map(x => x.length ? { n: x.length, mean: S.mean(x), sd: x.length > 1 ? S.sd(x) : 0, median: S.quantile(x, 0.5), q1: S.quantile(x, 0.25), q3: S.quantile(x, 0.75) } : { n: 0, mean: NaN, sd: NaN, median: NaN, q1: NaN, q3: NaN });
+          const eb = d0 => opts.errorBar === 'sem' ? d0.sd / Math.sqrt(d0.n) : opts.errorBar === 'ci' && d0.n > 1 ? jStat.studentt.inv(S.QU(), d0.n - 1) * d0.sd / Math.sqrt(d0.n) : d0.sd;
+          if (ch === 'bar' || ch === 'line') it.spec = { type: 'bar', perGroup: true, categories: gl, yLabel: v.label, series: [par ? { name: v.label, values: ds.map(d0 => d0.mean), err: ds.map(eb) } : { name: v.label, values: ds.map(d0 => d0.median), lo: ds.map(d0 => d0.q1), hi: ds.map(d0 => d0.q3) }] };
+          else if (ch === 'hist') it.spec = numSpec(gv, v.label, 'hist');
+          else if (ch === 'violin' || ch === 'dot') it.spec = { type: ch, perGroup: true, categories: gl, yLabel: v.label, points: true, median: !par, series: [{ name: v.label, data: gv }] };
+          else if (ch === 'meanci') it.spec = numSpec(gv, v.label, 'meanci');
+          else it.spec = { type: 'box', perGroup: true, points: !!opts.points, categories: gl, yLabel: v.label, series: [{ name: v.label, data: gv }] };
+          it.figWhy = par ? 'parametric: mean' : 'non-parametric: median'; }
         it.summary = res ? `Report: ${res.param ? 'parametric' : 'non-parametric'} (${v.dist === 'auto' ? 'from the normality test' : 'set by you'}), ${TEST_NAME[res.test] || res.test}, P ${pTxt(res.p)}.` : `Distribution: ${gv.flat().length >= 3 && normality(gv.flat()) && normality(gv.flat()).p <= 0.05 ? 'non-normal' : 'normal'} by ${nName}.`;
       } else if (v.kind !== 'repeated') {
         const col = v.cols[0].col, gv = byGroup.map(rs => rs.map(r => toCat(r[col])).filter(x => x !== null));

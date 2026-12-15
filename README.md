@@ -250,6 +250,8 @@ This writes `Prof_MSE_Easy_Stat.html` at the repository root.
 
 ## Newest additions
 
+**Figures in 🎲 Generate the data as in the report**: a number with a parametric test is drawn as a bar of the mean ± SD (or SEM / 95% CI, as set for the report), a non-parametric one as a box plot, and a figure chosen for the variable is kept. The figures of step 10 in Analyze are unchanged.
+
 **Morphine by weight; more options under ✎ Edit in Generate**
 - 🧱 **Total morphine consumption (24 h)** in the regional anaesthesia templates is now in mg: `round(0.05 * [Weight], 1) * (if(isblank([Time to first rescue analgesia]) or attime([Time to first rescue analgesia], [NRS]), 0, 1) + count([NRS] > 3))` (0.05 mg/kg a dose, 1 decimal).
 - 🎲 **✎ Edit** now also has: column name, type (number, yes/no, categories, several answers, date, text), section, item group, normal range, *required (never missing)*, the visits where the variable is measured, *asked only when* another variable has a category, and ↑ Up, ↓ Down, ⧉ Duplicate and 🗑 Delete.
