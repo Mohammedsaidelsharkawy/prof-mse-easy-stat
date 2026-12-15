@@ -849,7 +849,21 @@
       ${cats ? f('cats', 'Categories', (v.cats || []).join(', '), 260, 'text', 'Separated by commas; renaming keeps the % of each category') : ''}
       ${f('definition', 'Definition', v.definition, 260, 'text', 'Shown under the tables of the report')}
       ${v.type === 'calc' && v.formula && v.formula.kind === 'custom' ? f('expr', 'Formula', v.formula.expr, 420, 'text', 'Your formula, e.g. count([NRS] > 3)') : ''}
-      <span class="legend-note">Saved in 🧱 Build too; the other variables keep their values.</span></div>`; }
+      <div class="row" style="gap:6px 12px;flex-wrap:wrap;margin-top:6px">
+      ${f('name', 'Column name', v.name, 150, 'text', 'The name of the column in the sheet (empty: from the name)')}
+      ${v.type !== 'calc' ? `<label class="gen-ctl">Type <select data-gved="${v.id}|type" style="width:auto">${opt([['num', 'Number'], ['yn', 'Yes / No'], ['cat', 'Categories'], ['multi', 'Several answers'], ['date', 'Date'], ['text', 'Text']], v.type)}</select></label>` : ''}
+      <label class="gen-ctl">Section <input type="text" list="genSecList" data-gved="${v.id}|section" value="${esc(v.section || '')}" style="width:170px"><datalist id="genSecList">${[...new Set([...(D.sections || []), ...D.vars.map(x => x.section)].filter(Boolean))].map(x => `<option value="${esc(x)}">`).join('')}</datalist></label>
+      ${f('group', 'Item group', v.group, 130, 'text', 'e.g. Co-morbidities: the items are shown together')}
+      ${num ? `${f('refLo', 'Normal from', v.refLo, 64, 'number', 'The normal (reference) range')} ${f('refHi', 'to', v.refHi, 64, 'number')}` : ''}
+      <label class="gen-ctl"><input type="checkbox" data-gved="${v.id}|required" ${v.required ? 'checked' : ''}> required (never missing)</label></div>
+      ${D.visits.length > 1 ? `<div class="gen-ctl" style="margin-top:6px;display:flex;flex-wrap:wrap;gap:2px 0;white-space:normal">Measured at&nbsp;${D.visits.map(x => `<label style="white-space:nowrap;margin-right:6px"><input type="checkbox" data-gved="${v.id}|visit:${x.id}" ${(v.visits || []).includes(x.id) ? 'checked' : ''}> ${esc(x.name)}</label>`).join('')}<span class="legend-note"> (none ticked: measured once)</span></div>` : ''}
+      ${(() => { const cands = D.vars.filter(x => x.id !== v.id && ['yn', 'cat'].includes(x.type) && x.cats.length), pw = v.when && cands.find(x => x.id === v.when.v);
+        return cands.length ? `<div class="gen-ctl" style="margin-top:6px">Asked only when <select data-gved="${v.id}|whenV" style="width:auto">${opt([['', '— always asked —'], ...cands.map(x => [x.id, x.label])], pw ? pw.id : '')}</select>${pw ? ` is <select data-gved="${v.id}|whenC" style="width:auto">${opt(pw.cats.map(c => [c, c]), v.when.cat)}</select>` : ''}</div>` : ''; })()}
+      <div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">
+        <button class="btn ghost small" type="button" data-gvact="${v.id}|up" title="Move it up in the sheet">↑ Up</button><button class="btn ghost small" type="button" data-gvact="${v.id}|down" title="Move it down in the sheet">↓ Down</button>
+        <button class="btn ghost small" type="button" data-gvact="${v.id}|dup" title="A copy of this variable, with its settings, just after it">⧉ Duplicate</button>
+        <button class="btn ghost small" type="button" data-gvact="${v.id}|del" title="Remove this variable from the design">🗑 Delete</button>
+        <span class="legend-note">Saved in 🧱 Build too; the other variables keep their values.</span></div></div>`; }
   // open when asked, or by default while every option is shown (html.r21-all); a closed one stays closed
   const moreOpen = () => true; // its options always shown (no ⋯ More)
   const moreCount = v => [GX('dist', v), +GX('round', v) > 0, G.subg[v.id] && G.subg[v.id].v, +G.ordOR[v.id] > 0].filter(Boolean).length;
@@ -1261,6 +1275,12 @@
     if (window.EasyGen3 && window.EasyGen3.onClick(e)) return;
     const go0 = e.target.closest('[data-grgo]'); if (go0) { G.res.only = go0.dataset.grgo; save(); return redrawOut(D0()); }
     const b = e.target.closest('button'); if (!b) return; const D = D0();
+    if (b.dataset.gvact) { const [id, act] = b.dataset.gvact.split('|'), i = D.vars.findIndex(x => x.id === id); if (i < 0) return; const v = D.vars[i];
+      if (act === 'del') { if (!confirm(`Delete “${v.label}” from the design?`)) return; D.vars.splice(i, 1); vEdit.delete(id); }
+      else if (act === 'dup') { const c = JSON.parse(JSON.stringify(v)); c.id = 'v' + Date.now().toString(36) + Math.floor(Math.random() * 1e4); c.label = v.label + ' (copy)'; if (c.name) c.name += '_2'; D.vars.splice(i + 1, 0, c); vEdit.add(c.id); }
+      else if (act === 'up' && i > 0) [D.vars[i - 1], D.vars[i]] = [D.vars[i], D.vars[i - 1]];
+      else if (act === 'down' && i < D.vars.length - 1) [D.vars[i + 1], D.vars[i]] = [D.vars[i], D.vars[i + 1]];
+      B.save(); save(); if (last) { try { last = generate(D); resStamp++; } catch (err) { console.error(err); } } return render(); }
     if (b.dataset.gvedit) { const id = b.dataset.gvedit; if (vEdit.has(id)) vEdit.delete(id); else vEdit.add(id); return render(); }
     if (b.id === 'genMulti') { const out = $('#genMultiOut'); out.textContent = 'Simulating…'; setTimeout(() => { try { out.innerHTML = multiPower(D, Math.min(1000, Math.max(20, +G.power.reps || 200))); } catch (err) { console.error(err); out.textContent = 'Failed: ' + err.message; } }, 30); return; }
     if (b.id === 'genInterim') { const out = $('#genInterimOut'); out.textContent = 'Simulating…'; setTimeout(() => { try { out.innerHTML = interimSim(D, Math.min(1000, Math.max(20, +G.power.reps || 200))); } catch (err) { console.error(err); out.textContent = 'Failed: ' + err.message; } }, 30); return; }
@@ -1331,8 +1351,15 @@
         if (v.expect && Array.isArray(v.expect.pct) && v.expect.pct.length !== cs.length) v.expect = { ...v.expect, pct: cs.map((_, i) => v.expect.pct[i] ?? '') };
         if (cs.length !== old.length) delete G.targets[v.id]; v.cats = cs; }
       else if (k === 'expr') { v.formula = { ...(v.formula || {}), expr: tx }; }
+      else if (k === 'required') v.required = !!val;
+      else if (k === 'refLo' || k === 'refHi') v[k] = tx === '' || !isFinite(+tx) ? '' : +tx;
+      else if (k === 'section') { if (!tx) return render(); v.section = tx; if (!(D.sections || []).includes(tx)) (D.sections = D.sections || []).push(tx); }
+      else if (k.startsWith('visit:')) { const vid = k.slice(6), set0 = new Set(v.visits || []); if (val) set0.add(vid); else set0.delete(vid); v.visits = D.visits.map(x => x.id).filter(x => set0.has(x)); }
+      else if (k === 'whenV') { const p = D.vars.find(x => x.id === val); v.when = p ? { v: p.id, cat: p.cats[0] } : null; }
+      else if (k === 'whenC') v.when = { ...(v.when || {}), cat: val };
+      else if (k === 'type') { if (val === v.type) return; v.type = val; if (val === 'yn') v.cats = ['Yes', 'No']; if ((val === 'cat' || val === 'multi') && (v.cats || []).length < 2) v.cats = ['Category 1', 'Category 2', 'Category 3']; if (!['yn', 'cat', 'multi'].includes(val)) v.cats = []; v.expect = {}; delete G.targets[v.id]; }
       else v[k] = tx;
-      B.save(); save(); if (last && k !== 'label' && k !== 'definition' && k !== 'unit') { try { last = generate(D); resStamp++; } catch (err) { console.error(err); } } return render(); }
+      B.save(); save(); if (last && !['label', 'definition', 'unit', 'name', 'section', 'group', 'refLo', 'refHi'].includes(k)) { try { last = generate(D); resStamp++; } catch (err) { console.error(err); } } return render(); }
     if (d.gx) { const path = d.gx.split('.'), v0 = t.type === 'checkbox' ? t.checked : t.type === 'number' ? (val === '' ? '' : +val) : val; let o = G; for (let i = 0; i < path.length - 1; i++) { if (o[path[i]] === undefined) o[path[i]] = /^\d+$/.test(path[i + 1]) ? [] : {}; o = o[path[i]]; } o[path[path.length - 1]] = v0; save();
       if (t.tagName === 'SELECT' || t.type === 'checkbox') { if (last) { try { last = generate(D0()); resStamp++; } catch (err) { console.error(err); } } return render(); } return live(D0()); }
     if (d.gxnew) { if (!val) return; (G[d.gxnew][val] = G[d.gxnew][val] || []).push(d.gxnew === 'risk' ? { v: '', or: 2, per: 1 } : { v: '', b: 1 }); save(); return render(); }

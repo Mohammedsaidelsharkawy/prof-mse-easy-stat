@@ -250,6 +250,10 @@ This writes `Prof_MSE_Easy_Stat.html` at the repository root.
 
 ## Newest additions
 
+**Morphine by weight; more options under ✎ Edit in Generate**
+- 🧱 **Total morphine consumption (24 h)** in the regional anaesthesia templates is now in mg: `round(0.05 * [Weight], 1) * (if(isblank([Time to first rescue analgesia]) or attime([Time to first rescue analgesia], [NRS]), 0, 1) + count([NRS] > 3))` (0.05 mg/kg a dose, 1 decimal).
+- 🎲 **✎ Edit** now also has: column name, type (number, yes/no, categories, several answers, date, text), section, item group, normal range, *required (never missing)*, the visits where the variable is measured, *asked only when* another variable has a category, and ↑ Up, ↓ Down, ⧉ Duplicate and 🗑 Delete.
+
 **Morphine formula, journal paper fonts, editing in Generate, stable data**
 - 🧱 **Formulas**: two new functions. `attime(time, [Variable])` is true when the time is a visit time at which the variable was measured (the time is read in its own unit: min, h or days). `isblank(x)` is true when there is no value. Both are in the *＋ insert…* menu. In the regional anaesthesia templates, **Total morphine consumption (24 h)** is now calculated: `if(isblank([Time to first rescue analgesia]) or attime([Time to first rescue analgesia], [NRS]), 0, 1) + count([NRS] > 3)` (unit: doses; values only in the Excel sheet).
 - 📄 **Journal paper**: table text is 12 pt and table footnotes are 10 pt, in Word and in the preview. A table size you chose yourself (other than 10 pt) is kept. The thesis and custom formats are unchanged.
