@@ -130,7 +130,7 @@
         ['Operative time', 0, { as: 'Duration of surgery', section: 'Demographic and operative characteristics', expect: { mean: 135, sd: 27 } }],
         ['Fentanyl needed', 0, { type: 'yn', section: 'Analgesic requirements', definition: 'Intraoperative fentanyl given for a rise of heart rate or blood pressure above 20% of baseline', expect: { pct: [12, 88] } }],
         ['Time to first rescue analgesia', 0, { section: 'Analgesic requirements', unit: 'h', min: 0, max: 48, dec: '1', expect: { mean: 8, sd: 3.5, dist: 'skewed' } }],
-        ['Total morphine consumption (24 h)', 0, { section: 'Analgesic requirements', min: 0, max: 60, dec: '0', expect: { mean: 7.5, sd: 2, dist: 'skewed' } }],
+        ['MORPHINE*', 0, { section: 'Analgesic requirements' }],
         ['Pain NRS', 'list:Postoperative', { as: 'NRS', section: 'NRS', expect: { mean: 3, sd: 1.5, dist: 'skewed' } }],
         ['Bradycardia', 'last', { section: 'Complications', expect: { pct: [10, 90] } }], ['Hypotension', 'last', { section: 'Complications', expect: { pct: [13, 87] } }],
         ['PONV', 'last', { as: 'Nausea and vomiting', section: 'Complications', expect: { pct: [8, 92] } }], ['Respiratory depression', 'last', { section: 'Complications', expect: { pct: [1, 99] } }],
@@ -249,6 +249,8 @@
     const t = TEMPLATES[key], D = blank(); D.title = t.name; D.design = t.design; D.arms = [...t.arms]; D.visits = t.visits.map((n, i) => ({ id: 'v' + i, name: n, ...(t.lists && t.lists[i] ? { list: t.lists[i] } : {}) })); D.rand.on = false; void t.rand; if (t.sites) D.sites = t.sites.map((x, i) => ({ name: x, prefix: `C${i + 1}-` }));
     t.vars.forEach(([lab, vis, sp]) => {
       if (lab === 'BMI*') { const w = D.vars.find(v => v.label === 'Weight'), h = D.vars.find(v => v.label === 'Height'); if (w && h) D.vars.push({ ...libVar('Demographics', ['BMI', 'calc', 'kg/m²', 10, 80, null, 1]), formula: { kind: 'bmi', a: w.id, b: h.id }, ...(sp && sp.section ? { section: sp.section } : {}) }); return; }
+      // morphine consumption: one dose for the rescue (unless given at a time when NRS was measured) + one dose for each NRS above 3
+      if (lab === 'MORPHINE*') { D.vars.push({ ...libVar(sp && sp.section || 'Analgesic requirements', ['Total morphine consumption (24 h)', 'calc', 'doses', 0, 60, null, 0]), definition: 'if(no rescue or rescue at an NRS time, 0, 1) + number of NRS above 3', formula: { kind: 'custom', expr: 'if(isblank([Time to first rescue analgesia]) or attime([Time to first rescue analgesia], [NRS]), 0, 1) + count([NRS] > 3)' }, ...(sp && sp.section ? { section: sp.section } : {}) }); return; }
       if (lab === 'LOS*') { const a = D.vars.find(v => v.label === 'Date of admission'), b = D.vars.find(v => v.label === 'Date of discharge'); if (a && b) D.vars.push({ ...libVar('Outcomes', ['Length of stay', 'calc', 'days', 0, 365, null, 0]), formula: { kind: 'days', a: a.id, b: b.id } }); return; }
       let v = findLib(lab); if (!v && sp && sp.type) { v = { id: uid(), section: sp.section || 'Other', label: lab, type: sp.type, unit: '', min: '', max: '', cats: sp.type === 'yn' ? [...YN] : [], dec: '', required: false, visits: [], group: '', role: '', definition: '' }; v.expect = expectOf(lab, v.type, v.cats); }
       if (!v) return; const ids = D.visits.map(x => x.id);
@@ -287,7 +289,7 @@
   };
   const cutsOf = f => String(f.cuts || '').split(/[,;\s]+/).map(Number).filter(x => isFinite(x)), labsOf = f => String(f.labs || '').split(/\s*[,;\/]\s*/).map(x => x.trim()).filter(Boolean);
   // your own formula, made into a function of the values of a patient: V(id, visit), AG(kind, visit => …) over the visits, IF(c, a, b)
-  const AGG = ['count', 'sum', 'mean', 'min', 'max', 'first', 'last', 'any'], FUN = { abs: 'Math.abs', sqrt: 'Math.sqrt', log: 'Math.log', ln: 'Math.log', log10: 'Math.log10', exp: 'Math.exp', round: 'RND', floor: 'Math.floor', ceil: 'Math.ceil', pow: 'Math.pow', if: 'IF', randbetween: 'RB', rand: 'RAND' };
+  const AGG = ['count', 'sum', 'mean', 'min', 'max', 'first', 'last', 'any'], FUN = { abs: 'Math.abs', sqrt: 'Math.sqrt', log: 'Math.log', ln: 'Math.log', log10: 'Math.log10', exp: 'Math.exp', round: 'RND', floor: 'Math.floor', ceil: 'Math.ceil', pow: 'Math.pow', if: 'IF', randbetween: 'RB', rand: 'RAND', isblank: 'ISB' };
   const exprCache = new Map();
   const UCONV = { 'lb>kg': [0.45359237, 0], 'kg>lb': [1 / 0.45359237, 0], 'in>cm': [2.54, 0], 'cm>in': [1 / 2.54, 0], 'cm>m': [0.01, 0], 'm>cm': [100, 0], 'f>c': [5 / 9, -160 / 9], 'c>f': [9 / 5, 32], 'g>kg': [0.001, 0], 'kg>g': [1000, 0],
     'mg/dl>mmol/l': [1 / 18.016, 0], 'mmol/l>mg/dl': [18.016, 0], 'umol/l>mg/dl': [1 / 88.42, 0], 'mg/dl>umol/l': [88.42, 0], 'g/dl>g/l': [10, 0], 'g/l>g/dl': [0.1, 0], 'min>h': [1 / 60, 0], 'h>min': [60, 0], 'h>day': [1 / 24, 0], 'day>h': [24, 0], 'mg>mcg': [1000, 0], 'mcg>mg': [0.001, 0] };
@@ -296,9 +298,18 @@
       const inner = x.slice(m.index + m[0].length, j - 1), mm = /^(.*),\s*["']([^"']+)["']\s*,\s*["']([^"']+)["']\s*$/s.exec(inner); if (!mm) throw new Error('conv(value, "from", "to"), e.g. conv([Weight], "lb", "kg")');
       const k = `${unitKey(mm[2])}>${unitKey(mm[3])}`, c = UCONV[k]; if (!c) throw new Error(`conv: ${mm[2]} → ${mm[3]} is not known (lb↔kg, in↔cm, °F↔°C, mg/dL↔mmol/L glucose, µmol/L↔mg/dL creatinine, g/dL↔g/L, min↔h↔day, mg↔mcg)`);
       x = x.slice(0, m.index) + `((${mm[1]})*${+c[0].toPrecision(10)}${c[1] ? `+(${+c[1].toPrecision(10)})` : ''})` + x.slice(j); } return x; }
+  // attime(x, [Var]) → AT((x),"id",hours per unit of x): read before the names, as its second part is a variable, not a value
+  const UNIT_H = u => { u = String(u || '').toLowerCase().trim(); return /^(min|mins|minutes?)$/.test(u) ? 1 / 60 : /^(d|days?)$/.test(u) ? 24 : /^(w|wk|weeks?)$/.test(u) ? 168 : /^(s|sec|seconds?)$/.test(u) ? 1 / 3600 : 1; };
+  const findVar = (D, nm) => { const n0 = String(nm).trim().toLowerCase(); return D.vars.find(q => q.label.toLowerCase() === n0) || D.vars.find(q => (q.name || '').toLowerCase() === n0) || D.vars.find(q => q.label.toLowerCase().replace(/\s*\([^)]*\)\s*$/, '') === n0); };
+  function atExpand(D, x) { for (let g = 0; g < 30; g++) { const m = /\battime\s*\(/i.exec(x); if (!m) break; let dep = 1, j = m.index + m[0].length, cut = -1;
+      for (; j < x.length && dep; j++) { if (x[j] === '(') dep++; else if (x[j] === ')') dep--; else if (x[j] === ',' && dep === 1) cut = j; } if (dep) throw new Error('a bracket of attime( ) is not closed');
+      const a = cut < 0 ? '' : x.slice(m.index + m[0].length, cut), b = cut < 0 ? '' : x.slice(cut + 1, j - 1).trim(), mb = /^\[([^\]]+)\]$/.exec(b); if (!a.trim() || !mb) throw new Error('attime(time, [Variable]), e.g. attime([Time to first rescue analgesia], [NRS])');
+      const tv = findVar(D, mb[1]); if (!tv) throw new Error(`no variable named [${mb[1].trim()}]`); const ma = /\[([^\]]+)\]/.exec(a), av = ma && findVar(D, ma[1]);
+      x = x.slice(0, m.index) + `AT((${a}),${JSON.stringify(tv.id)},${UNIT_H(av && av.unit)})` + x.slice(j); } return x; }
   function compileExpr(D, expr) { const key = expr + '§' + D.vars.map(v => v.id + ':' + v.label).join('|'); if (exprCache.has(key)) return exprCache.get(key);
     let x = convExpand(String(expr || '').trim()); if (!x) throw new Error('type the formula'); const strs = [], refs = new Set();
     x = x.replace(/"([^"]*)"|'([^']*)'/g, (m, a, b) => { strs.push(a ?? b); return ` §${strs.length - 1}§ `; });
+    x = atExpand(D, x);
     x = x.replace(/\[([^\]]+)\]/g, (m, nm) => { const n0 = nm.trim().toLowerCase(), v = D.vars.find(q => q.label.toLowerCase() === n0) || D.vars.find(q => (q.name || '').toLowerCase() === n0) || D.vars.find(q => q.label.toLowerCase().replace(/\s*\([^)]*\)\s*$/, '') === n0);
       if (!v) throw new Error(`no variable named [${nm.trim()}]`); refs.add(v.id); return ` V(${JSON.stringify(v.id)},K) `; });
     x = x.replace(/×/g, '*').replace(/÷/g, '/').replace(/≥/g, '>=').replace(/≤/g, '<=').replace(/≠/g, '!=').replace(/\band\b/gi, '&&').replace(/\bor\b/gi, '||').replace(/\bnot\b/gi, '!').replace(/<>/g, '!=');
@@ -307,10 +318,10 @@
     for (let guard = 0; guard < 50; guard++) { const m = new RegExp(`\\b(${AGG.join('|')})\\s*\\(`, 'i').exec(x); if (!m) break; let dep = 1, j = m.index + m[0].length; for (; j < x.length && dep; j++) { if (x[j] === '(') dep++; else if (x[j] === ')') dep--; }
       if (dep) throw new Error('a bracket is not closed'); x = x.slice(0, m.index) + `AG("${m[1].toLowerCase()}",K=>(` + x.slice(m.index + m[0].length, j - 1) + '))' + x.slice(j); }
     x = x.replace(/\b([a-z][a-z0-9]*)\s*\(/gi, (m, f) => FUN[f.toLowerCase()] ? FUN[f.toLowerCase()] + '(' : m);
-    const rest = x.replace(/V\("[^"]*",K\)/g, '').replace(/AG\("[a-z]+",K=>\(/g, '').replace(/Math\.(abs|sqrt|log10|log|exp|floor|ceil|pow)|RND|RAND|RB|IF/g, '').replace(/§\d+§/g, '').replace(/[0-9.eE\s+\-*/%()<>=!&|?:,]/g, '');
+    const rest = x.replace(/V\("[^"]*",K\)/g, '').replace(/AG\("[a-z]+",K=>\(/g, '').replace(/AT\(|,"[^"]*",[0-9.e-]+\)/g, '').replace(/Math\.(abs|sqrt|log10|log|exp|floor|ceil|pow)|RND|RAND|RB|ISB|IF/g, '').replace(/§\d+§/g, '').replace(/[0-9.eE\s+\-*/%()<>=!&|?:,]/g, '');
     if (rest) throw new Error(`not understood: ${rest.slice(0, 30)}`);
     x = x.replace(/§(\d+)§/g, (m, i) => JSON.stringify(strs[+i]));
-    let fn; try { fn = new Function('V', 'AG', 'IF', 'RND', 'RB', 'RAND', 'K', `"use strict"; return (${x});`); } catch (e) { throw new Error('the formula is not complete'); }
+    let fn; try { fn = new Function('V', 'AG', 'IF', 'RND', 'RB', 'RAND', 'AT', 'ISB', 'K', `"use strict"; return (${x});`); } catch (e) { throw new Error('the formula is not complete'); }
     const out = { fn, refs: [...refs] }; exprCache.set(key, out); return out; }
   // its value for a patient (vals: the patient's values, key: the visit of the column)
   let RX0 = null; // (made when first needed: prng is defined further down)
@@ -324,7 +335,10 @@
       return kind === 'sum' ? ns.reduce((a, b) => a + b, 0) : kind === 'mean' ? ns.reduce((a, b) => a + b, 0) / ns.length : kind === 'min' ? Math.min(...ns) : kind === 'max' ? Math.max(...ns) : kind === 'first' ? ns[0] : ns[ns.length - 1]; };
     const IF = (cnd, a, b) => cnd ? a : (b === undefined ? NaN : b), RND = (x, d) => { const p = 10 ** (+d || 0); return Math.round(x * p) / p; };
     const RB = (a, b) => { a = Math.ceil(+a); b = Math.floor(+b); if (!isFinite(a) || !isFinite(b)) return NaN; if (b < a) [a, b] = [b, a]; return a + Math.floor(rnd() * (b - a + 1)); }, RAND = () => rnd();
-    let r = c.fn(V, AG, IF, RND, RB, RAND, key); if (r === true) r = 1; if (r === false) r = 0; return typeof r === 'number' && isFinite(r) ? r : null; }
+    // attime(x, [Var]): x (a time, in the unit of its variable) is the time of a visit where Var was measured; isblank(x): no value
+    const AT = (x, id, f) => { x = +x * f; if (!isFinite(x)) return false; const o = vals[id] || {}; return D.visits.some((vi, i) => o[vi.id] !== undefined && o[vi.id] !== null && o[vi.id] !== '' && Math.abs(visitHours(D, vi, i) - x) < 0.01); };
+    const ISB = x => x === null || x === undefined || x === '' || (typeof x === 'number' && isNaN(x));
+    let r = c.fn(V, AG, IF, RND, RB, RAND, AT, ISB, key); if (r === true) r = 1; if (r === false) r = 0; return typeof r === 'number' && isFinite(r) ? r : null; }
   // the time of a visit (hours): its day if typed, else from its name (15 min, 2h, Day 3, Week 2, Month 6, PACU …), else its rank
   function visitHours(D, x, i) { if (!x) return i; if (x.hours !== '' && x.hours !== undefined && x.hours !== null && isFinite(+x.hours)) return +x.hours; if (x.day !== '' && x.day !== undefined && isFinite(+x.day) && +x.day) return 24 * +x.day; const nm = String(x.name).toLowerCase();
     let m = nm.match(/(\d+(?:\.\d+)?)\s*min/); if (m) return +m[1] / 60; m = nm.match(/(\d+(?:\.\d+)?)\s*(?:h|hr|hrs|hours?)\b/); if (m) return +m[1]; m = nm.match(/(?:day|d)\s*(\d+)|(\d+)\s*days?\b/); if (m) return 24 * +(m[1] || m[2]);
@@ -355,7 +369,7 @@
     x = convExpand(String(f.expr)); const strs = []; x = x.replace(/"([^"]*)"|'([^']*)'/g, (m, a, b) => { strs.push(a ?? b); return ` §${strs.length - 1}§ `; });
     x = x.replace(/\[([^\]]+)\]/g, (m, nm) => { const n0 = nm.trim().toLowerCase(), q = D.vars.find(y => y.label.toLowerCase() === n0) || D.vars.find(y => (y.name || '').toLowerCase() === n0) || D.vars.find(y => y.label.toLowerCase().replace(/\s*\([^)]*\)\s*$/, '') === n0); return ` V(${JSON.stringify(q.id)},K) `; });
     x = x.replace(/×/g, '*').replace(/÷/g, '/').replace(/≥/g, '>=').replace(/≤/g, '<=').replace(/≠/g, '<>').replace(/!=/g, '<>').replace(/==/g, '=');
-    if (/\b(and|or|not|randbetween|rand|first|last|any)\b|&&|\|\||%|!/i.test(x)) return null; // not written as a formula: the values only
+    if (/\b(and|or|not|randbetween|rand|first|last|any|attime|isblank)\b|&&|\|\||%|!/i.test(x)) return null; // not written as a formula: the values only
     const FX = { abs: 'ABS', sqrt: 'SQRT', log: 'LN', ln: 'LN', log10: 'LOG10', exp: 'EXP', round: 'ROUND', floor: 'INT', ceil: 'CEILING.MATH', pow: 'POWER', if: 'IF' };
     const tr = (e, K) => { // aggregates first (each of its visits), then the cells at visit K
       for (let g = 0; g < 50; g++) { const m = /\b(count|sum|mean|min|max)\s*\(/i.exec(e); if (!m) break; let dep = 1, j = m.index + m[0].length; for (; j < e.length && dep; j++) { if (e[j] === '(') dep++; else if (e[j] === ')') dep--; } if (dep) return null;
@@ -1260,7 +1274,7 @@ Date of surgery">${esc(pasteTxt)}</textarea>
           return `<div style="grid-column:1/-1"><label class="f">Formula</label>${sel2('fkind', f.kind, Object.entries(FK).map(([k, o]) => [k, o.name]))}</div>
           <div style="grid-column:1/-1"><label class="f">Your formula ${chk}</label><textarea data-mbv="fexpr" rows="2" placeholder="0.05 * [Weight] * count([NRS] > 3)" style="font-family:monospace">${esc(f.expr || '')}</textarea>
           <div class="row" style="gap:6px;margin-top:4px;flex-wrap:wrap;align-items:center"><select data-mbv="fins" style="width:auto"><option value="">＋ insert a variable…</option>${others.filter(x => ['num', 'calc', 'yn', 'cat'].includes(x.type)).map(x => `<option value="${esc(x.label)}">${esc(x.label)}</option>`).join('')}</select>
-          <select data-mbv="fins2" style="width:auto"><option value="">＋ insert…</option>${[['count([X] > 3)', 'count( ) — number of visits where …'], ['sum([X])', 'sum( ) over the visits'], ['mean([X])', 'mean( ) over the visits'], ['max([X])', 'max( ) over the visits'], ['min([X])', 'min( ) over the visits'], ['first([X])', 'first( ) value'], ['last([X])', 'last( ) value'], ['if([X] > 3, 1, 0)', 'if(condition, then, else)'], ['randbetween(1, 10)', 'randbetween(a, b) — a whole number at random'], ['rand()', 'rand() — at random between 0 and 1'], ['round(x, 1)', 'round(x, decimals)'], ['conv([X], "lb", "kg")', 'conv(value, "from", "to") — units'], ['sqrt(x)', 'sqrt( )'], ['abs(x)', 'abs( )']].map(([a, b]) => `<option value="${esc(a)}">${esc(b)}</option>`).join('')}</select></div>
+          <select data-mbv="fins2" style="width:auto"><option value="">＋ insert…</option>${[['count([X] > 3)', 'count( ) — number of visits where …'], ['sum([X])', 'sum( ) over the visits'], ['mean([X])', 'mean( ) over the visits'], ['max([X])', 'max( ) over the visits'], ['min([X])', 'min( ) over the visits'], ['first([X])', 'first( ) value'], ['last([X])', 'last( ) value'], ['if([X] > 3, 1, 0)', 'if(condition, then, else)'], ['attime([X], [Y])', 'attime(time, [Y]) — the time is one when Y was measured'], ['isblank([X])', 'isblank( ) — no value'], ['randbetween(1, 10)', 'randbetween(a, b) — a whole number at random'], ['rand()', 'rand() — at random between 0 and 1'], ['round(x, 1)', 'round(x, decimals)'], ['conv([X], "lb", "kg")', 'conv(value, "from", "to") — units'], ['sqrt(x)', 'sqrt( )'], ['abs(x)', 'abs( )']].map(([a, b]) => `<option value="${esc(a)}">${esc(b)}</option>`).join('')}</select></div>
           ${(() => { const A = (D.arms || []).filter(Boolean); if (A.length < 2) return ''; const by = f.exprBy || {}, on = f.byGroup || Object.values(by).some(x => String(x || '').trim());
             return `<label class="check" style="margin:6px 0 2px"><input type="checkbox" data-mbv="fbyg" ${on ? 'checked' : ''}><span>A different formula (or adjustment) for each group</span></label>${on ? A.map((a, g) => { let ck = ''; const ex = String(by[g] || '').trim(); if (ex) { try { compileExpr(D, ex); ck = '<span style="color:var(--good)">✓</span>'; } catch (e) { ck = `<span style="color:var(--bad)">✗ ${esc(e.message)}</span>`; } }
               return `<div class="row" style="gap:6px;align-items:center;margin:2px 0"><b style="min-width:110px">${esc(a)}</b><input type="text" data-mbv="fexprg|${g}" value="${esc(by[g] || '')}" placeholder="${esc(f.expr || 'the formula above')}" style="flex:1;font-family:monospace">${ck}</div>`; }).join('') + '<div class="legend-note">Empty: the formula above. E.g. Intervention <code>0.04 * [Weight] * count([NRS] &gt; 3)</code>, Control <code>0.05 * [Weight] * count([NRS] &gt; 3)</code> — or the same formula × an adjustment, e.g. <code>(0.05 * [Weight] * count([NRS] &gt; 3)) * 0.8</code>.</div>' : ''}`; })()}

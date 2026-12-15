@@ -4882,7 +4882,7 @@
   }
   function htmlTable(head, rows, sec) {
     const h = head.map(c => typeof c === 'string' ? { t: c } : c);
-    const o0 = state.cfg.options, tl = (sec && sec.tlook) || {}, o = sec && (sec.tstyle || sec.tlook) ? { ...o0, tableStyle: sec.tstyle || o0.tableStyle, tableFont: tl.font || o0.tableFont, tableFontSize: tl.size || o0.tableFontSize, tableHead: tl.head || o0.tableHead, tableBands: tl.bands ?? o0.tableBands, tablePad: tl.pad || o0.tablePad } : o0, bg = HEAD_BG[o.tableHead] || '', thStyle = bg ? `style="background:${bg};${o.tableHead === 'navy' ? 'color:#fff' : ''}"` : '';
+    const o0 = paperFont(state.cfg.options), tl = (sec && sec.tlook) || {}, o = sec && (sec.tstyle || sec.tlook) ? { ...o0, tableStyle: sec.tstyle || o0.tableStyle, tableFont: tl.font || o0.tableFont, tableFontSize: tl.size || o0.tableFontSize, tableHead: tl.head || o0.tableHead, tableBands: tl.bands ?? o0.tableBands, tablePad: tl.pad || o0.tablePad } : o0, bg = HEAD_BG[o.tableHead] || '', thStyle = bg ? `style="background:${bg};${o.tableHead === 'navy' ? 'color:#fff' : ''}"` : '';
     // banded rows and left-aligned names follow the variables: a row starts a new variable unless a row span covers its first column
     let cover = 0, band = -1;
     // significant P values in colour (as in the Word file)
@@ -5390,7 +5390,7 @@
     const r = state.result, plan = exportPlan(r), o = effOptions(), lab = n => Report.figLabel(n, o.captionStyle), out = [];
     if (r.abstract && plan.rep.abstract) out.push('Results for the abstract', r.abstract, '');
     if (!isOut('methods')) out.push('Statistical analysis', r.methods, '');
-    out.push('Results'); if (r.groupIntro) out.push(r.groupIntro); if (r.intro) out.push(r.intro); if (r.narrative) out.push(r.narrative);
+    out.push('Results'); if (r.groupIntro && report().format !== 'paper') out.push(r.groupIntro); if (r.intro) out.push(r.intro); if (r.narrative) out.push(r.narrative);
     if (plan.consortOn && r.consort) out.push(`${lab(plan.consortNum)} ${r.flowCaption}`);
     r.sections.forEach(s => { if (plan.tabNum.get(s)) out.push('', `Table ${plan.tabNum.get(s)}${o.tableCaption === 'period' ? '.' : ':'} ${s.title}`, s.footnote || ''); if (s.comment && !plan.paper && o.commentPlace !== 'none') out.push(s.comment);
       s.figures.forEach(f => { if (plan.figNum.get(f)) out.push(`${lab(plan.figNum.get(f))} ${f.caption}${f.note ? ' ' + f.note : ''}`); }); });
@@ -5504,11 +5504,13 @@
       summary: false, commentStyle: 'concise', showStat: false, missingNote: false }
   };
   const report = () => (state.cfg.report = { ...DEFAULT_REPORT, ...(state.cfg.report || {}) });
+  // a journal paper: table text 12 pt (while the table size is left at its default of 10 pt) and footnotes 10 pt
+  const paperFont = o => report().format === 'paper' && String(o.tableFontSize || '10') === '10' ? { ...o, tableFontSize: '12' } : o;
   function effOptions() {
     const o = { ...state.cfg.options, ...FORMAT_PRESETS[report().format], ...(JOURNAL_STYLES[report().style] || JOURNAL_STYLES.none).o };
     if (report().format === 'thesis' && o.commentPlace === 'none') o.commentPlace = 'after';
     // the paper: all borders and no * by default (both can be changed in the paper's own settings); one Results text instead of the comments when chosen
-    if (report().format === 'paper') { const rp = report(); o.tableStyle = rp.paperTable === 'apa' ? 'apa' : 'grid'; o.sigSym = rp.paperSig ? (state.cfg.options.sigSym || '*') : ''; if (rp.paperText === 'narrative') o.commentPlace = 'none'; }
+    if (report().format === 'paper') { const rp = report(); if (String(o.tableFontSize || '10') === '10') o.tableFontSize = '12'; o.tableStyle = rp.paperTable === 'apa' ? 'apa' : 'grid'; o.sigSym = rp.paperSig ? (state.cfg.options.sigSym || '*') : ''; if (rp.paperText === 'narrative') o.commentPlace = 'none'; }
     return o;
   }
   function renderFormatBar() {
@@ -5662,7 +5664,7 @@
     if (!md) out.push(['\\documentclass{article}', '\\usepackage[utf8]{inputenc}', '\\usepackage{booktabs}', '\\usepackage{graphicx}', `\\title{${tex(state.cfg.study.title || 'Statistical report')}}`, '\\begin{document}', '\\maketitle'].join('\n'));
     else out.push(`# ${state.cfg.study.title || 'Statistical report'}`);
     if (!isOut('methods') && r.methods) out.push(H(2, 'Statistical analysis'), P(r.methods));
-    out.push(H(2, 'Results')); if (r.groupIntro) r.groupIntro.split('\n').forEach(t => out.push(P(t))); if (r.intro) out.push(P(r.intro)); if (r.narrative && plan.paperNarr) out.push(P(r.narrative));
+    out.push(H(2, 'Results')); if (r.groupIntro && report().format !== 'paper') r.groupIntro.split('\n').forEach(t => out.push(P(t))); if (r.intro) out.push(P(r.intro)); if (r.narrative && plan.paperNarr) out.push(P(r.narrative));
     r.sections.forEach(s => { if (!plan.tabNum.get(s)) return; const head = headText(s.head), grid = tableRowsText(s.rows), cap = `Table ${plan.tabNum.get(s)}: ${s.title}`;
       if (md) out.push(`**${cap}**`, '', `| ${head.join(' | ')} |`, `| ${head.map(() => '---').join(' | ')} |`, ...grid.map(l => `| ${head.map((_, j) => (l[j] ?? '').replace(/\|/g, '\\|')).join(' | ')} |`), '', `*${s.footnote || ''}*`);
       else out.push(['\\begin{table}[ht]\\centering\\small', `\\caption{${tex(s.title)}}`, `\\begin{tabular}{${head.map((_, j) => j ? 'c' : 'l').join('')}}\\toprule`, head.map(tex).join(' & ') + ' \\\\ \\midrule',
@@ -6787,7 +6789,7 @@ document.querySelectorAll('img').forEach(function(im){im.style.cursor='zoom-in';
     html += `<div class="report-sec${off('methods')}"><div class="row"><h3>Statistical analysis</h3><span class="spacer"></span>${exBox('methods', 'Include')}</div><textarea id="edMethods">${esc(r.methods)}</textarea>${plan.paper ? `<div class="legend-note">${words(r.methods)} words</div>` : ''}</div>`;
     { const ch = changesHtml(); if (ch) html += ch; }
     html += `<div class="report-sec"><h3>Results</h3>`;
-    if (r.groupIntro) html += `<div class="legend-note" style="margin-top:6px">Opening paragraph of the results (the groups, step 2)</div><textarea id="edGroupIntro" rows="${Math.min(8, 2 + (r.groupIntro.match(/\n/g) || []).length)}">${esc(r.groupIntro)}</textarea>`;
+    if (r.groupIntro) html += `<div class="legend-note" style="margin-top:6px">Opening paragraph of the results (the groups, step 2)${report().format === 'paper' ? ' — not in a journal paper: shown in the thesis' : ''}</div><textarea id="edGroupIntro" rows="${Math.min(8, 2 + (r.groupIntro.match(/\n/g) || []).length)}">${esc(r.groupIntro)}</textarea>`;
     if (r.consort) html += `<div class="${off('consort')}"><div class="row"><span class="spacer"></span>${exBox('consort', 'Include flowchart and its text')}</div><textarea id="edIntro">${esc(r.intro)}</textarea><img src="${r.consort.url}" class="consort-prev" style="margin-top:12px"><div class="cap">${plan.consortOn ? lab(plan.consortNum) : 'Not exported:'} ${esc(r.flowCaption)}</div></div>`;
     const wl = +report().wordLimit; if (wl) { const n = words(r.narrative || '') + words(r.intro || '') + (plan.paperNarr ? 0 : r.sections.reduce((t, s) => t + words(s.comment || ''), 0));
       html += `<div class="chip ${n > wl ? 'warn' : 'ok'}" style="display:block;margin:6px 0">${n > wl ? '⚠' : '✓'} Results: ${n} words (limit ${wl})${n > wl ? ` — ${n - wl} over` : ''}</div>`; }
@@ -7054,7 +7056,7 @@ document.getElementById('out').textContent=L?(100/(1+Math.exp(-z))).toFixed(1)+'
     return { o, pg, w, h, t, r, b, l, g: (pg.gutter || 0) / 567, hd: pg.hdr !== undefined ? pg.hdr / 567 : 1.25, fd: pg.ftr !== undefined ? pg.ftr / 567 : 1.25 };
   }
   function renderTextStyles() { const tbl = $('#tsTbl'); if (!tbl || !state.cfg || tbl.contains(document.activeElement) && tbl.innerHTML) return; const o = state.cfg.options, ts = o.textStyles || {}, sh = thesisShift(), body = (+o.bodySize || 12) + sh;
-    const def = k => k === 'body' ? body : k === 'table' ? (+o.tableFontSize || 10) + sh : k === 'comment' || k === 'tabCap' || k === 'figCap' ? body : k === 'foot' ? 9 + sh : k === 'figNote' ? 10 + sh : TS_ROWS.find(r => r[0] === k)[2];
+    const def = k => k === 'body' ? body : k === 'table' ? (+paperFont(o).tableFontSize || 10) + sh : k === 'comment' || k === 'tabCap' || k === 'figCap' ? body : k === 'foot' ? (report().format === 'paper' ? 10 : 9 + sh) : k === 'figNote' ? 10 + sh : TS_ROWS.find(r => r[0] === k)[2];
     const yn = (k, p, dis) => `<select data-ts="${k}.${p}" style="width:auto" ${dis ? 'disabled' : ''}>${[['', 'auto'], ['yes', 'yes'], ['no', 'no']].map(([v, l]) => `<option value="${v}" ${((ts[k] || {})[p] || '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
     const indAuto = () => { const v = parseFloat(o.firstIndent); return isFinite(v) && String(o.firstIndent).trim() !== '' ? String(v) : report().format === 'thesis' ? '1' : ''; };
     const val = (k, p) => k === 'body' ? ({ size: o.bodySize === '12' ? '' : o.bodySize, align: o.bodyAlign === 'left' ? 'left' : '', before: o.paraBefore, after: o.paraAfter, first: o.firstIndent, left: (ts.body || {}).left })[p] ?? '' : k === 'table' ? (p === 'size' ? (o.tableFontSize === '10' ? '' : o.tableFontSize) : '') : (ts[k] || {})[p] ?? '';
@@ -7414,6 +7416,7 @@ document.getElementById('out').textContent=L?(100/(1+Math.exp(-z))).toFixed(1)+'
   const thesisShift = () => { const rp = report(); return rp.format === 'thesis' && rp.thesisPage === 'a4' ? 2 : 0; };
   function wordOptions() { const w = wordOptions0(), o = state.cfg.options, sh = thesisShift(), ts = JSON.parse(JSON.stringify(o.textStyles || {}));
     if (sh) { w.tableLook = { ...(w.tableLook || {}), size: (+(w.tableLook || {}).size || +o.tableFontSize || 10) + sh }; [['foot', 9], ['figNote', 10]].forEach(([k, d]) => { ts[k] = ts[k] || {}; if (!(+ts[k].size > 0)) ts[k].size = d + sh; }); }
+    if (report().format === 'paper') { ts.foot = ts.foot || {}; if (!(+ts.foot.size > 0)) ts.foot.size = 10; }
     w.textStyles = ts; if (o.methodsHeading) w.methodsHeading = o.methodsHeading; return w; }
   function wordOptions0() {
     const o = effOptions(), rp = report(), r0 = state.result, plan0 = r0 ? exportPlan(r0) : null;
