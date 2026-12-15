@@ -514,6 +514,7 @@
     const num = x => (typeof x === 'number' && isFinite(x) ? x : NaN), days = (a, b) => (Date.parse(b) - Date.parse(a)) / 864e5;
     const rcx = B.prng(((+opt.seed || +G.seed || 1) + 77007) >>> 0); // randbetween( ) of your own formulas
     P.forEach(p => calcVals(D, p, rcx, vars));
+    fitCalcLimits(D, P, opt, rcx, vars);
     // rules between columns (e.g. discharge ≥ admission) are kept
     P.forEach(p => (D.checks || []).forEach(ch => { const a = p.vals[ch.a], b = p.vals[ch.b]; if (!a || !b) return; Object.keys(a).forEach(key => { const bv = b[key] ?? b.once; let av = a[key]; if (av == null || bv == null) return;
       const isD = typeof av === 'string', x = isD ? Date.parse(av) : av, y = isD ? Date.parse(bv) : bv, ok = { '>': x > y, '>=': x >= y, '<': x < y, '<=': x <= y, '=': x === y }[ch.op]; if (ok !== false) return;
@@ -905,6 +906,7 @@
   const calcHead = (D, v) => `<div class="gen-vhead"><b>${esc(v.label)}</b>${v.unit ? ` <span class="legend-note">(${esc(v.unit)})</span>` : ''} <span class="chip">🧮 calculated</span>
     ${K(D) >= 2 ? `<label class="gen-ctl" title="Its variables (${esc(calcIns(D, v).join(', ') || '—')}) are drawn again until the calculated variable is (or is not) significantly different between the groups">Difference between groups <select data-gsig="${v.id}">${opt([['', 'As it comes'], ['sig', 'Significant'], ['ns', 'Not significant']], GX('sig', v) || '')}</select></label><span class="gen-sigout" data-gsigout="${v.id}">${sigBadge(D, v, sigInfo[v.id])}</span>
       ${GX('sig', v) ? `<label class="gen-ctl" title="The significance of ${esc(calcIns(D, v).join(' and '))} between the groups stays as it is (or as asked for them): they are moved only a little, in the directions that move ${esc(v.label)}, and drawn again until both hold"><input type="checkbox" data-gckeep="${v.id}" ${G.calcKeep[v.id] ? 'checked' : ''}> keep the significance of ${esc(calcIns(D, v).join(' and '))}</label>` : ''}` : ''}
+    <label class="gen-ctl" title="Kept within these limits: the values of its variables (e.g. weight and height for BMI) are swapped between patients of the same group, or moved towards the group mean, until it fits (the means and SDs of its variables stay as they are)">Keep within min <input type="number" step="any" data-gved="${v.id}|min" value="${esc(v.min ?? '')}" style="width:62px"> max <input type="number" step="any" data-gved="${v.id}|max" value="${esc(v.max ?? '')}" style="width:62px"></label>
     <button class="btn ghost small" type="button" data-gvedit="${v.id}" title="Edit this variable here: its name, unit, limits, decimals and formula">✎ Edit${vEdit.has(v.id) ? ' ▴' : ''}</button>
     <button class="btn ghost small" type="button" data-gcre="${v.id}" title="Draw its variables (${esc(calcIns(D, v).join(', '))}) again">🎲 Redraw</button>
     <label class="gen-ctl" title="${esc(calcIns(D, v).join(', '))}: the tables show exactly the values entered (mean, SD, %)"><input type="checkbox" data-gcexact="${v.id}" ${calcInsV(D, v).length && calcInsV(D, v).every(x => exOf(x)) ? 'checked' : ''}> its variables exactly as entered</label>
@@ -1173,6 +1175,22 @@
         if (f.kind === 'change') { const x = p.vals[f.a] || {}, ks = Object.keys(x); if (ks.length > 1) { const a = num(x[ks[0]]), b = num(x[ks[ks.length - 1]]); if (isFinite(a) && isFinite(b)) r = +(b - a).toFixed(2); } }
         if ((f.kind === 'sum' || f.kind === 'mean') && (f.list || []).length && !(f.rev || []).length) { const xs = f.list.map(id => num(at(id, key))); if (xs.every(isFinite)) { const s = xs.reduce((a, b) => a + b, 0); r = +(f.kind === 'sum' ? s : s / xs.length).toFixed(2); } }
         o[key] = r; }); }); }
+  // a calculated variable kept within its Min and Max (e.g. BMI ≤ 35): the values of its variables (weight, height) are first swapped
+  // between patients of the same group (so the means, SDs and % of each group stay exactly the same); a patient still outside is moved towards the group's mean
+  function fitCalcLimits(D, P, opt, rcx, vars) {
+    const lim = x => x !== '' && x !== undefined && x !== null && isFinite(+x) ? +x : null, ok = (v, p) => { const lo = lim(v.min), hi = lim(v.max), o = p.vals[v.id] || {}; return Object.values(o).every(x => x === null || x === undefined || ((lo === null || x >= lo) && (hi === null || x <= hi))); };
+    const CV = D.vars.filter(v => v.type === 'calc' && v.formula && (lim(v.min) !== null || lim(v.max) !== null)); if (!CV.length) return;
+    const rs = B.prng(((+opt.seed || +G.seed || 1) + 88001) >>> 0), redo = p => calcVals(D, p, rcx, vars);
+    CV.forEach(v => { const ins = calcInsV(D, v).filter(x => x.type === 'num'); if (!ins.length) return;
+      const allOk = p => CV.every(c => ok(c, p)), bad = P.filter(p => !ok(v, p)); if (!bad.length) return;
+      bad.forEach(p => { if (ok(v, p)) return; // fixed by an earlier swap
+        const mates = P.filter(q => q !== p && q.g === p.g); for (let i = mates.length - 1; i > 0; i--) { const j = Math.floor(rs() * (i + 1)); [mates[i], mates[j]] = [mates[j], mates[i]]; }
+        for (const x of ins) { for (const q of mates) { const a = p.vals[x.id], b = q.vals[x.id]; if (!allOk(q)) continue; p.vals[x.id] = b; q.vals[x.id] = a; redo(p); redo(q);
+          if (allOk(p) && allOk(q)) return; p.vals[x.id] = a; q.vals[x.id] = b; redo(p); redo(q); } }
+        // no swap fits: the variables of this patient moved, step by step, towards the means of the group
+        const base = ins.map(x => ({ x, o: JSON.parse(JSON.stringify(p.vals[x.id] || {})), m: (() => { const xs = P.filter(q => q.g === p.g).flatMap(q => Object.values(q.vals[x.id] || {})).filter(y => typeof y === 'number'); return xs.length ? xs.reduce((s0, y) => s0 + y, 0) / xs.length : NaN; })() }));
+        for (let t = 1; t <= 20; t++) { base.forEach(({ x, o, m }) => { if (!isFinite(m)) return; const dd = decOf(x, sdOf(x)); p.vals[x.id] = Object.fromEntries(Object.entries(o).map(([k, y]) => [k, typeof y === 'number' ? +(y + (m - y) * t / 20).toFixed(dd) : y])); });
+          redo(p); if (ok(v, p)) return; } }); }); }
   // the values changed by hand, and the calculated columns made again from them (a calculated value changed by hand stays as typed)
   function withEdits(p) { const E = G.caseEdits || {}, mine = Object.keys(E).filter(k => k.startsWith(p.id + '|')); if (!mine.length) return p.vals;
     const D = D0(), vals = JSON.parse(JSON.stringify(p.vals)), isCalc = id => (D.vars.find(v => v.id === id) || {}).type === 'calc'; mine.forEach(k => { const [, vid, key] = k.split('|'); (vals[vid] = vals[vid] || {})[key] = E[k]; });

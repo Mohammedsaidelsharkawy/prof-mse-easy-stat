@@ -129,7 +129,7 @@
         ['ASA class', 0, { as: 'ASA physical status', section: 'Demographic and operative characteristics', cats: ['I', 'II', 'III'], expect: { pct: [25, 57, 18] } }],
         ['Operative time', 0, { as: 'Duration of surgery', section: 'Demographic and operative characteristics', expect: { mean: 135, sd: 27 } }],
         ['Fentanyl needed', 0, { type: 'yn', section: 'Analgesic requirements', definition: 'Intraoperative fentanyl given for a rise of heart rate or blood pressure above 20% of baseline', expect: { pct: [12, 88] } }],
-        ['Time to first rescue analgesia', 0, { section: 'Analgesic requirements', unit: 'h', min: 0, max: 48, dec: '1', expect: { mean: 8, sd: 3.5, dist: 'skewed' } }],
+        ['Time to first rescue analgesia', 0, { section: 'Analgesic requirements', unit: 'h', min: 0, max: 48, dec: '0', expect: { mean: 8, sd: 3.5, dist: 'skewed' } }],
         ['MORPHINE*', 0, { section: 'Analgesic requirements' }],
         ['Pain NRS', 'list:Postoperative', { as: 'NRS', section: 'NRS', expect: { mean: 3, sd: 1.5, dist: 'skewed' } }],
         ['Bradycardia', 'last', { section: 'Complications', expect: { pct: [10, 90] } }], ['Hypotension', 'last', { section: 'Complications', expect: { pct: [13, 87] } }],

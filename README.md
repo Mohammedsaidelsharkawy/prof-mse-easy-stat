@@ -250,6 +250,8 @@ This writes `Prof_MSE_Easy_Stat.html` at the repository root.
 
 ## Newest additions
 
+**Calculated variables kept within limits in 🎲 Generate**: a calculated variable (e.g. BMI) has *Keep within min … max …*. Patients outside get the values of its variables (weight, height) swapped with other patients of the same group, so the means, SDs and % of each group stay exactly the same; a patient no swap can fix is moved step by step towards the group's means. *Time to first rescue analgesia* in the regional anaesthesia templates now has 0 decimals.
+
 **Figures in 🎲 Generate the data as in the report**: a number with a parametric test is drawn as a bar of the mean ± SD (or SEM / 95% CI, as set for the report), a non-parametric one as a box plot, and a figure chosen for the variable is kept. The figures of step 10 in Analyze are unchanged.
 
 **Morphine by weight; more options under ✎ Edit in Generate**
