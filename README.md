@@ -250,6 +250,8 @@ This writes `Prof_MSE_Easy_Stat.html` at the repository root.
 
 ## Newest additions
 
+**Stage cards removed**: the four cards above the steps (Data · Analysis plan · Results · Report) are gone, along with the *All 12 steps* tick. The step bar shows all 12 steps again. The tools that sat beside the cards stay, in one row on the right: *✔ Ready check*, *🎨 Style*, *🔍 By outcome* and *📨 Send for review*.
+
 **Phones and small screens**: all 12 steps and the report were checked at 320 and 360 pixels wide, and nothing runs off the side any more. Figure and card grids shrink to one column on narrow screens. The export tools and the review buttons (✓ Approve, 🔊) wrap. On a phone the top bar fits on one row: 🌓 Theme and the Filter/Split badges are hidden while they are off and can still be found in 🔍 Find. The *Report ready* card spans the width above the bottom bar. Wider screens look the same as before.
 
 **Style, one outcome at a time, and review**: the stage bar gets **🎨 Style** — one side drawer with the whole look of the report (format and journal style, presets, decimals and number styles, font, text size, spacing, table style, captions, chart style, colours, error bars, figure width, paper, margins, page numbers, header and footer). Each control is the same setting as in its step, and the report re-runs by itself. **🔍 One outcome at a time** (in the stage bar and next to ↻ Re-run in step 12) shows one table with its comment beside its figures, with ‹ Previous / Next › (Alt+← / Alt+→), a chip for every table (a green dot when the result is significant) and *📄 Whole report* to go back; the editing is the report's own and survives a re-run. Nothing changes in a report until you change a setting.

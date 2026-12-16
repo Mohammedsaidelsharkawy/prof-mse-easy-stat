@@ -165,7 +165,7 @@
     if (t.closest('[data-r29whole]')) { setFocus(false); rpLabel(); return; }
     const mv = t.closest('[data-r29mv]'); if (mv) { move(+mv.dataset.r29mv); return; }
     const to = t.closest('[data-r29to]'); if (to) { at = +to.dataset.r29to; nav(); toNav(); return; }
-    if (t.closest('#r29Review')) { const st = (document.querySelector('.r28-st.on') || {}).dataset; window.EasyCloudApi.review(st && st.r28st === 'plan' ? 'plan' : 'report'); }
+    if (t.closest('#r29Review')) { const bar = document.querySelector('#r28Stages'); window.EasyCloudApi.review(bar && bar.dataset.stage === 'plan' ? 'plan' : 'report'); }
   });
   addEventListener('keydown', e => { if (e.key === 'Escape' && $('#r29Drawer.open')) closeDrawer(); });
 
