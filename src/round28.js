@@ -30,7 +30,7 @@
   .r28-n{flex:none;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;background:rgba(124,58,237,.12);color:var(--accent,#6d28d9)}
   .r28-st.on .r28-n{background:var(--accent,#7c3aed);color:#fff}.r28-st.ok .r28-n{background:#16a34a;color:#fff}
   .r28-t{display:flex;flex-direction:column;min-width:0}.r28-t b{font-size:14px}.r28-t span{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .r28-side{display:flex;flex-direction:column;gap:4px;justify-content:center;flex:0 0 auto}
+  .r28-side{display:grid;grid-auto-flow:column;grid-template-rows:auto auto;gap:4px 6px;align-content:center;align-items:center;flex:0 0 auto}
   .r28-ready{position:relative}.r28-ready .r28-c{margin-left:4px;padding:0 6px;border-radius:999px;background:#f59e0b;color:#fff;font-size:11px;font-weight:700}
   .r28-ready .r28-c.ok{background:#16a34a}
   .r28-all{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px;cursor:pointer;white-space:nowrap}
@@ -49,7 +49,7 @@
   .r28-list li:last-child{border-bottom:0}.r28-list .r28-ic{flex:none;width:20px;text-align:center}.r28-list .r28-tx{flex:1;font-size:13.5px}
   .r28-list .r28-tx small{display:block;color:var(--muted);font-size:12px}
   .r28-h{margin:12px 0 2px;font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
-  @media (max-width:760px){.r28-doors{grid-template-columns:1fr}.r28-st{flex-basis:calc(50% - 8px)}.r28-t span{display:none}.r28-side{flex-direction:row;flex-basis:100%;justify-content:space-between}}`;
+  @media (max-width:760px){.r28-doors{grid-template-columns:1fr}.r28-st{flex-basis:calc(50% - 8px)}.r28-t span{display:none}.r28-side{grid-auto-flow:row;grid-template-rows:none;grid-template-columns:repeat(2,minmax(0,auto));flex-basis:100%;justify-content:space-between}}`;
   document.head.appendChild(css);
 
   const classic = () => !!LS.get('classic', false);
@@ -102,6 +102,8 @@
         <span class="r28-n">${ok ? '✓' : i + 1}</span><span class="r28-t"><b>${s.icon} ${s.name}</b><span>${s.sub}</span></span></button>`;
     }).join('') + `<div class="r28-side"><button type="button" class="btn ghost small r28-ready" id="r28Ready" title="What is done and what to look at">✔ Ready check${st.data ? `<span class="r28-c ${w ? '' : 'ok'}">${w || '✓'}</span>` : ''}</button>
       <label class="r28-all" title="Show the 12 steps of every stage at once"><input type="checkbox" id="r28All" ${classic() ? 'checked' : ''}> All 12 steps</label></div>`;
+    // other modules add their buttons here (round29: Style, One outcome at a time, Send for review)
+    document.dispatchEvent(new CustomEvent('r28:bar', { detail: { side: b.querySelector('.r28-side'), stage: cur.key, data: !!st.data, result: !!st.result } }));
     stepFilter();
   }
   function stepFilter() {
