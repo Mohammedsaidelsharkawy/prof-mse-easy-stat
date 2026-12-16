@@ -26,7 +26,7 @@ html.ux2-page #report textarea,html.ux2-page #report .btn,html.ux2-page #report 
 .ux2-toast button{background:#fff;color:#1C1648;border:0;border-radius:6px;padding:4px 10px;font-weight:700;cursor:pointer}
 .ux2-empty{border:2px dashed var(--line);border-radius:14px;padding:22px;text-align:center;margin:12px 0;background:var(--lav,#F7F3FD)}.ux2-empty h3{margin:0 0 6px}
 html.ux2-review #report textarea{border-color:transparent;background:transparent;resize:none}html.ux2-review #report .report-sec .row .btn,html.ux2-review #report .ux-copyas,html.ux2-review #report [data-copytbl],html.ux2-review #report .tb-tools{display:none}
-.ux2-rv{display:none;gap:6px;margin:6px 0}html.ux2-review .ux2-rv{display:flex}.ux2-rv .on-ok{background:#2E7D32;color:#fff}.ux2-rv .on-no{background:#C62828;color:#fff}
+.ux2-rv{display:none;flex-wrap:wrap;gap:6px;margin:6px 0}html.ux2-review .ux2-rv{display:flex}.ux2-rv .on-ok{background:#2E7D32;color:#fff}.ux2-rv .on-no{background:#C62828;color:#fff}
 #report .foot[contenteditable]:hover,#report table.rt thead th[contenteditable]:hover{outline:1px dashed #7B2FBE;cursor:text}
 @media (max-width:700px){#report table.rt{font-size:12px}#report .report-sec{padding:8px}#report figure img{max-width:100%;height:auto}.ux2-tabs button{padding:6px 8px}}
 .ux2-panel{position:fixed;z-index:8000;top:70px;right:16px;width:min(560px,calc(100vw - 32px));max-height:calc(100vh - 100px);overflow:auto;background:var(--card,#fff);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.25);padding:12px 14px;display:none}

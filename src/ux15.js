@@ -53,7 +53,7 @@ html.u15-live main,html.u15-live .wrap,html.u15-live #app{margin-right:var(--u15
 .u15-tabs{display:none}
 @media (max-width:640px){.u15-tabs{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:7900;background:var(--card);border-top:1px solid var(--line);padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
  .u15-tabs button{flex:1;border:0;background:none;color:var(--muted);font:600 11px/1.2 inherit;padding:6px 2px;border-radius:10px;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:48px}.u15-tabs button span{font-size:19px}
- .u15-tabs button.on{color:var(--purple);background:var(--lav)}body{padding-bottom:64px}#stepper{display:none!important}.u15-chip{bottom:72px}.u15-done-card{bottom:70px}#u15LiveBtn{display:none}}
+ .u15-tabs button.on{color:var(--purple);background:var(--lav)}body{padding-bottom:64px}#stepper{display:none!important}.u15-chip{bottom:72px}.u15-done-card{bottom:70px;left:10px;right:10px;transform:none;max-width:none}#btnTheme,.top-actions .sc-badge:not(.on){display:none!important}.top-actions{gap:4px!important}.top-actions>.btn.small{padding-left:9px;padding-right:9px}#u15LiveBtn{display:none}}
 .u15-hdr li{display:flex;gap:6px;align-items:center;padding:5px 6px;border:1px solid var(--line);border-radius:8px;margin:4px 0;background:var(--card)}.u15-hdr li.drag{opacity:.4}.u15-hdr ol{list-style:none;padding:0;margin:6px 0}
 .u15-sw{width:30px;height:30px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px var(--line);cursor:pointer}.u15-sw.on{box-shadow:0 0 0 3px var(--ink)}
 `; document.head.appendChild(css);
