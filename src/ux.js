@@ -14,7 +14,7 @@
   /* ---------- header tools: palette, tour, view settings, messages, export centre, autosave time ---------- */
   const keys = $('#btnKeys'), bar = el('span', 'ux-hbar');
   bar.innerHTML = `<button class="btn light small" id="uxPal" title="Find any action or setting (Ctrl+K)">🔍 Find</button><button class="btn light small" id="uxTour" title="A short guided tour">❓ Tour</button><button class="btn light small" id="uxCourse" title="Step-by-step lessons: design, simulate, clean, analyze, report">🎓 Course</button>
-    <button class="btn light small" id="uxView" title="Display: text size, density, contrast, font, motion, layout">👁 View</button><button class="btn light small" id="uxBell" title="Recent messages">🔔 <span id="uxBellN"></span></button>
+    <button class="btn light small" id="uxView" title="Display: text size, density, contrast, font, motion, layout">👁 View</button><button class="btn light small" id="uxBell" title="Recent messages: the last notes the app showed">🕘 <span id="uxBellN"></span></button>
     <button class="btn light small" id="uxExport" title="Every export in one place">📦 Exports</button><span class="ux-saved" id="uxSaved" title="Your work is kept in this browser automatically"></span>`;
   if (keys) keys.parentNode.insertBefore(bar, keys.nextSibling);
   // the header on one row: everyday actions in view, the rest under "☰ More"; the labels shrink to icons on narrow screens

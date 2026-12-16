@@ -250,6 +250,8 @@ This writes `Prof_MSE_Easy_Stat.html` at the repository root.
 
 ## Newest additions
 
+**Recent messages button**: the header button that lists the app's last notes is now 🕘 instead of 🔔, so the bell means only account notices on the website.
+
 **Step 12 export buttons grouped**: the report header keeps ↻ Re-run and the main **⬇ Download Word (.docx)** button on one line, and the other exports sit below in three labelled groups — 📄 Report (PDF, Print, Copy text), 📊 Tables (Excel, Excel with formulas) and 🖼 Figures (PNG · JPG · TIFF, PDF, PowerPoint). The four report-format cards sit in one row on wide screens and two on narrower ones. All button IDs are unchanged.
 
 **Calculated variables kept within limits in 🎲 Generate**: a calculated variable (e.g. BMI) has *Keep within min … max …*. Patients outside get the values of its variables (weight, height) swapped with other patients of the same group, so the means, SDs and % of each group stay exactly the same; a patient no swap can fix is moved step by step towards the group's means. *Time to first rescue analgesia* in the regional anaesthesia templates now has 0 decimals.
