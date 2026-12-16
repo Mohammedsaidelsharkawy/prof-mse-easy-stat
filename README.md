@@ -250,6 +250,8 @@ This writes `Prof_MSE_Easy_Stat.html` at the repository root.
 
 ## Newest additions
 
+**An easier way through the app**: before any data, step 1 opens with **How would you like to start?** — 📊 I have my data · 🏗 I'm planning a study (Build and Generate) · 👀 Try an example. The 12 steps are grouped in **4 stages** — 📥 Data (upload, variables, timepoints) · 🧪 Analysis plan (tests, advanced, flowchart) · 📊 Results (tables, comments, figures, each variable) · 📄 Report (page setup, Word) — and the step bar shows only the steps of the stage you are in (tick *All 12 steps* to see them all; remembered on this computer). A stage gets a ✓ when its checks pass. **✔ Ready check** lists, stage by stage, what is done and what to look at (groups, more than 20% missing values, no main outcome marked, long tables, missing comments or captions, undefined abbreviations…) with *Go →* to the step that fixes it; its badge counts the things to look at. Steps, their numbers and addresses, and every report stay exactly the same.
+
 **Recent messages button**: the header button that lists the app's last notes is now 🕘 instead of 🔔, so the bell means only account notices on the website.
 
 **Step 12 export buttons grouped**: the report header keeps ↻ Re-run and the main **⬇ Download Word (.docx)** button on one line, and the other exports sit below in three labelled groups — 📄 Report (PDF, Print, Copy text), 📊 Tables (Excel, Excel with formulas) and 🖼 Figures (PNG · JPG · TIFF, PDF, PowerPoint). The four report-format cards sit in one row on wide screens and two on narrower ones. All button IDs are unchanged.
