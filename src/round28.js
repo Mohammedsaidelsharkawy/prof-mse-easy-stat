@@ -115,8 +115,9 @@
   function start() {
     const p1 = $('#p1'), st = S(); if (!p1) return;
     let s = $('#r28Start');
-    if (st.data) { if (s) s.remove(); return; }
-    if (s) return;
+    // the "How would you like to start?" card is no longer shown in the app (the welcome page keeps these choices)
+    if (s) s.remove();
+    if (st.data || !start.enabled) return;
     s = document.createElement('div'); s.id = 'r28Start'; s.className = 'card';
     s.innerHTML = `<h2>How would you like to start?</h2><p class="legend-note">Pick one — you can switch at any time.</p>
       <div class="r28-doors">
@@ -126,6 +127,7 @@
       </div>`;
     const first = p1.querySelector('.card'); (first ? first.parentNode : p1).insertBefore(s, first || null);
   }
+  start.enabled = false;
   function door(k) {
     if (k === 'data') { const f = $('#file'); const drop = f && (f.closest('.card') || f.parentNode); if (drop) drop.scrollIntoView({ behavior: 'smooth', block: 'center' }); if (f) f.click(); return; }
     if (k === 'plan') { const b = document.querySelector('[data-phase="build"]'); if (b) b.click(); return; }

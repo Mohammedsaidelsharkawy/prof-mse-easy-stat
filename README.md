@@ -250,6 +250,8 @@ This writes `Prof_MSE_Easy_Stat.html` at the repository root.
 
 ## Newest additions
 
+**Menus beside the logo; start card removed from the app**: on wide screens the menus (*📁 Project · 📂 Data · 📊 Analysis & report · 🗂 Manage · 🎓 Help · 🎨 Display*) now sit in the header's one row, beside the logo and name, with the tools on the right (their labels show on hover). On screens where the row has no room for all of it (in the signed-in app, narrower than about 1366 px), they keep their own row under the header, as before. The *How would you like to start?* card no longer shows at the top of step 1; the welcome page keeps these three choices, and *Try an example* still opens an example at once.
+
 **Welcome back card removed, name colours**: the *👋 Welcome back* card with recent projects no longer opens when the app starts; recent projects stay in 📁 Project. The name reads **ProfEasy** in white with **Stat** in purple.
 
 **ProfEasyStat: new name and a menu bar**: the app is now called **ProfEasyStat**. The logo and name are one link back to the start of the app (on the site: your home page). A **menu bar** under the header replaces ☰ More: *📁 Project · 📂 Data · 📊 Analysis & report · 🗂 Manage · 🎓 Help · 🎨 Display*, with the same tools in the same groups. Tools added later join their menu, and hovering across the bar moves between open menus. **📁 Project** holds New, Open a project file, Save to a file, Projects in this browser, Update the data, Exports and recent projects (on the site, the online saving too). On a phone the bar scrolls sideways, and the bottom *More* tab opens it.

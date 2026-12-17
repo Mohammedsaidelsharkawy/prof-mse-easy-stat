@@ -1,6 +1,6 @@
 /* ProfEasyStat — round 30: the header as a menu bar.
    1. The logo and the name are one link to the home page (on the site: your home page; in the file: the start of the app).
-   2. A menu bar under the header: 📁 Project · 📂 Data · 📊 Analysis & report · 🗂 Manage · 🎓 Help · 🎨 Display.
+   2. A menu bar beside the logo when the header has room (else under it): 📁 Project · 📂 Data · 📊 Analysis & report · 🗂 Manage · 🎓 Help · 🎨 Display.
       The tools of "☰ More" move into these menus (in the same groups), and tools added later follow them.
    3. 📁 Project holds every way to keep the work: online (☁ My projects, save with a note, privacy — on the site)
       and on this computer (new, open a file, save to a file, projects in this browser, update the data), exports and recent projects.
@@ -36,6 +36,10 @@
   .r30-h:first-child{padding-top:4px}
   .r30-sep{height:1px;background:var(--line,#e5e7eb);margin:6px 4px}
   .ux-more,#r25File{display:none!important}
+  header.r30-in #r30Bar{margin:0;padding:0;border-top:0;max-width:none;flex:0 1 auto;min-width:0}
+  header.r30-in .r30-m{margin-top:0;padding:7px 8px;font-size:13px;gap:5px}header.r30-in .r30-m .r30-ar{display:none}
+  header.r30-in .top-actions > .btn:not(.ux-word) .tl,header.r30-in .top-actions > label.btn .tl{display:none}
+  header.r30-in .cloud-status{font-size:0}header.r30-in .cloud-status::before{font-size:12px}
   @media (max-width:640px){#r30Home .brand h1{font-size:17px}#r30Home .logo{width:36px;height:36px}.r30-m{font-size:13px;padding:6px 9px}}`;
   document.head.appendChild(css);
 
@@ -66,6 +70,27 @@
     dds[k] = d; bar.append(b, d);
   });
   topIn.after(bar);
+
+  /* the menus sit beside the logo, in the header's one row, when the row has room; otherwise they take a row of their own */
+  const actions = topIn.querySelector('.top-actions');
+  const toRow = () => { head.classList.remove('r30-in'); if (bar.parentNode !== head || bar.previousElementSibling !== topIn) topIn.after(bar); };
+  function fits() {
+    const mid = r => r.top + r.height / 2, h = ($('#r30Home') || topIn.firstElementChild).getBoundingClientRect(), b = bar.getBoundingClientRect();
+    if (Math.abs(mid(b) - mid(h)) > 12 || bar.scrollWidth > bar.clientWidth + 1 || topIn.scrollWidth > topIn.clientWidth + 1) return false;
+    if (!actions || !actions.offsetParent) return true;
+    const a = actions.getBoundingClientRect(), kids = [...actions.children].filter(c => c.offsetParent);
+    return Math.abs(mid(a) - mid(h)) <= 12 && kids.every(c => Math.abs(mid(c.getBoundingClientRect()) - mid(a)) <= 12);
+  }
+  function place() {
+    const anyOpen = Object.values(dds).some(d => d.classList.contains('open')); if (anyOpen) return;
+    const st = $('#cloudStatus'); if (st) st.title = st.textContent.trim();
+    if (innerWidth < 1100) { toRow(); return; }
+    head.classList.add('r30-in'); ($('#r30Home') || topIn.querySelector('.brand') || topIn.firstElementChild).after(bar);
+    if (!fits()) toRow();
+  }
+  let placeT = 0; const placeSoon = () => { clearTimeout(placeT); placeT = setTimeout(place, 120); };
+  addEventListener('resize', placeSoon);
+  if (actions) new MutationObserver(placeSoon).observe(actions, { childList: true, subtree: true, characterData: true });
 
   const closeAll = () => { Object.values(dds).forEach(d => d.classList.remove('open')); $$('.r30-m').forEach(b => b.setAttribute('aria-expanded', 'false')); };
   let hoverAt = 0;
@@ -111,10 +136,10 @@
     const fm = $('.r25-fmenu'); if (fm) [...fm.children].forEach(c => dds.file.appendChild(c));
     Object.entries(dds).forEach(([k, d]) => { const b = bar.querySelector(`.r30-m[data-r30="${k}"]`); if (b) b.hidden = k !== 'file' && !d.querySelector('.btn, button, a, select'); });
   }
-  fillProject(); sweep();
+  fillProject(); sweep(); place();
   const more = $('.ux-more .ux-menu');
   if (more) { let t = 0; new MutationObserver(() => { clearTimeout(t); t = setTimeout(sweep, 60); }).observe(more, { childList: true }); }
-  [1300, 3600, 6000].forEach(ms => setTimeout(() => { fillProject(); sweep(); }, ms));
+  [1300, 3600, 6000].forEach(ms => setTimeout(() => { fillProject(); sweep(); place(); }, ms));
 
   // the phone's bottom "More" tab: the menu bar instead of the old ☰ More menu
   const mb = $('#uxMore'); if (mb) mb.addEventListener('click', e => { e.stopImmediatePropagation(); e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); setTimeout(() => open('data'), 250); }, true);
