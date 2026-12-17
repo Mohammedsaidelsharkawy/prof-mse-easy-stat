@@ -1,4 +1,4 @@
-/* Prof Easy Stat — round 25: the header on one row (📁 Project ▾ holds new, open, save, projects, update the data, exports) and ☰ More arranged as menus (folding groups). */
+/* ProfEasyStat — round 25: the header on one row (📁 Project ▾ holds new, open, save, projects, update the data, exports) and ☰ More arranged as menus (folding groups). */
 (function () {
   'use strict';
   const $ = s => document.querySelector(s), U = () => window.EasyUI;

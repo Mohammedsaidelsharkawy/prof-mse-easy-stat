@@ -1,4 +1,4 @@
-/* Prof Easy Stat — round 16: Report details first in step 1 once data are open (with "What do you want to do?" and
+/* ProfEasyStat — round 16: Report details first in step 1 once data are open (with "What do you want to do?" and
    ⚡ Make my report), and a tick view of the tables of the report (each variable ticked into a table, a new table, or left out). */
 (() => {
   const U = window.EasyUI; if (!U) return;

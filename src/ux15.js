@@ -1,4 +1,4 @@
-/* Prof Easy Stat — round 15, UI and UX:
+/* ProfEasyStat — round 15, UI and UX:
    N1 live report beside the options · N2 what changed · N3 step rings · N4 breadcrumb menu · N5 collapsible cards
    F2 bulk edit (more) · F3 smart-defaults banner · F4 favourite options · F5 recent actions
    P1 progress with stages and Cancel · P2 placeholders · P3 friendly errors · P4 finished summary
@@ -106,7 +106,7 @@ html.u15-live main,html.u15-live .wrap,html.u15-live #app{margin-right:var(--u15
     c.innerHTML = `<b>✓ Report ready:</b> <span>${tables} table${tables === 1 ? '' : 's'}, ${figs} figure${figs === 1 ? '' : 's'}, ${sigN} with a significant result</span><button class="btn primary small" type="button" data-u15d="word">⬇ Word</button>${step() !== 12 ? '<button class="btn ghost small" type="button" data-u15d="see">See the report</button>' : ''}<button class="btn ghost small" type="button" data-u15d="chk" title="The checks of the report (what is left to do)">Review warnings</button><button class="btn ghost small" type="button" data-u15d="x" aria-label="Close">✕</button>`;
     document.body.appendChild(c); c.onclick = e => { const b = e.target.closest('[data-u15d]'); if (!b) return; const k = b.dataset.u15d; c.remove();
       if (k === 'word') { const w = $('#uxWord') || $('#btnDocx'); if (w) w.click(); } if (k === 'see') U.go(12);
-      if (k === 'chk') { const m = [...$$('.ux-menu .btn')].find(x => /What's left|Project checklist/.test(x.textContent)); if (m) m.click(); else U.go(12); } };
+      if (k === 'chk') { const m = [...$$('.ux-menu .btn, .r30-dd .btn')].find(x => /What's left|Project checklist/.test(x.textContent)); if (m) m.click(); else U.go(12); } };
     setTimeout(() => c.remove(), 12000); }
 
   /* ================= N1: the live report beside the options ================= */
@@ -228,12 +228,12 @@ html.u15-live main,html.u15-live .wrap,html.u15-live #app{margin-right:var(--u15
 
   /* ================= A4: installable (when the page is served from a web address) ================= */
   (function install() { try { const logo = ($('.brand img, header img') || {}).src || '';
-      const man = { name: 'Prof Easy Stat', short_name: 'Easy Stat', start_url: '.', display: 'standalone', background_color: '#1C1648', theme_color: '#1C1648', icons: logo ? [{ src: logo, sizes: '192x192 512x512', type: logo.startsWith('data:image/png') ? 'image/png' : 'image/jpeg', purpose: 'any' }] : [] };
+      const man = { name: 'ProfEasyStat', short_name: 'ProfEasyStat', start_url: '.', display: 'standalone', background_color: '#1C1648', theme_color: '#1C1648', icons: logo ? [{ src: logo, sizes: '192x192 512x512', type: logo.startsWith('data:image/png') ? 'image/png' : 'image/jpeg', purpose: 'any' }] : [] };
       const l = el('link'); l.rel = 'manifest'; l.href = 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify(man)); document.head.appendChild(l);
-      [['theme-color', '#1C1648'], ['apple-mobile-web-app-capable', 'yes'], ['mobile-web-app-capable', 'yes'], ['apple-mobile-web-app-title', 'Easy Stat']].forEach(([n, c]) => { if (!document.querySelector(`meta[name="${n}"]`)) { const m = el('meta'); m.name = n; m.content = c; document.head.appendChild(m); } });
+      [['theme-color', '#1C1648'], ['apple-mobile-web-app-capable', 'yes'], ['mobile-web-app-capable', 'yes'], ['apple-mobile-web-app-title', 'ProfEasyStat']].forEach(([n, c]) => { if (!document.querySelector(`meta[name="${n}"]`)) { const m = el('meta'); m.name = n; m.content = c; document.head.appendChild(m); } });
     } catch (e) { /* no manifest */ }
     let ev = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); ev = e; const b = $('#u15Install'); if (b) b.style.display = ''; });
-    setTimeout(() => { const b = menuAdd('⬇ Install as an app', 'Open Easy Stat in its own window from the desktop or home screen', async () => {
+    setTimeout(() => { const b = menuAdd('⬇ Install as an app', 'Open ProfEasyStat in its own window from the desktop or home screen', async () => {
       if (ev) { ev.prompt(); try { await ev.userChoice; } catch (e) { /* closed */ } ev = null; return; }
       alert(location.protocol === 'file:' ? 'This copy is opened from a file, so it already works offline. To install it as an app, open it from a web address (https) in Chrome or Edge and use this button again — or on a phone: Share › Add to Home Screen.' : 'Use the browser menu: Chrome/Edge › Install app, or on a phone: Share › Add to Home Screen.'); }, 'u15Install'); }, 500); })();
 

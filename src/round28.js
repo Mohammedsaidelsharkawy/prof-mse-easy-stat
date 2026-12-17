@@ -1,4 +1,4 @@
-/* Prof Easy Stat — round 28: an easier way through the app.
+/* ProfEasyStat — round 28: an easier way through the app.
    1. A start screen on step 1 before any data: I have my data · I'm planning a study · Try an example.
    2. (removed: the four stage cards above the steps; the steps show all 12 again) The 12 steps grouped in 4 stages — Data · Analysis plan · Results · Report — with the steps of the current stage only
       (a tick shows all 12 again, remembered on this computer). The steps, their numbers and their addresses do not change.

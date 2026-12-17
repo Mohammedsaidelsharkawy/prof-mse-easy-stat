@@ -1,4 +1,4 @@
-/* Prof Easy Stat — add a new variable, or change an existing one, with generation options (as in the Generate phase):
+/* ProfEasyStat — add a new variable, or change an existing one, with generation options (as in the Generate phase):
    numbers (normal, skewed, uniform, counts) with a mean and SD for each group, linked to another column; yes/no and categories
    with a % for each group; dates; missing values and outliers; a seed. An existing column can be regenerated, adjusted to new
    targets (each patient keeps their rank), or only its blanks filled. Generated values are marked: the sheet says which columns

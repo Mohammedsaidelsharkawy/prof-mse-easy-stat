@@ -1,4 +1,4 @@
-/* Prof Easy Stat — round 23: ↶ Undo / ↷ Redo in the Analyze steps (1–12): every change of the settings (groups, variables, tests, tables,
+/* ProfEasyStat — round 23: ↶ Undo / ↷ Redo in the Analyze steps (1–12): every change of the settings (groups, variables, tests, tables,
    comments, figures, advanced analyses, report…) and every edit of the data, in one history (up to 80 steps; Ctrl+Z / Ctrl+Y). */
 (function () {
   'use strict';

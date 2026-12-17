@@ -1,4 +1,4 @@
-/* Prof Easy Stat — round 26: the mixed model suggested when visits are missing (step 4), recent projects in 📁 Project, and a guided first study (template → generate → analyze → Word). */
+/* ProfEasyStat — round 26: the mixed model suggested when visits are missing (step 4), recent projects in 📁 Project, and a guided first study (template → generate → analyze → Word). */
 (function () {
   'use strict';
   const $ = s => document.querySelector(s), U = () => window.EasyUI, S = () => (window.EasyUI || {}).state || {}, esc = x => String(x ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -42,7 +42,7 @@
     { t: 'Choose a template', x: 'In 🧱 Build, “New from template…” makes a whole design: groups, visits, variables and expected values. The regional anaesthesia trial is a good first one.', at: '#mbTpl', show: () => { B().open(); B().setPhase('build'); }, go: () => { const D = B().fromTemplate('ra2'); B().design = D; B().render(); } },
     { t: 'Look at the variables', x: 'Tab 3 · Variables: click a variable to see its type, the visits it is measured at and 🎲 Generate this variable (its values in each group).', at: '[data-mbtab="vars"]', show: () => { B().setPhase('build'); }, go: () => { const b = $('[data-mbtab="vars"]'); if (b) b.click(); } },
     { t: 'Generate the data', x: '🎲 Generate makes simulated patients from the design — the same seed gives the same data. Choose “Significant” on an outcome to see a difference.', at: '[data-gtop="go"]', show: () => { B().setPhase('generate'); }, go: () => { const b = $('[data-gtop="go"]'); if (b) b.click(); } },
-    { t: 'Analyze these data', x: '“📊 Analyze these data” sends the simulated master sheet to Easy Stat, with its groups, visits and tables already set.', at: '#genSend', show: () => { B().setPhase('generate'); }, go: () => { const b = $('#genSend') || $('#genSend2'); if (b) { b.disabled = false; b.click(); } } },
+    { t: 'Analyze these data', x: '“📊 Analyze these data” sends the simulated master sheet to ProfEasyStat, with its groups, visits and tables already set.', at: '#genSend', show: () => { B().setPhase('generate'); }, go: () => { const b = $('#genSend') || $('#genSend2'); if (b) { b.disabled = false; b.click(); } } },
     { t: 'Make the report', x: 'Step 12 runs every test chosen for you (each choice is explained in steps 2–11) and shows the report: methods, tables, figures and comments.', at: '#p12 .btn.primary, #btnRun', show: () => { U().go(12); }, go: () => { U().go(12); U().runAnalysis(); } },
     { t: 'Download the Word file', x: '⬇ Word gives the report as a Word file, ready to edit. That is a whole study — from a design to a report — in a few minutes.', at: '#uxWord', show: () => {}, go: () => { const b = $('#uxWord'); if (b) b.click(); } }];
   let cur = -1, card = null;

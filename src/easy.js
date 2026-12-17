@@ -1,4 +1,4 @@
-/* Prof Easy Stat — round 7, easier use: quick start, simple options, step filters, folding, hidden tools, compact preview,
+/* ProfEasyStat — round 7, easier use: quick start, simple options, step filters, folding, hidden tools, compact preview,
    tips, plain words, glossary tooltips, walkthroughs, what's new, recent tools, shortcuts and commands, one-table Word,
    export everything, touch and colour-blind modes, read aloud, settings history, autosave versions, design detection,
    units, FAQ, explain a table, diagnostics. Works through window.EasyUI. */
@@ -158,8 +158,8 @@ html.e-cb .chip.ok,html.e-cb .ux2-st.auto{color:#1565C0!important}html.e-cb .chi
 
   /* ---------- E50: a diagnostic file for reporting a problem (no patient data) ---------- */
   const ERRS = []; addEventListener('error', e => { ERRS.push(`${new Date().toISOString()} ${e.message} @ ${e.filename}:${e.lineno}`); if (ERRS.length > 30) ERRS.shift(); });
-  function diagnostics() { const c = S().cfg ? JSON.parse(JSON.stringify(S().cfg, (k, v) => k === 'org' ? undefined : v)) : null, d = { app: 'Prof Easy Stat v1.0', version: VERSION, at: new Date().toISOString(), browser: navigator.userAgent, screen: `${innerWidth}×${innerHeight}`, step: step(), rows: S().data ? S().data.rows.length : 0, columns: S().data ? S().data.headers.length : 0, settings: c, errors: ERRS };
-    U.saveUrl(URL.createObjectURL(new Blob([JSON.stringify(d, null, 1)], { type: 'application/json' })), 'Easy Stat - diagnostic (no patient data).json'); U.toast('Diagnostic file saved: the settings and errors, without any patient data'); }
+  function diagnostics() { const c = S().cfg ? JSON.parse(JSON.stringify(S().cfg, (k, v) => k === 'org' ? undefined : v)) : null, d = { app: 'ProfEasyStat v1.0', version: VERSION, at: new Date().toISOString(), browser: navigator.userAgent, screen: `${innerWidth}×${innerHeight}`, step: step(), rows: S().data ? S().data.rows.length : 0, columns: S().data ? S().data.headers.length : 0, settings: c, errors: ERRS };
+    U.saveUrl(URL.createObjectURL(new Blob([JSON.stringify(d, null, 1)], { type: 'application/json' })), 'ProfEasyStat - diagnostic (no patient data).json'); U.toast('Diagnostic file saved: the settings and errors, without any patient data'); }
 
   /* ---------- the View options, the menu, and the hooks ---------- */
   function viewPanel() { const v = ls.get('view', {}); const p = panel('ezView', '👁 Easier view', `<label class="check"><input type="checkbox" data-ezv2="simple" ${document.documentElement.classList.contains('e-simple') ? 'checked' : ''}><span><b>Essential options only</b> (steps 4–11; the rest one click away)</span></label><label class="check"><input type="checkbox" data-ezv2="plain" ${v.plain ? 'checked' : ''}><span><b>Plain words</b> for the tests (“Compare two averages (t-test)”)</span></label><label class="check"><input type="checkbox" data-ezv2="compact" ${v.compact ? 'checked' : ''}><span><b>Compact report preview</b> (comments folded, figures hidden)</span></label><label class="check"><input type="checkbox" data-ezv2="touch" ${v.touch ? 'checked' : ''}><span><b>Large touch targets</b> (tablet)</span></label><label class="check"><input type="checkbox" data-ezv2="cb" ${v.cb ? 'checked' : ''}><span><b>Colour-blind-safe interface</b> (blue / orange instead of green / red)</span></label>

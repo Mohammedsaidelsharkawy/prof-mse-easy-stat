@@ -1,4 +1,4 @@
-/* Prof Easy Stat — round 24: the type of the study shared by 📊 Analyze and 🧱 Build; the page not saved or shown as source by the usual shortcuts. */
+/* ProfEasyStat — round 24: the type of the study shared by 📊 Analyze and 🧱 Build; the page not saved or shown as source by the usual shortcuts. */
 (function () {
   'use strict';
   const $ = s => document.querySelector(s), U = () => window.EasyUI, B = () => window.EasyBuilder;

@@ -1,4 +1,4 @@
-/* Prof Easy Stat — round 7, organisation: projects with folders, colours, pins, search, duplicate, status, backup;
+/* ProfEasyStat — round 7, organisation: projects with folders, colours, pins, search, duplicate, status, backup;
    merge another file's rows; notes and attachments; a timeline; the report organised (chapters, appendix, labels, stars,
    status, per report); cross-references; variable sets; an analysis plan board; milestones and their comparison; table
    history; a task board with templates; weekly summary; time log; people, assignments, mentions; read-only copies;
@@ -31,7 +31,7 @@
     $('#pjRestore').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const j = JSON.parse(await f.text()); const L = j.projects || []; for (const r of L) await X.libPut(r); U.toast(`${L.length} project(s) restored`); re(); } catch (err) { U.toast('Not a backup file'); } };
     p.onclick = async e => { const v = e.target.closest('[data-pjv]'); if (v) return projects2(v.dataset.pjv, q, folder, showArch); const b = e.target.closest('[data-pj]'); if (!b) return; e.preventDefault(); const [k, id] = b.dataset.pj.split('|'), rec = id ? await X.libGet(id) : null;
       if (k === 'keep') { await X.keepInLibrary(); return re(); } if (k === 'arch') return projects2(view, q, folder, !showArch);
-      if (k === 'backup') { U.saveUrl(URL.createObjectURL(new Blob([JSON.stringify({ app: 'ProfMSE-EasyStat-backup', at: new Date().toISOString(), projects: all })], { type: 'application/json' })), `Easy Stat - all projects ${new Date().toISOString().slice(0, 10)}.json`); return; }
+      if (k === 'backup') { U.saveUrl(URL.createObjectURL(new Blob([JSON.stringify({ app: 'ProfMSE-EasyStat-backup', at: new Date().toISOString(), projects: all })], { type: 'application/json' })), `ProfEasyStat - all projects ${new Date().toISOString().slice(0, 10)}.json`); return; }
       if (!rec) return;
       if (k === 'open') { if (S().data && !confirm(`Open “${rec.name}”?`)) return; U.openAny(rec.json, rec.json.file); S().libId = rec.id; p.classList.remove('open'); return; }
       if (k === 'pin') { rec.pinned = !rec.pinned; await X.libPut(rec); return re(); }

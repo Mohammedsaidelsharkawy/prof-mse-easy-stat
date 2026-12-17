@@ -1,4 +1,4 @@
-/* Prof Easy Stat — round 19: getting data in (paste a table, a Google Sheets link, a photo of a data sheet), checking the
+/* ProfEasyStat — round 19: getting data in (paste a table, a Google Sheets link, a photo of a data sheet), checking the
    data (impossible values, digit preference, suspicious patterns, consistency between columns), one-click group × time and
    questionnaire validation, a results summary table, a supervisor's suggested changes (accept / reject), comparing with another
    saved project, the decision tree of a test, and likely examiner questions with suggested answers. */

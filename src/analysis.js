@@ -1,4 +1,4 @@
-/* Prof Easy Stat — runs the analysis and builds report models (tables, comments, figures) */
+/* ProfEasyStat — runs the analysis and builds report models (tables, comments, figures) */
 const Analysis = (() => {
   const S = Stats;
   const POSITIVE = /^(yes|y|true|positive|present|1|done|completed|pos)$/i;

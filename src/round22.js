@@ -1,4 +1,4 @@
-/* Prof Easy Stat — round 22: dialog boxes and side panels close when you click outside them. */
+/* ProfEasyStat — round 22: dialog boxes and side panels close when you click outside them. */
 (function () {
   'use strict';
   // a <dialog> shown as a modal: a press that starts and ends on its backdrop (outside its box) closes it

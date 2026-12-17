@@ -1,4 +1,4 @@
-/* Prof Easy Stat — round 20: options for ⬇ Blank template (design, timepoints, patients, guide and codes sheets, Excel or CSV). */
+/* ProfEasyStat — round 20: options for ⬇ Blank template (design, timepoints, patients, guide and codes sheets, Excel or CSV). */
 (function () {
   'use strict';
   const $ = s => document.querySelector(s), esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -54,7 +54,7 @@
     const head = ['ID', ...(groups.length ? ['Group'] : []), ...base, ...reps.flatMap(r => tps.length ? tps.map(t => `${r}_${t}`) : [r]), ...end];
     const width = String(Math.max(n, 1)).length < 3 ? 3 : String(n).length;
     const rows = Array.from({ length: n }, (_, i) => { const r = head.map(() => ''); r[0] = pre + String(i + 1).padStart(width, '0'); if (groups.length && fillG) r[1] = groups[i % groups.length]; return r; });
-    const name = `Easy Stat template - ${DESIGNS[design] ? DESIGNS[design].name.replace(/[\\/:*?"<>|]/g, '-') : 'data'}`;
+    const name = `ProfEasyStat template - ${DESIGNS[design] ? DESIGNS[design].name.replace(/[\\/:*?"<>|]/g, '-') : 'data'}`;
     if (fmt === 'csv') { const q = x => /[",\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x; const blob = new Blob(['﻿' + [head, ...rows].map(r => r.map(q).join(',')).join('\r\n')], { type: 'text/csv' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name + '.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); return; }
     const wb = XLSX.utils.book_new(), ws = XLSX.utils.aoa_to_sheet([head, ...rows]); ws['!cols'] = head.map(h => ({ wch: Math.max(8, h.length + 2) })); XLSX.utils.book_append_sheet(wb, ws, 'Data');
     if (guide) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['How to fill the Data sheet'], [],

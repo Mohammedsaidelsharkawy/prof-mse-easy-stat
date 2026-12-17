@@ -1,4 +1,4 @@
-/* Prof Easy Stat — round 27: the analysis of each repeated measure chosen automatically (step 4), with the reason for each part and a way to change it for one measure. */
+/* ProfEasyStat — round 27: the analysis of each repeated measure chosen automatically (step 4), with the reason for each part and a way to change it for one measure. */
 (function () {
   'use strict';
   const $ = s => document.querySelector(s), U = () => window.EasyUI, S = () => (window.EasyUI || {}).state || {}, esc = x => String(x ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);

@@ -1,4 +1,4 @@
-/* Prof Easy Stat — round 29: the rest of the easier workflow.
+/* ProfEasyStat — round 29: the rest of the easier workflow.
    1. 🎨 Style: one drawer with the look of the whole report — format and journal style, preset, numbers, text, tables,
       figures and page — from any stage. Each control IS the setting of its step (it changes that field), so nothing is duplicated.
    2. 🔍 One outcome at a time: step 12 shows one table with its comment beside its figures, with ‹ › and a list of all tables;
