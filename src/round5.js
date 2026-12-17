@@ -201,7 +201,8 @@
       ${items.length ? `<div style="margin-top:6px"><b>Due soon</b>${items.slice(0, 8).map(([d, t, n, id]) => `<div class="${d < today ? 'ux-over' : ''}">${esc(d)} — ${esc(t)} <span class="legend-note">(${esc(n.length > 50 ? n.slice(0, 48) + '…' : n)})</span> <a href="#" data-r5open="${id}">open</a></div>`).join('')}</div>` : ''}
       ${favs.length ? `<div class="legend-note" style="margin-top:6px">★ My tools (in step 12): ${favs.map(f => esc((document.getElementById(f) || {}).textContent || f)).join(' · ')}</div>` : ''}`;
     box.onclick = async e => { const b = e.target.closest('[data-r5open],[data-r5s]'); if (!b) return; e.preventDefault(); if (b.dataset.r5s) return X.projects && X.projects(); const all2 = await X.libAll(), rec = all2.find(x => x.id === b.dataset.r5open); if (rec) { U.openAny(rec.json, rec.json.file); S().libId = rec.id; } }; }
-  setTimeout(startPage, 400);
+  // removed at the user's request: the "👋 Welcome back" card (recent projects stay under 📁 Project → Recent and Projects in this browser)
+  void startPage;
 
   /* ---------- the buttons ---------- */
   const on = (id, fn) => { const b = document.getElementById(id); if (b) b.onclick = fn; };
