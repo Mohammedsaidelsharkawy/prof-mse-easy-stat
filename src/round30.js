@@ -35,7 +35,7 @@
   .r30-h{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted,#6b7280);padding:10px 10px 4px}
   .r30-h:first-child{padding-top:4px}
   .r30-sep{height:1px;background:var(--line,#e5e7eb);margin:6px 4px}
-  .ux-more,#r25File{display:none!important}
+  .ux-more{display:none!important}
   header.r30-in #r30Bar{margin:0;padding:0;border-top:0;max-width:none;flex:0 1 auto;min-width:0}
   header.r30-in .r30-m{margin-top:0;padding:7px 8px;font-size:13px;gap:5px}header.r30-in .r30-m .r30-ar{display:none}
   header.r30-in .top-actions > .btn:not(.ux-word) .tl,header.r30-in .top-actions > label.btn .tl{display:none}
@@ -122,18 +122,22 @@
     relabel($('#orgProjects'), 'Projects in this browser', 'A dashboard of every study kept in this browser, with tags and an archive');
     const ex = $('#uxExport'); if (ex) { d.appendChild(H('Export')); d.appendChild(ex); }
     const rec = $('#uxRecent'); if (rec) { const h = H('Recent'); h.id = 'r30RecentH'; d.append(h, rec); const upd = () => { h.hidden = !rec.textContent.trim(); }; upd(); new MutationObserver(upd).observe(rec, { childList: true, subtree: true, characterData: true }); }
-    const fileBox = $('#r25File'); if (fileBox) fileBox.remove();
   }
 
   /* ---------- the tools of ☰ More go to their menus, now and when added later ---------- */
-  const classify = n => (n.dataset.r25g) || (window.EasyR25 && window.EasyR25.classify ? window.EasyR25.classify(n) : 'other');
+  // which menu a tool belongs to, by its label (tools added later by other modules land in the right menu too)
+  const GROUPS = [
+    ['data', /dataset|lock|outlier|detective|select cases|split file|tidy the column|merge a colleague|add rows|paste a table|data checks|generate \/ change|variable sets|what these data look like|compare with another dataset|variable templates/],
+    ['analysis', /analyses at a glance|settings templates|batch report|reports from these data|analysis log|make my report|how the test was chosen|sample-size|sample size|roc cut-off|live report|suggested changes|examiner|export|audit log|house style|setup|print this screen|compare with another project|history of the settings|autosaved/],
+    ['project', /dashboard|what's left|what’s left|task board|milestones|timeline|notebook|this week|time log|people|discussions|read-only|checklist|your name|auto-save|storage|diagnostic file|recent actions|try without risk|sandbox/],
+    ['help', /first study|tour|course|help centre|guided first|guess the test|show me how|questions people ask|what’s new|what's new|tips again|shortcuts|show the app for/],
+    ['display', /display settings|interface colour|arrange the header|install as an app|easier view/]];
+  const classify = n => { if (n.dataset.r25g) return n.dataset.r25g; const t = ((n.textContent || '') + ' ' + (n.title || '')).toLowerCase(); for (const [k, re] of GROUPS) if (re.test(t)) return k; return 'other'; };
   function sweep() {
     const more = $('.ux-more .ux-menu'); if (!more) return;
-    [...more.children].forEach(c => { if (c.classList.contains('ux-msearch') || c.classList.contains('r25-mh')) return;
+    [...more.children].forEach(c => { if (c.classList.contains('ux-msearch')) return;
       if (c.id === 'uxRecent' || ['btnNew', 'btnSaveProj', 'orgProjects', 'btnReloadTop', 'uxExport'].includes(c.id) || (c.querySelector && c.querySelector('#projFile'))) { dds.file.appendChild(c); return; }
-      const k = classify(c); c.classList.remove('r25-on'); (dds[k] || dds.other).appendChild(c); });
-    // a file menu built later by round 25 (or left over) gives up its items too
-    const fm = $('.r25-fmenu'); if (fm) [...fm.children].forEach(c => dds.file.appendChild(c));
+      const k = classify(c); (dds[k] || dds.other).appendChild(c); });
     Object.entries(dds).forEach(([k, d]) => { const b = bar.querySelector(`.r30-m[data-r30="${k}"]`); if (b) b.hidden = k !== 'file' && !d.querySelector('.btn, button, a, select'); });
   }
   fillProject(); sweep(); place();
@@ -144,5 +148,5 @@
   // the phone's bottom "More" tab: the menu bar instead of the old ☰ More menu
   const mb = $('#uxMore'); if (mb) mb.addEventListener('click', e => { e.stopImmediatePropagation(); e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); setTimeout(() => open('data'), 250); }, true);
 
-  window.EasyMenubar = { open, close: closeAll, menus: dds };
+  window.EasyMenubar = { open, close: closeAll, menus: dds, classify };
 })();

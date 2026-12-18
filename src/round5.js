@@ -190,19 +190,7 @@
     else if (k === '/' || k === '?') X.panel('r5Keys', '⌨ Report shortcuts', '<table class="ux2-tbl"><tbody>' + [['Alt + ↓ / ↑', 'next / previous comment'], ['Alt + N', 'next part marked ⚠'], ['Alt + L', 'lock or unlock the part'], ['Alt + A', 'approve the comment (review mode)'], ['Alt + X', 'explain mode: click a number to see how it was made'], ['Alt + click a number', 'explain that number'], ['Esc (in a comment)', 'back to the automatic text'], ['Ctrl + K', 'find anything']].map(([a, b]) => `<tr><td><b>${a}</b></td><td>${b}</td></tr>`).join('') + '</tbody></table>');
     else done = false; if (done) e.preventDefault(); });
 
-  /* ---------- U3: the start page: recent projects, today's tasks and deadlines, pinned tools ---------- */
-  async function startPage() { const p1 = $('#p1 .card'); if (!p1 || S().data) { const o = $('#r5Start'); if (o && S().data) o.remove(); return; } let all = []; try { all = X.libAll ? await X.libAll() : []; } catch (e) { /* none */ }
-    const today = new Date().toISOString().slice(0, 10), soon = new Date(Date.now() + 14 * 864e5).toISOString().slice(0, 10), items = [];
-    all.filter(p => !p.archived).forEach(p => { const o = ((p.json || {}).cfg || {}).org || {}; (o.tasks || []).filter(t => !t.done && t.due && t.due <= soon).forEach(t => items.push([t.due, `📌 ${t.text}`, p.name, p.id])); Object.entries(o.checklist || {}).forEach(([k, c]) => { if (c.due && c.status !== 'done' && c.due <= soon) items.push([c.due, `🗓 ${{ design: 'Design', ethics: 'Ethics approval', collect: 'Data collection', clean: 'Cleaning', analysis: 'Analysis', report: 'Report written', review: 'Supervisor review', submit: 'Submission' }[k] || k}`, p.name, p.id]); }); });
-    items.sort((a, b) => a[0].localeCompare(b[0])); const favs = (() => { try { return JSON.parse(localStorage.getItem('ux2.favTools') || '[]'); } catch (e) { return []; } })(), recent = all.filter(p => !p.archived).sort((a, b) => b.at - a.at).slice(0, 5);
-    if (!recent.length && !items.length && !favs.length) return; let box = $('#r5Start'); if (!box) { box = el('div', 'report-sec r5-start'); box.id = 'r5Start'; p1.prepend(box); }
-    box.innerHTML = `<div class="row" style="gap:8px;align-items:center"><b>👋 Welcome back${who() ? `, ${esc(who())}` : ''}</b><span class="spacer"></span><button class="btn ghost small" type="button" data-r5s="all">📁 All projects</button></div>
-      ${recent.length ? `<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">${recent.map(p => `<button class="btn ghost small" type="button" data-r5open="${p.id}" title="${esc(p.sum && p.sum.prim || '')}">📄 ${esc(p.name.slice(0, 40))} <span class="legend-note">${new Date(p.at).toLocaleDateString('en-GB')}</span></button>`).join('')}</div>` : ''}
-      ${items.length ? `<div style="margin-top:6px"><b>Due soon</b>${items.slice(0, 8).map(([d, t, n, id]) => `<div class="${d < today ? 'ux-over' : ''}">${esc(d)} — ${esc(t)} <span class="legend-note">(${esc(n.length > 50 ? n.slice(0, 48) + '…' : n)})</span> <a href="#" data-r5open="${id}">open</a></div>`).join('')}</div>` : ''}
-      ${favs.length ? `<div class="legend-note" style="margin-top:6px">★ My tools (in step 12): ${favs.map(f => esc((document.getElementById(f) || {}).textContent || f)).join(' · ')}</div>` : ''}`;
-    box.onclick = async e => { const b = e.target.closest('[data-r5open],[data-r5s]'); if (!b) return; e.preventDefault(); if (b.dataset.r5s) return X.projects && X.projects(); const all2 = await X.libAll(), rec = all2.find(x => x.id === b.dataset.r5open); if (rec) { U.openAny(rec.json, rec.json.file); S().libId = rec.id; } }; }
-  // removed at the user's request: the "👋 Welcome back" card (recent projects stay under 📁 Project → Recent and Projects in this browser)
-  void startPage;
+  /* U3 (the start page with recent projects) was removed: recent projects are under 📁 Project. */
 
   /* ---------- the buttons ---------- */
   const on = (id, fn) => { const b = document.getElementById(id); if (b) b.onclick = fn; };

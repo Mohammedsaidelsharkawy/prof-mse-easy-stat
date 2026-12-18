@@ -306,7 +306,7 @@
 
   /* ---------- 5. recent work ---------- */
   function recordRecent() { const st = S(), list = ls.get('recent', []).filter(r => r.file !== st.file); list.unshift({ file: st.file, rows: st.data.rows.length, at: Date.now() }); ls.set('recent', list.slice(0, 6)); drawRecent(); }
-  function drawRecent() { const list = ls.get('recent', []); let box = $('#uxRecent'); const pm = $('.r25-fmenu') || (drawRecent.n > 4 ? p1card : null); if (!pm) { drawRecent.n = (drawRecent.n || 0) + 1; setTimeout(drawRecent, 1500); return; } if (!box) { box = el('div', 'ux-recent r26-recent'); box.id = 'uxRecent'; pm.appendChild(box); } else if (box.parentElement !== pm) pm.appendChild(box);
+  function drawRecent() { const list = ls.get('recent', []); let box = $('#uxRecent'); const pm = $('.r30-dd[data-r30="file"]') || (drawRecent.n > 4 ? p1card : null); if (!pm) { drawRecent.n = (drawRecent.n || 0) + 1; setTimeout(drawRecent, 1500); return; } if (!box) { box = el('div', 'ux-recent r26-recent'); box.id = 'uxRecent'; pm.appendChild(box); } else if (box.parentElement !== pm) pm.appendChild(box);
     box.innerHTML = list.length ? `<div class="legend-note">🕘 Recent work</div>${list.map((r, i) => `<button class="btn light small" type="button" data-uxrecent="${i}" title="Continue this work">📄 ${esc(String(r.file || '').replace(/\.[^.]+$/, ''))} · ${r.rows} rows · ${new Date(r.at).toLocaleDateString()}</button>`).join(' ')}` : ''; }
   drawRecent();
   document.addEventListener('click', e => { const b = e.target.closest('[data-uxrecent]'); if (!b) return; const r = ls.get('recent', [])[+b.dataset.uxrecent]; let j = null; try { j = JSON.parse(localStorage.getItem('easystat.autosave') || 'null'); } catch (err) { /* none */ }

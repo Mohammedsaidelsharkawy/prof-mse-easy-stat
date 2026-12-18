@@ -6,7 +6,7 @@
   const css = document.createElement('style');
   css.textContent = `.r26-lmm{margin:0 0 10px;padding:8px 12px;border:1px solid #E5B53A;background:#FFF8E6;border-radius:10px;color:#4a3800;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
   :root[data-theme="dark"] .r26-lmm{background:#3a300f;color:#ffe9a8}
-  .r26-recent{border-top:1px solid var(--line);margin-top:4px;padding-top:4px}.r26-recent .legend-note{padding:2px 10px}
+
   .r26-coach{position:fixed;right:18px;bottom:18px;z-index:9999;width:min(360px,calc(100vw - 36px));background:var(--card);border:2px solid var(--accent,#7c3aed);border-radius:14px;box-shadow:0 14px 40px rgba(28,22,72,.3);padding:12px 14px}
   .r26-coach h4{margin:0 0 4px}.r26-hl{outline:3px solid #F59E0B!important;outline-offset:3px;border-radius:8px;animation:r26p 1.2s ease-in-out infinite}
   @keyframes r26p{50%{outline-color:#FCD34D}}
@@ -25,14 +25,8 @@
     $('#r26LmmGo').onclick = () => { cb.checked = true; cb.dispatchEvent(new Event('change', { bubbles: true })); cb.dispatchEvent(new Event('input', { bubbles: true })); h.remove(); toast('Repeated measures: linear mixed model (group, time and group × time, a random intercept per patient)'); }; }
   setInterval(lmmHint, 1500);
 
-  /* 16. 📁 Project ▾: the recent projects (kept in My projects), opened in one click; a saved or opened project is kept there too */
-  async function recent() { const m = $('.r25-fmenu'), X = window.EasyUX2; if (!m || !X || !X.libAll) return; let box = m.querySelector('.r26-recent'); if (!box) { box = document.createElement('div'); box.className = 'r26-recent'; m.appendChild(box); }
-    let all = []; try { all = await X.libAll(); } catch (e) { box.innerHTML = '<div class="legend-note">Recent projects need the browser storage (not in a private window).</div>'; return; }
-    const L = all.filter(r => !r.archived).sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 5);
-    box.innerHTML = `<div class="legend-note">🕘 Recent projects</div>${L.length ? L.map(r => `<button class="btn light small" type="button" data-r26open="${esc(r.id)}" title="${esc(r.name)} — kept ${esc(new Date(r.at).toLocaleString())}">📄 ${esc(String(r.name).slice(0, 40))} <span class="legend-note">${esc(new Date(r.at).toLocaleDateString())}</span></button>`).join('') : '<div class="legend-note">None yet — 💾 Save project keeps it here too.</div>'}`; }
-  document.addEventListener('click', async e => { const b = e.target.closest && e.target.closest('[data-r26open]'); if (!b) return; const X = window.EasyUX2; let rec = null; try { rec = await X.libGet(b.dataset.r26open); } catch (er) { /* storage */ } if (!rec) { toast('This project is no longer kept'); return; }
-    if (S().data && !confirm(`Open “${rec.name}”? The open project is replaced (save it first if needed).`)) return; U().openAny(rec.json, rec.json.file); S().libId = rec.id; toast(`“${rec.name}” opened`); }, true);
-  document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#r25FileBtn')) setTimeout(recent, 0);
+  /* 16. a saved or opened project is kept in Projects in this browser (the recent list is in 📁 Project) */
+  document.addEventListener('click', e => {
     if (e.target.closest && e.target.closest('#btnSaveProj')) setTimeout(() => { const X = window.EasyUX2; if (X && X.keepInLibrary && S().data) X.keepInLibrary(true).catch(() => {}); }, 800); }, true);
   document.addEventListener('change', e => { if (e.target && e.target.id === 'projFile' && e.target.files && e.target.files[0]) setTimeout(() => { const X = window.EasyUX2; if (X && X.keepInLibrary && S().data) X.keepInLibrary(true).catch(() => {}); }, 2500); }, true);
 
@@ -54,7 +48,7 @@
       if (k === 'do') { try { await s.go(); } catch (er) { console.error(er); toast('Could not do it here — do it on the page, then Next'); } setTimeout(() => show(cur + 1), cur === 3 ? 4500 : cur === 4 ? 1500 : 900); } };
     setTimeout(() => hl(s.at), 400); }
   function end() { cur = -1; if (card) { card.remove(); card = null; } document.querySelectorAll('.r26-hl').forEach(x => x.classList.remove('r26-hl')); }
-  function addMenu() { const m = $('.ux-menu:not(.r25-fmenu)'); if (!m || m.querySelector('#r26First')) return; const b = document.createElement('button'); b.type = 'button'; b.className = 'btn light small'; b.id = 'r26First'; b.textContent = '🚀 First study in 10 minutes'; b.title = 'A guided first study: a template, simulated data, the analysis and the Word report — each step shown, or done for you'; b.onclick = () => { if (B() && B().design && B().design.vars && B().design.vars.length && !confirm('The guide starts from a template: the current design is replaced at step 1 if you press “Do it for me”. Go on?')) return; show(0); }; m.appendChild(b); }
+  function addMenu() { const m = $('.ux-more .ux-menu'); if (!m || m.querySelector('#r26First')) return; const b = document.createElement('button'); b.type = 'button'; b.className = 'btn light small'; b.id = 'r26First'; b.textContent = '🚀 First study in 10 minutes'; b.title = 'A guided first study: a template, simulated data, the analysis and the Word report — each step shown, or done for you'; b.onclick = () => { if (B() && B().design && B().design.vars && B().design.vars.length && !confirm('The guide starts from a template: the current design is replaced at step 1 if you press “Do it for me”. Go on?')) return; show(0); }; m.appendChild(b); }
   setTimeout(addMenu, 2500);
   // 🎲 Demo data (then its design and size) at the end of the line of step 1, whatever else is added to it
   setInterval(() => { const d = $('#demoBox'); if (d && d.parentElement && d.parentElement.lastElementChild !== d) d.parentElement.appendChild(d); }, 1000);
@@ -79,5 +73,5 @@
       $('#r26Full').onchange = e => { try { localStorage.setItem('r26.full', e.target.checked ? '1' : '0'); } catch (er) { /* storage */ } fullSheet(); }; }
     $('#r26Full').checked = on; wrap.style.maxHeight = on ? 'none' : '480px'; }
   setInterval(fullSheet, 1500); setTimeout(fullSheet, 500);
-  window.EasyR26 = { lmmHint, recent, guide: show, endGuide: end };
+  window.EasyR26 = { lmmHint, guide: show, endGuide: end };
 })();

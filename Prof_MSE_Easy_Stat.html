@@ -178,7 +178,7 @@ textarea{min-height:90px;resize:vertical;line-height:1.5}
 .g2{grid-template-columns:repeat(2,minmax(0,1fr))}
 .g3{grid-template-columns:repeat(3,minmax(0,1fr))}
 .g4{grid-template-columns:repeat(4,minmax(0,1fr))}
-@media (max-width:820px){.g2,.g3,.g4{grid-template-columns:1fr}}
+@media (max-width:820px){.g2,.g3,.g4{grid-template-columns:minmax(0,1fr)}}
 
 .tbl-wrap{overflow:auto;border:1px solid var(--line);border-radius:12px;max-height:520px}
 table.t{border-collapse:collapse;width:100%;font-size:13.5px}
@@ -41620,7 +41620,7 @@ document.getElementById('out').textContent=L?(100/(1+Math.exp(-z))).toFixed(1)+'
 
   /* ---------- 5. recent work ---------- */
   function recordRecent() { const st = S(), list = ls.get('recent', []).filter(r => r.file !== st.file); list.unshift({ file: st.file, rows: st.data.rows.length, at: Date.now() }); ls.set('recent', list.slice(0, 6)); drawRecent(); }
-  function drawRecent() { const list = ls.get('recent', []); let box = $('#uxRecent'); const pm = $('.r25-fmenu') || (drawRecent.n > 4 ? p1card : null); if (!pm) { drawRecent.n = (drawRecent.n || 0) + 1; setTimeout(drawRecent, 1500); return; } if (!box) { box = el('div', 'ux-recent r26-recent'); box.id = 'uxRecent'; pm.appendChild(box); } else if (box.parentElement !== pm) pm.appendChild(box);
+  function drawRecent() { const list = ls.get('recent', []); let box = $('#uxRecent'); const pm = $('.r30-dd[data-r30="file"]') || (drawRecent.n > 4 ? p1card : null); if (!pm) { drawRecent.n = (drawRecent.n || 0) + 1; setTimeout(drawRecent, 1500); return; } if (!box) { box = el('div', 'ux-recent r26-recent'); box.id = 'uxRecent'; pm.appendChild(box); } else if (box.parentElement !== pm) pm.appendChild(box);
     box.innerHTML = list.length ? `<div class="legend-note">🕘 Recent work</div>${list.map((r, i) => `<button class="btn light small" type="button" data-uxrecent="${i}" title="Continue this work">📄 ${esc(String(r.file || '').replace(/\.[^.]+$/, ''))} · ${r.rows} rows · ${new Date(r.at).toLocaleDateString()}</button>`).join(' ')}` : ''; }
   drawRecent();
   document.addEventListener('click', e => { const b = e.target.closest('[data-uxrecent]'); if (!b) return; const r = ls.get('recent', [])[+b.dataset.uxrecent]; let j = null; try { j = JSON.parse(localStorage.getItem('easystat.autosave') || 'null'); } catch (err) { /* none */ }
@@ -47082,19 +47082,7 @@ html.ux2-review #report textarea{border-color:transparent;background:transparent
     else if (k === '/' || k === '?') X.panel('r5Keys', '⌨ Report shortcuts', '<table class="ux2-tbl"><tbody>' + [['Alt + ↓ / ↑', 'next / previous comment'], ['Alt + N', 'next part marked ⚠'], ['Alt + L', 'lock or unlock the part'], ['Alt + A', 'approve the comment (review mode)'], ['Alt + X', 'explain mode: click a number to see how it was made'], ['Alt + click a number', 'explain that number'], ['Esc (in a comment)', 'back to the automatic text'], ['Ctrl + K', 'find anything']].map(([a, b]) => `<tr><td><b>${a}</b></td><td>${b}</td></tr>`).join('') + '</tbody></table>');
     else done = false; if (done) e.preventDefault(); });
 
-  /* ---------- U3: the start page: recent projects, today's tasks and deadlines, pinned tools ---------- */
-  async function startPage() { const p1 = $('#p1 .card'); if (!p1 || S().data) { const o = $('#r5Start'); if (o && S().data) o.remove(); return; } let all = []; try { all = X.libAll ? await X.libAll() : []; } catch (e) { /* none */ }
-    const today = new Date().toISOString().slice(0, 10), soon = new Date(Date.now() + 14 * 864e5).toISOString().slice(0, 10), items = [];
-    all.filter(p => !p.archived).forEach(p => { const o = ((p.json || {}).cfg || {}).org || {}; (o.tasks || []).filter(t => !t.done && t.due && t.due <= soon).forEach(t => items.push([t.due, `📌 ${t.text}`, p.name, p.id])); Object.entries(o.checklist || {}).forEach(([k, c]) => { if (c.due && c.status !== 'done' && c.due <= soon) items.push([c.due, `🗓 ${{ design: 'Design', ethics: 'Ethics approval', collect: 'Data collection', clean: 'Cleaning', analysis: 'Analysis', report: 'Report written', review: 'Supervisor review', submit: 'Submission' }[k] || k}`, p.name, p.id]); }); });
-    items.sort((a, b) => a[0].localeCompare(b[0])); const favs = (() => { try { return JSON.parse(localStorage.getItem('ux2.favTools') || '[]'); } catch (e) { return []; } })(), recent = all.filter(p => !p.archived).sort((a, b) => b.at - a.at).slice(0, 5);
-    if (!recent.length && !items.length && !favs.length) return; let box = $('#r5Start'); if (!box) { box = el('div', 'report-sec r5-start'); box.id = 'r5Start'; p1.prepend(box); }
-    box.innerHTML = `<div class="row" style="gap:8px;align-items:center"><b>👋 Welcome back${who() ? `, ${esc(who())}` : ''}</b><span class="spacer"></span><button class="btn ghost small" type="button" data-r5s="all">📁 All projects</button></div>
-      ${recent.length ? `<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">${recent.map(p => `<button class="btn ghost small" type="button" data-r5open="${p.id}" title="${esc(p.sum && p.sum.prim || '')}">📄 ${esc(p.name.slice(0, 40))} <span class="legend-note">${new Date(p.at).toLocaleDateString('en-GB')}</span></button>`).join('')}</div>` : ''}
-      ${items.length ? `<div style="margin-top:6px"><b>Due soon</b>${items.slice(0, 8).map(([d, t, n, id]) => `<div class="${d < today ? 'ux-over' : ''}">${esc(d)} — ${esc(t)} <span class="legend-note">(${esc(n.length > 50 ? n.slice(0, 48) + '…' : n)})</span> <a href="#" data-r5open="${id}">open</a></div>`).join('')}</div>` : ''}
-      ${favs.length ? `<div class="legend-note" style="margin-top:6px">★ My tools (in step 12): ${favs.map(f => esc((document.getElementById(f) || {}).textContent || f)).join(' · ')}</div>` : ''}`;
-    box.onclick = async e => { const b = e.target.closest('[data-r5open],[data-r5s]'); if (!b) return; e.preventDefault(); if (b.dataset.r5s) return X.projects && X.projects(); const all2 = await X.libAll(), rec = all2.find(x => x.id === b.dataset.r5open); if (rec) { U.openAny(rec.json, rec.json.file); S().libId = rec.id; } }; }
-  // removed at the user's request: the "👋 Welcome back" card (recent projects stay under 📁 Project → Recent and Projects in this browser)
-  void startPage;
+  /* U3 (the start page with recent projects) was removed: recent projects are under 📁 Project. */
 
   /* ---------- the buttons ---------- */
   const on = (id, fn) => { const b = document.getElementById(id); if (b) b.onclick = fn; };
@@ -49447,63 +49435,6 @@ html.r21-all .ux2-pane::before{content:attr(data-r21lab);flex-basis:100%;font-we
   document.addEventListener('contextmenu', e => { const t = e.target; if (t && t.closest && t.closest('input, textarea, select, [contenteditable="true"]')) return; e.preventDefault(); }, true);
 })();
 
-/* ProfEasyStat — round 25: the header on one row (📁 Project ▾ holds new, open, save, projects, update the data, exports) and ☰ More arranged as menus (folding groups). */
-(function () {
-  'use strict';
-  const $ = s => document.querySelector(s), U = () => window.EasyUI;
-  const css = document.createElement('style');
-  css.textContent = `.r25-file{position:relative}.r25-file .ux-menu{left:0;right:auto;width:auto;min-width:240px;grid-template-columns:1fr!important}
-  @media (min-width:1150px){.top-actions:has(.r25-file) > .btn .tl{display:inline!important}.top-actions:has(.r25-file) .sc-badge .sv{display:inline-block!important}}
-  .ux-menu .r25-mh{grid-column:1/-1;display:flex;align-items:center;gap:6px;width:100%;text-align:left;background:var(--lav,#f3eefc);color:var(--ink);border:0;border-radius:8px;padding:8px 10px;margin-top:4px;font-weight:700;cursor:pointer}
-  .ux-menu .r25-mh .r25-n{font-weight:400;color:var(--muted);font-size:12px}.ux-menu .r25-mh .r25-ar{margin-left:auto;transition:transform .15s}.ux-menu .r25-mh.on .r25-ar{transform:rotate(90deg)}
-  .ux-menu:not(.r25-q) [data-r25g]:not(.r25-on){display:none!important}.ux-menu [data-r25g]{margin-left:8px;width:calc(100% - 8px)}
-  .ux-menu.r25-q .r25-mh{display:none}`;
-  document.head.appendChild(css);
-
-  // ☰ More: its tools in groups (each a folding menu); the search box still finds any of them
-  const GROUPS = [
-    ['data', '📂 Data', /dataset|lock|outlier|detective|select cases|split file|tidy the column|merge a colleague|add rows|paste a table|data checks|generate \/ change|variable sets|what these data look like|compare with another dataset|variable templates/],
-    ['analysis', '📊 Analysis and report', /analyses at a glance|settings templates|batch report|reports from these data|analysis log|make my report|how the test was chosen|sample-size|sample size|roc cut-off|live report|suggested changes|examiner|export|audit log|house style|setup|print this screen|compare with another project|history of the settings|autosaved/],
-    ['project', '🗂 Project management', /dashboard|what's left|what’s left|task board|milestones|timeline|notebook|this week|time log|people|discussions|read-only|checklist|your name|auto-save|storage|diagnostic file|recent actions|try without risk|sandbox/],
-    ['help', '🎓 Help and learning', /first study|tour|course|help centre|guided first|guess the test|show me how|questions people ask|what’s new|what's new|tips again|shortcuts|show the app for/],
-    ['display', '🎨 Display and setup', /display settings|interface colour|arrange the header|install as an app|easier view/],
-    ['other', '🧰 Other tools', null]];
-  const classify = n => { const t = ((n.textContent || '') + ' ' + (n.title || '')).toLowerCase(); for (const [k, , re] of GROUPS) if (re && re.test(t)) return k; return 'other'; };
-  let mo = null, busy = false;
-  function arrangeMore() { const menu = $('.ux-menu:not(.r25-fmenu)'); if (!menu || busy) return; busy = true;
-    try { const open = new Set((menu.dataset.r25open || '').split(' ').filter(Boolean)), heads = {};
-      GROUPS.forEach(([k, lab]) => { let h = menu.querySelector(`:scope > [data-r25h="${k}"]`); if (!h) { h = document.createElement('button'); h.type = 'button'; h.className = 'r25-mh'; h.dataset.r25h = k; h.setAttribute('aria-expanded', 'false'); h.innerHTML = `${lab} <span class="r25-n"></span><span class="r25-ar">▸</span>`; } heads[k] = h; });
-      const items = [...menu.children].filter(c => !c.classList.contains('ux-msearch') && !c.dataset.r25h);
-      items.forEach(c => { if (!c.dataset.r25g) c.dataset.r25g = classify(c); c.classList.toggle('r25-on', open.has(c.dataset.r25g)); });
-      if (mo) mo.disconnect();
-      GROUPS.forEach(([k]) => { const its = items.filter(c => c.dataset.r25g === k), h = heads[k]; if (!its.length) { h.remove(); return; } h.querySelector('.r25-n').textContent = `(${its.length})`; h.classList.toggle('on', open.has(k)); h.setAttribute('aria-expanded', String(open.has(k))); menu.appendChild(h); its.forEach(c => menu.appendChild(c)); });
-      if (mo) mo.observe(menu, { childList: true }); } finally { busy = false; } }
-  function wireMore() { const menu = $('.ux-menu:not(.r25-fmenu)'); if (!menu || menu.dataset.r25w) return; menu.dataset.r25w = 1;
-    menu.addEventListener('click', e => { const h = e.target.closest('.r25-mh'); if (!h) return; e.stopPropagation(); const open = new Set((menu.dataset.r25open || '').split(' ').filter(Boolean)), k = h.dataset.r25h;
-      if (open.has(k)) open.delete(k); else open.add(k); menu.dataset.r25open = [...open].join(' '); arrangeMore(); });
-    // searching: every group open, only the matching tools shown (by the search of the menu)
-    const sin = menu.querySelector('.ux-msearch input'); if (sin) sin.addEventListener('input', () => menu.classList.toggle('r25-q', !!sin.value.trim()));
-    let t = 0; mo = new MutationObserver(() => { clearTimeout(t); t = setTimeout(arrangeMore, 30); }); mo.observe(menu, { childList: true }); arrangeMore(); }
-
-  // the header: 📁 Project ▾ (unless the header was arranged by hand)
-  function projectMenu() { const top = $('.top-actions'); if (!top || $('.r25-file')) return; let custom = null; try { custom = localStorage.getItem('u15.header'); } catch (e) { /* storage blocked */ } if (custom) return;
-    const ids = ['#btnNew', () => $('#projFile') && $('#projFile').closest('label'), '#btnSaveProj', '#orgProjects', '#btnReloadTop', '#uxExport'];
-    const nodes = ids.map(q => typeof q === 'function' ? q() : $(q)).filter(n => n && n.closest('.top-actions') === top); if (nodes.length < 2) return;
-    const wrap = document.createElement('div'); wrap.className = 'r25-file'; wrap.id = 'r25File';
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'btn light small'; b.id = 'r25FileBtn'; b.innerHTML = '📁 <span class="tl">Project</span> ▾'; b.title = 'New, open, save, your projects, update the data, exports'; b.setAttribute('aria-haspopup', 'true'); b.setAttribute('aria-expanded', 'false');
-    const m = document.createElement('div'); m.className = 'ux-menu r25-fmenu'; m.setAttribute('role', 'menu'); nodes.forEach(n => m.appendChild(n)); wrap.append(b, m);
-    const word = $('#uxWord'); if (word && word.parentNode === top) word.after(wrap); else top.prepend(wrap);
-    const close = () => { m.classList.remove('open'); b.setAttribute('aria-expanded', 'false'); };
-    b.onclick = e => { e.stopPropagation(); document.querySelectorAll('.ux-menu.open').forEach(x => { if (x !== m) x.classList.remove('open'); }); const o = m.classList.toggle('open'); b.setAttribute('aria-expanded', String(o)); };
-    m.addEventListener('click', e => { if (e.target.closest('.btn')) setTimeout(close, 0); });
-    document.addEventListener('click', e => { if (!wrap.contains(e.target)) close(); }, true); document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); }); }
-
-  const run = () => { projectMenu(); wireMore(); arrangeMore(); };
-  setTimeout(run, 1200); setTimeout(run, 3500);
-  window.EasyR25 = { arrangeMore, classify, GROUPS };
-  void U;
-})();
-
 /* ProfEasyStat — round 26: the mixed model suggested when visits are missing (step 4), recent projects in 📁 Project, and a guided first study (template → generate → analyze → Word). */
 (function () {
   'use strict';
@@ -49512,7 +49443,7 @@ html.r21-all .ux2-pane::before{content:attr(data-r21lab);flex-basis:100%;font-we
   const css = document.createElement('style');
   css.textContent = `.r26-lmm{margin:0 0 10px;padding:8px 12px;border:1px solid #E5B53A;background:#FFF8E6;border-radius:10px;color:#4a3800;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
   :root[data-theme="dark"] .r26-lmm{background:#3a300f;color:#ffe9a8}
-  .r26-recent{border-top:1px solid var(--line);margin-top:4px;padding-top:4px}.r26-recent .legend-note{padding:2px 10px}
+
   .r26-coach{position:fixed;right:18px;bottom:18px;z-index:9999;width:min(360px,calc(100vw - 36px));background:var(--card);border:2px solid var(--accent,#7c3aed);border-radius:14px;box-shadow:0 14px 40px rgba(28,22,72,.3);padding:12px 14px}
   .r26-coach h4{margin:0 0 4px}.r26-hl{outline:3px solid #F59E0B!important;outline-offset:3px;border-radius:8px;animation:r26p 1.2s ease-in-out infinite}
   @keyframes r26p{50%{outline-color:#FCD34D}}
@@ -49531,14 +49462,8 @@ html.r21-all .ux2-pane::before{content:attr(data-r21lab);flex-basis:100%;font-we
     $('#r26LmmGo').onclick = () => { cb.checked = true; cb.dispatchEvent(new Event('change', { bubbles: true })); cb.dispatchEvent(new Event('input', { bubbles: true })); h.remove(); toast('Repeated measures: linear mixed model (group, time and group × time, a random intercept per patient)'); }; }
   setInterval(lmmHint, 1500);
 
-  /* 16. 📁 Project ▾: the recent projects (kept in My projects), opened in one click; a saved or opened project is kept there too */
-  async function recent() { const m = $('.r25-fmenu'), X = window.EasyUX2; if (!m || !X || !X.libAll) return; let box = m.querySelector('.r26-recent'); if (!box) { box = document.createElement('div'); box.className = 'r26-recent'; m.appendChild(box); }
-    let all = []; try { all = await X.libAll(); } catch (e) { box.innerHTML = '<div class="legend-note">Recent projects need the browser storage (not in a private window).</div>'; return; }
-    const L = all.filter(r => !r.archived).sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 5);
-    box.innerHTML = `<div class="legend-note">🕘 Recent projects</div>${L.length ? L.map(r => `<button class="btn light small" type="button" data-r26open="${esc(r.id)}" title="${esc(r.name)} — kept ${esc(new Date(r.at).toLocaleString())}">📄 ${esc(String(r.name).slice(0, 40))} <span class="legend-note">${esc(new Date(r.at).toLocaleDateString())}</span></button>`).join('') : '<div class="legend-note">None yet — 💾 Save project keeps it here too.</div>'}`; }
-  document.addEventListener('click', async e => { const b = e.target.closest && e.target.closest('[data-r26open]'); if (!b) return; const X = window.EasyUX2; let rec = null; try { rec = await X.libGet(b.dataset.r26open); } catch (er) { /* storage */ } if (!rec) { toast('This project is no longer kept'); return; }
-    if (S().data && !confirm(`Open “${rec.name}”? The open project is replaced (save it first if needed).`)) return; U().openAny(rec.json, rec.json.file); S().libId = rec.id; toast(`“${rec.name}” opened`); }, true);
-  document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#r25FileBtn')) setTimeout(recent, 0);
+  /* 16. a saved or opened project is kept in Projects in this browser (the recent list is in 📁 Project) */
+  document.addEventListener('click', e => {
     if (e.target.closest && e.target.closest('#btnSaveProj')) setTimeout(() => { const X = window.EasyUX2; if (X && X.keepInLibrary && S().data) X.keepInLibrary(true).catch(() => {}); }, 800); }, true);
   document.addEventListener('change', e => { if (e.target && e.target.id === 'projFile' && e.target.files && e.target.files[0]) setTimeout(() => { const X = window.EasyUX2; if (X && X.keepInLibrary && S().data) X.keepInLibrary(true).catch(() => {}); }, 2500); }, true);
 
@@ -49560,7 +49485,7 @@ html.r21-all .ux2-pane::before{content:attr(data-r21lab);flex-basis:100%;font-we
       if (k === 'do') { try { await s.go(); } catch (er) { console.error(er); toast('Could not do it here — do it on the page, then Next'); } setTimeout(() => show(cur + 1), cur === 3 ? 4500 : cur === 4 ? 1500 : 900); } };
     setTimeout(() => hl(s.at), 400); }
   function end() { cur = -1; if (card) { card.remove(); card = null; } document.querySelectorAll('.r26-hl').forEach(x => x.classList.remove('r26-hl')); }
-  function addMenu() { const m = $('.ux-menu:not(.r25-fmenu)'); if (!m || m.querySelector('#r26First')) return; const b = document.createElement('button'); b.type = 'button'; b.className = 'btn light small'; b.id = 'r26First'; b.textContent = '🚀 First study in 10 minutes'; b.title = 'A guided first study: a template, simulated data, the analysis and the Word report — each step shown, or done for you'; b.onclick = () => { if (B() && B().design && B().design.vars && B().design.vars.length && !confirm('The guide starts from a template: the current design is replaced at step 1 if you press “Do it for me”. Go on?')) return; show(0); }; m.appendChild(b); }
+  function addMenu() { const m = $('.ux-more .ux-menu'); if (!m || m.querySelector('#r26First')) return; const b = document.createElement('button'); b.type = 'button'; b.className = 'btn light small'; b.id = 'r26First'; b.textContent = '🚀 First study in 10 minutes'; b.title = 'A guided first study: a template, simulated data, the analysis and the Word report — each step shown, or done for you'; b.onclick = () => { if (B() && B().design && B().design.vars && B().design.vars.length && !confirm('The guide starts from a template: the current design is replaced at step 1 if you press “Do it for me”. Go on?')) return; show(0); }; m.appendChild(b); }
   setTimeout(addMenu, 2500);
   // 🎲 Demo data (then its design and size) at the end of the line of step 1, whatever else is added to it
   setInterval(() => { const d = $('#demoBox'); if (d && d.parentElement && d.parentElement.lastElementChild !== d) d.parentElement.appendChild(d); }, 1000);
@@ -49585,7 +49510,7 @@ html.r21-all .ux2-pane::before{content:attr(data-r21lab);flex-basis:100%;font-we
       $('#r26Full').onchange = e => { try { localStorage.setItem('r26.full', e.target.checked ? '1' : '0'); } catch (er) { /* storage */ } fullSheet(); }; }
     $('#r26Full').checked = on; wrap.style.maxHeight = on ? 'none' : '480px'; }
   setInterval(fullSheet, 1500); setTimeout(fullSheet, 500);
-  window.EasyR26 = { lmmHint, recent, guide: show, endGuide: end };
+  window.EasyR26 = { lmmHint, guide: show, endGuide: end };
 })();
 
 /* ProfEasyStat — round 27: the analysis of each repeated measure chosen automatically (step 4), with the reason for each part and a way to change it for one measure. */
@@ -49688,7 +49613,7 @@ html.r21-all .ux2-pane::before{content:attr(data-r21lab);flex-basis:100%;font-we
   const css = document.createElement('style');
   css.textContent = `
   #r28Stages{display:flex;gap:8px;align-items:center;justify-content:flex-end;margin:6px 0 8px;flex-wrap:wrap}
-  .ph-build #r28Stages,.ph-generate #r28Stages,.ph-build #r28Start,.ph-generate #r28Start{display:none!important}
+  .ph-build #r28Stages,.ph-generate #r28Stages{display:none!important}
   .r28-st{flex:1 1 170px;display:flex;align-items:center;gap:10px;text-align:left;padding:9px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;font:inherit;transition:border-color .15s,box-shadow .15s}
   .r28-st:hover:not([disabled]){border-color:var(--accent,#7c3aed)}
   .r28-st[disabled]{opacity:.5;cursor:not-allowed}
@@ -49704,18 +49629,11 @@ html.r21-all .ux2-pane::before{content:attr(data-r21lab);flex-basis:100%;font-we
   html.r28-staged #stepper .step.r28-first::before{display:none}
   html.r28-staged #stepper{justify-content:center}html.r28-staged #stepper .step{max-width:240px}
   html.r28-on .e-first{display:none}
-  #r28Start{margin:0 0 14px}
-  #r28Start h2{margin:0 0 4px;font-size:20px}#r28Start p.legend-note{margin:0 0 12px}
-  .r28-doors{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-  .r28-door{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:16px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;font:inherit;transition:transform .12s,border-color .15s,box-shadow .15s}
-  .r28-door:hover{transform:translateY(-2px);border-color:var(--accent,#7c3aed);box-shadow:0 6px 18px rgba(28,22,72,.08)}
-  .r28-door .r28-i{font-size:26px}.r28-door b{font-size:15.5px}.r28-door span{font-size:13px;color:var(--muted);line-height:1.45}
-  .r28-door.main{border-color:var(--accent,#7c3aed);background:linear-gradient(180deg,rgba(124,58,237,.08),transparent)}
   .r28-list{list-style:none;margin:0;padding:0}.r28-list li{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-bottom:1px solid var(--line)}
   .r28-list li:last-child{border-bottom:0}.r28-list .r28-ic{flex:none;width:20px;text-align:center}.r28-list .r28-tx{flex:1;font-size:13.5px}
   .r28-list .r28-tx small{display:block;color:var(--muted);font-size:12px}
   .r28-h{margin:12px 0 2px;font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
-  @media (max-width:760px){.r28-doors{grid-template-columns:1fr}.r28-st{flex-basis:calc(50% - 8px)}.r28-t span{display:none}.r28-side{flex-basis:100%;justify-content:flex-start}}`;
+  @media (max-width:760px){.r28-st{flex-basis:calc(50% - 8px)}.r28-t span{display:none}.r28-side{flex-basis:100%;justify-content:flex-start}}`;
   document.head.appendChild(css);
 
   const classic = () => !!LS.get('classic', false);
@@ -49777,29 +49695,6 @@ html.r21-all .ux2-pane::before{content:attr(data-r21lab);flex-basis:100%;font-we
     document.querySelectorAll('#stepper .step[data-go]').forEach(el => { const out = !cur.steps.includes(+el.dataset.go); el.classList.toggle('r28-out', out); el.classList.toggle('r28-first', !out && first); if (!out) first = false; });
   }
 
-  /* ---------- the start screen ---------- */
-  function start() {
-    const p1 = $('#p1'), st = S(); if (!p1) return;
-    let s = $('#r28Start');
-    // the "How would you like to start?" card is no longer shown in the app (the welcome page keeps these choices)
-    if (s) s.remove();
-    if (st.data || !start.enabled) return;
-    s = document.createElement('div'); s.id = 'r28Start'; s.className = 'card';
-    s.innerHTML = `<h2>How would you like to start?</h2><p class="legend-note">Pick one — you can switch at any time.</p>
-      <div class="r28-doors">
-        <button type="button" class="r28-door main" data-r28door="data"><span class="r28-i">📊</span><b>I have my data</b><span>Excel, CSV, SPSS or Stata — one row per patient. You get the tables, figures, comments and the Word report.</span></button>
-        <button type="button" class="r28-door" data-r28door="plan"><span class="r28-i">🏗</span><b>I'm planning a study</b><span>Design the master sheet and data-entry form, then make simulated data to test your analysis plan.</span></button>
-        <button type="button" class="r28-door" data-r28door="example"><span class="r28-i">👀</span><b>Try an example</b><span>Open a finished example study and see the whole report in a minute.</span></button>
-      </div>`;
-    const first = p1.querySelector('.card'); (first ? first.parentNode : p1).insertBefore(s, first || null);
-  }
-  start.enabled = false;
-  function door(k) {
-    if (k === 'data') { const f = $('#file'); const drop = f && (f.closest('.card') || f.parentNode); if (drop) drop.scrollIntoView({ behavior: 'smooth', block: 'center' }); if (f) f.click(); return; }
-    if (k === 'plan') { const b = document.querySelector('[data-phase="build"]'); if (b) b.click(); return; }
-    if (k === 'example') { const b = $('#ezSample'); if (b) { b.click(); return; } const ex = $('#examples'); if (ex) ex.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
-  }
-
   /* ---------- the ready check ---------- */
   function ready() {
     const c = checks(), ic = { ok: '✅', warn: '⚠️', todo: '⬜', info: 'ℹ️' };
@@ -49815,7 +49710,6 @@ html.r21-all .ux2-pane::before{content:attr(data-r21lab);flex-basis:100%;font-we
     const t = e.target.closest ? e.target : null; if (!t) return;
     const st = t.closest('[data-r28st]');
     if (st && !st.disabled) { const s = STAGES.find(x => x.key === st.dataset.r28st), now = S().step || 1; if (U() && !s.steps.includes(now)) U().go(s.key === 'results' && S().result ? 5 : s.steps[0]); return; }
-    const dr = t.closest('[data-r28door]'); if (dr) { door(dr.dataset.r28door); return; }
     if (t.closest('#r28Ready')) { ready(); return; }
     const g = t.closest('[data-r28go]'); if (g) { const d = $('#r28Dlg'); if (d) d.close(); if (U()) U().go(+g.dataset.r28go); return; }
     if (t.closest('[data-r28x]')) { const d = $('#r28Dlg'); if (d) d.close(); }
@@ -49826,7 +49720,7 @@ html.r21-all .ux2-pane::before{content:attr(data-r21lab);flex-basis:100%;font-we
     if (!window.EasyUI || !$('#stepper')) { setTimeout(boot, 200); return; }
     H.classList.add('r28-on');
     let last = '';
-    const tick = () => { const st = S(); const key = [st.step, !!st.data, st.result ? st.result.sections.length + ':' + (st.result.sections[0] || {}).title : 0, ((st.cfg && st.cfg.variables) || []).filter(v => v.include && v.role === 'primary').length, st.cfg && st.cfg.groupCol, wordDone, classic(), H.className.includes('ph-')].join('|'); if (key !== last) { last = key; bar(); start(); } };
+    const tick = () => { const st = S(); const key = [st.step, !!st.data, st.result ? st.result.sections.length + ':' + (st.result.sections[0] || {}).title : 0, ((st.cfg && st.cfg.variables) || []).filter(v => v.include && v.role === 'primary').length, st.cfg && st.cfg.groupCol, wordDone, classic(), H.className.includes('ph-')].join('|'); if (key !== last) { last = key; bar(); } };
     new MutationObserver(() => { stepFilter(); tick(); }).observe($('#stepper'), { childList: true });
     setInterval(tick, 1000); tick();
   }
@@ -50050,7 +49944,7 @@ html.r21-all .ux2-pane::before{content:attr(data-r21lab);flex-basis:100%;font-we
   .r30-h{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted,#6b7280);padding:10px 10px 4px}
   .r30-h:first-child{padding-top:4px}
   .r30-sep{height:1px;background:var(--line,#e5e7eb);margin:6px 4px}
-  .ux-more,#r25File{display:none!important}
+  .ux-more{display:none!important}
   header.r30-in #r30Bar{margin:0;padding:0;border-top:0;max-width:none;flex:0 1 auto;min-width:0}
   header.r30-in .r30-m{margin-top:0;padding:7px 8px;font-size:13px;gap:5px}header.r30-in .r30-m .r30-ar{display:none}
   header.r30-in .top-actions > .btn:not(.ux-word) .tl,header.r30-in .top-actions > label.btn .tl{display:none}
@@ -50137,18 +50031,22 @@ html.r21-all .ux2-pane::before{content:attr(data-r21lab);flex-basis:100%;font-we
     relabel($('#orgProjects'), 'Projects in this browser', 'A dashboard of every study kept in this browser, with tags and an archive');
     const ex = $('#uxExport'); if (ex) { d.appendChild(H('Export')); d.appendChild(ex); }
     const rec = $('#uxRecent'); if (rec) { const h = H('Recent'); h.id = 'r30RecentH'; d.append(h, rec); const upd = () => { h.hidden = !rec.textContent.trim(); }; upd(); new MutationObserver(upd).observe(rec, { childList: true, subtree: true, characterData: true }); }
-    const fileBox = $('#r25File'); if (fileBox) fileBox.remove();
   }
 
   /* ---------- the tools of ☰ More go to their menus, now and when added later ---------- */
-  const classify = n => (n.dataset.r25g) || (window.EasyR25 && window.EasyR25.classify ? window.EasyR25.classify(n) : 'other');
+  // which menu a tool belongs to, by its label (tools added later by other modules land in the right menu too)
+  const GROUPS = [
+    ['data', /dataset|lock|outlier|detective|select cases|split file|tidy the column|merge a colleague|add rows|paste a table|data checks|generate \/ change|variable sets|what these data look like|compare with another dataset|variable templates/],
+    ['analysis', /analyses at a glance|settings templates|batch report|reports from these data|analysis log|make my report|how the test was chosen|sample-size|sample size|roc cut-off|live report|suggested changes|examiner|export|audit log|house style|setup|print this screen|compare with another project|history of the settings|autosaved/],
+    ['project', /dashboard|what's left|what’s left|task board|milestones|timeline|notebook|this week|time log|people|discussions|read-only|checklist|your name|auto-save|storage|diagnostic file|recent actions|try without risk|sandbox/],
+    ['help', /first study|tour|course|help centre|guided first|guess the test|show me how|questions people ask|what’s new|what's new|tips again|shortcuts|show the app for/],
+    ['display', /display settings|interface colour|arrange the header|install as an app|easier view/]];
+  const classify = n => { if (n.dataset.r25g) return n.dataset.r25g; const t = ((n.textContent || '') + ' ' + (n.title || '')).toLowerCase(); for (const [k, re] of GROUPS) if (re.test(t)) return k; return 'other'; };
   function sweep() {
     const more = $('.ux-more .ux-menu'); if (!more) return;
-    [...more.children].forEach(c => { if (c.classList.contains('ux-msearch') || c.classList.contains('r25-mh')) return;
+    [...more.children].forEach(c => { if (c.classList.contains('ux-msearch')) return;
       if (c.id === 'uxRecent' || ['btnNew', 'btnSaveProj', 'orgProjects', 'btnReloadTop', 'uxExport'].includes(c.id) || (c.querySelector && c.querySelector('#projFile'))) { dds.file.appendChild(c); return; }
-      const k = classify(c); c.classList.remove('r25-on'); (dds[k] || dds.other).appendChild(c); });
-    // a file menu built later by round 25 (or left over) gives up its items too
-    const fm = $('.r25-fmenu'); if (fm) [...fm.children].forEach(c => dds.file.appendChild(c));
+      const k = classify(c); (dds[k] || dds.other).appendChild(c); });
     Object.entries(dds).forEach(([k, d]) => { const b = bar.querySelector(`.r30-m[data-r30="${k}"]`); if (b) b.hidden = k !== 'file' && !d.querySelector('.btn, button, a, select'); });
   }
   fillProject(); sweep(); place();
@@ -50159,7 +50057,7 @@ html.r21-all .ux2-pane::before{content:attr(data-r21lab);flex-basis:100%;font-we
   // the phone's bottom "More" tab: the menu bar instead of the old ☰ More menu
   const mb = $('#uxMore'); if (mb) mb.addEventListener('click', e => { e.stopImmediatePropagation(); e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); setTimeout(() => open('data'), 250); }, true);
 
-  window.EasyMenubar = { open, close: closeAll, menus: dds };
+  window.EasyMenubar = { open, close: closeAll, menus: dds, classify };
 })();
 </script>
 </body>
