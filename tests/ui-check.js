@@ -28,6 +28,7 @@ const ok = (cond, what) => { console.log(`${cond ? '✓' : '✗'} ${what}`); if 
   const file = await page.evaluate(() => window.EasyMenubar.menus.file.textContent);
   ok(/Open a project file/.test(file) && /Save to a file/.test(file), '📁 Project holds Open a project file and Save to a file');
   ok(!(await page.$('#r28Start')) && !(await page.$('#r5Start')), 'no start card and no Welcome back card');
+  ok(!!(await page.$('#r28Empty [data-r28empty="example"]')), 'step 1 without data: the "No data yet?" line under the drop zone');
   for (const [w, inline] of [[1280, true], [1920, true], [1024, false]]) {
     await page.setViewportSize({ width: w, height: 900 }); await page.waitForTimeout(400);
     const got = await page.evaluate(() => document.querySelector('header.top').classList.contains('r30-in'));
@@ -39,6 +40,7 @@ const ok = (cond, what) => { console.log(`${cond ? '✓' : '✗'} ${what}`); if 
   await page.evaluate(() => document.getElementById('ezSample').click());
   await page.waitForFunction(() => window.EasyUI.state.result && window.EasyUI.state.result.sections.length, null, { timeout: 60000 });
   await page.waitForTimeout(1500);
+  ok(!(await page.$('#r28Empty')), 'the "No data yet?" line goes once data is open');
   const rep = await page.evaluate(() => JSON.stringify(window.EasyUI.state.result, (k, v) => typeof v === 'function' ? undefined : v));
   const now = { md5: crypto.createHash('md5').update(rep).digest('hex'), length: rep.length };
   if (UPDATE || !fs.existsSync(PRINT)) { fs.writeFileSync(PRINT, JSON.stringify(now, null, 2) + '\n'); console.log(`• report fingerprint saved: ${now.md5}`); }

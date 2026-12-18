@@ -42,6 +42,7 @@
   .r28-list li:last-child{border-bottom:0}.r28-list .r28-ic{flex:none;width:20px;text-align:center}.r28-list .r28-tx{flex:1;font-size:13.5px}
   .r28-list .r28-tx small{display:block;color:var(--muted);font-size:12px}
   .r28-h{margin:12px 0 2px;font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+  #r28Empty{margin:10px 2px 0;text-align:center}.r28-link{background:none;border:0;padding:0;font:inherit;color:var(--accent,#7c3aed);font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
   @media (max-width:760px){.r28-st{flex-basis:calc(50% - 8px)}.r28-t span{display:none}.r28-side{flex-basis:100%;justify-content:flex-start}}`;
   document.head.appendChild(css);
 
@@ -104,6 +105,15 @@
     document.querySelectorAll('#stepper .step[data-go]').forEach(el => { const out = !cur.steps.includes(+el.dataset.go); el.classList.toggle('r28-out', out); el.classList.toggle('r28-first', !out && first); if (!out) first = false; });
   }
 
+  /* ---------- step 1 with no data: one quiet line under the drop zone ---------- */
+  function emptyHint() {
+    const drop = $('#drop'), has = !!S().data; let h = $('#r28Empty');
+    if (!drop || has) { if (h) h.remove(); return; }
+    if (h) return;
+    h = document.createElement('p'); h.id = 'r28Empty'; h.className = 'legend-note';
+    h.innerHTML = 'No data yet? <button type="button" class="r28-link" data-r28empty="example">👀 Open an example study</button> · <button type="button" class="r28-link" data-r28empty="plan">🏗 Plan your study first</button> (design the sheet, then test it with simulated data)';
+    drop.after(h);
+  }
   /* ---------- the ready check ---------- */
   function ready() {
     const c = checks(), ic = { ok: '✅', warn: '⚠️', todo: '⬜', info: 'ℹ️' };
@@ -119,6 +129,8 @@
     const t = e.target.closest ? e.target : null; if (!t) return;
     const st = t.closest('[data-r28st]');
     if (st && !st.disabled) { const s = STAGES.find(x => x.key === st.dataset.r28st), now = S().step || 1; if (U() && !s.steps.includes(now)) U().go(s.key === 'results' && S().result ? 5 : s.steps[0]); return; }
+    const em = t.closest('[data-r28empty]');
+    if (em) { if (em.dataset.r28empty === 'example') { const b = $('#ezSample'); if (b) b.click(); } else { const b = document.querySelector('[data-phase="build"]'); if (b) b.click(); } return; }
     if (t.closest('#r28Ready')) { ready(); return; }
     const g = t.closest('[data-r28go]'); if (g) { const d = $('#r28Dlg'); if (d) d.close(); if (U()) U().go(+g.dataset.r28go); return; }
     if (t.closest('[data-r28x]')) { const d = $('#r28Dlg'); if (d) d.close(); }
@@ -129,7 +141,7 @@
     if (!window.EasyUI || !$('#stepper')) { setTimeout(boot, 200); return; }
     H.classList.add('r28-on');
     let last = '';
-    const tick = () => { const st = S(); const key = [st.step, !!st.data, st.result ? st.result.sections.length + ':' + (st.result.sections[0] || {}).title : 0, ((st.cfg && st.cfg.variables) || []).filter(v => v.include && v.role === 'primary').length, st.cfg && st.cfg.groupCol, wordDone, classic(), H.className.includes('ph-')].join('|'); if (key !== last) { last = key; bar(); } };
+    const tick = () => { const st = S(); const key = [st.step, !!st.data, st.result ? st.result.sections.length + ':' + (st.result.sections[0] || {}).title : 0, ((st.cfg && st.cfg.variables) || []).filter(v => v.include && v.role === 'primary').length, st.cfg && st.cfg.groupCol, wordDone, classic(), H.className.includes('ph-')].join('|'); if (key !== last) { last = key; bar(); emptyHint(); } };
     new MutationObserver(() => { stepFilter(); tick(); }).observe($('#stepper'), { childList: true });
     setInterval(tick, 1000); tick();
   }
