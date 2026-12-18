@@ -19,5 +19,5 @@ jobs:
         run: |
           npm i --no-save playwright@1.63.0
           npx playwright install --with-deps chromium
-      - name: Browser checks (menus, layout at 6 widths, example report unchanged)
+      - name: Browser checks (menus, layout at 6 widths, all example reports and the Word report unchanged)
         run: node tests/ui-check.js

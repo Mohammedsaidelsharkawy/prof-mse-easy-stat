@@ -250,6 +250,8 @@ This writes `Prof_MSE_Easy_Stat.html` at the repository root.
 
 ## Newest additions
 
+**Every example report checked**: the browser check (`node tests/ui-check.js`) now opens each of the 18 example studies in the library, builds its full report, and checks that every report is exactly the same as before; it also exports the first example's Word report and checks its text (dates masked). The fingerprints live in `tests/report-fingerprint.json` (`--update` only when a change is wanted). The whole check takes about a minute. The reports are unchanged.
+
 **Step 1 without data**: one quiet line under the drop zone — *No data yet? 👀 Open an example study · 🏗 Plan your study first* — that goes away once data is open.
 
 **Browser checks, cleaner code, a layout fix**: `node tests/ui-check.js` (after `python3 src/build.py`) opens the built app in Chromium and checks that it starts without script errors, that the six menus are there and filled, that the header uses one row on wide screens, that no step is wider than the screen at 320, 360, 768, 1024, 1366 and 1920 px, and that the report of the first example study is exactly the same as before (`tests/report-fingerprint.json`; run with `--update` only when a change to the report is wanted). GitHub runs it on every push that changes `src/` (*UI check*). Old code that the menu bar had replaced is gone: the module that built the old 📁 Project ▾ button and the folding ☰ More menu (its sorting of tools into menus now lives in the menu bar), the hidden *Welcome back* card, the start card and the old recent-projects box. The reports are unchanged. Fixed: on tablets (768 px), step 7 was much wider than the screen when the figure preview was open.

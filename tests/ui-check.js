@@ -3,8 +3,9 @@
          node tests/ui-check.js --update   (accept a deliberate change of the example report)
    Needs Playwright with Chromium (npm i playwright && npx playwright install chromium).
    Checks: the app starts without script errors; the menu bar has its six menus, filled; the header uses one row on wide
-   screens; no page is wider than the screen at phone, tablet and desktop widths, on all 12 steps; and the report of the
-   first example study is exactly the same as before (the default reports must not change by accident). */
+   screens; no page is wider than the screen at phone, tablet and desktop widths, on all 12 steps; the report of every
+   example study is exactly the same as before, and so is the text of the exported Word report (the default reports
+   must not change by accident). */
 'use strict';
 const { chromium } = require('playwright');
 const path = require('path'), fs = require('fs'), crypto = require('crypto');
@@ -13,6 +14,23 @@ const APP = 'file://' + path.resolve(__dirname, '..', 'Prof_MSE_Easy_Stat.html')
 const PRINT = path.join(__dirname, 'report-fingerprint.json');
 const UPDATE = process.argv.includes('--update');
 let failed = 0;
+const md5 = t => crypto.createHash('md5').update(t).digest('hex');
+const reportPrint = page => page.evaluate(() => JSON.stringify(window.EasyUI.state.result, (k, v) => typeof v === 'function' ? undefined : v)).then(md5);
+// the text parts of a .docx (word/*.xml), with dates masked: the file's own timestamps and today's date must not count
+function wordPrint(buf) {
+  const zlib = require('zlib'), parts = [];
+  let e = buf.length - 22; while (e > 0 && buf.readUInt32LE(e) !== 0x06054b50) e--;
+  let at = buf.readUInt32LE(e + 16);
+  for (let n = buf.readUInt16LE(e + 10); n > 0; n--) {
+    const method = buf.readUInt16LE(at + 10), size = buf.readUInt32LE(at + 20), nl = buf.readUInt16LE(at + 28), el = buf.readUInt16LE(at + 30), cl = buf.readUInt16LE(at + 32), off = buf.readUInt32LE(at + 42);
+    const name = buf.toString('utf8', at + 46, at + 46 + nl); at += 46 + nl + el + cl;
+    if (!/^word\/.*\.xml$/.test(name)) continue;
+    const start = off + 30 + buf.readUInt16LE(off + 26) + buf.readUInt16LE(off + 28), raw = buf.subarray(start, start + size);
+    parts.push(name + '\n' + (method === 8 ? zlib.inflateRawSync(raw) : raw).toString('utf8'));
+  }
+  const months = 'January|February|March|April|May|June|July|August|September|October|November|December';
+  return md5(parts.sort().join('\n').replace(/\d{4}-\d\d-\d\d(T[\d:.]+Z?)?/g, 'DATE').replace(new RegExp(`\\d{1,2} (${months}) \\d{4}|(${months}) \\d{1,2}, \\d{4}`, 'g'), 'DATE'));
+}
 const ok = (cond, what) => { console.log(`${cond ? '✓' : '✗'} ${what}`); if (!cond) failed++; };
 
 (async () => {
@@ -35,16 +53,46 @@ const ok = (cond, what) => { console.log(`${cond ? '✓' : '✗'} ${what}`); if 
     ok(got === inline, `${w}px: menus ${inline ? 'beside the logo' : 'on their own row'}`);
   }
 
-  // the first example study: its report must not change
+  // the first example study (👀 See a finished example report)
   await page.setViewportSize({ width: 1366, height: 900 });
   await page.evaluate(() => document.getElementById('ezSample').click());
   await page.waitForFunction(() => window.EasyUI.state.result && window.EasyUI.state.result.sections.length, null, { timeout: 60000 });
   await page.waitForTimeout(1500);
   ok(!(await page.$('#r28Empty')), 'the "No data yet?" line goes once data is open');
-  const rep = await page.evaluate(() => JSON.stringify(window.EasyUI.state.result, (k, v) => typeof v === 'function' ? undefined : v));
-  const now = { md5: crypto.createHash('md5').update(rep).digest('hex'), length: rep.length };
-  if (UPDATE || !fs.existsSync(PRINT)) { fs.writeFileSync(PRINT, JSON.stringify(now, null, 2) + '\n'); console.log(`• report fingerprint saved: ${now.md5}`); }
-  else { const was = JSON.parse(fs.readFileSync(PRINT, 'utf8')); ok(was.md5 === now.md5, `example report unchanged (${now.md5}${was.md5 === now.md5 ? '' : `, was ${was.md5}: run with --update only if the change is wanted`})`); }
+  const was = fs.existsSync(PRINT) ? JSON.parse(fs.readFileSync(PRINT, 'utf8')) : {};
+  const now = { sample: await reportPrint(page), word: null, examples: {} };
+  const b64 = await page.evaluate(async () => {
+    const u = new Uint8Array(await (await window.EasyUI.reportBlob()).arrayBuffer()); let s = '';
+    for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768));
+    return btoa(s);
+  });
+  now.word = wordPrint(Buffer.from(b64, 'base64'));
+
+  // every example study in the library, each in a fresh page
+  const ids = await page.evaluate(() => [...new Set([...document.querySelectorAll('[data-exopen]')].map(b => b.dataset.exopen))]);
+  ok(ids.length >= 10, `${ids.length} example studies found`);
+  for (const id of ids) {
+    await page.goto(APP); await page.waitForFunction(() => window.EasyUI && window.EasyMenubar, null, { timeout: 30000 }); await page.waitForTimeout(800);
+    try {
+      await page.evaluate(x => document.querySelector(`[data-exopen="${x}"]`).click(), id); await page.waitForTimeout(500);
+      await page.evaluate(() => { const t = document.getElementById('to2'); if (t) t.click(); }); await page.waitForTimeout(400);
+      await page.evaluate(() => window.EasyUI.go(12));
+      await page.waitForFunction(() => window.EasyUI.state.result && window.EasyUI.state.result.sections.length, null, { timeout: 30000 });
+      await page.waitForTimeout(300);
+      now.examples[id] = await reportPrint(page);
+    } catch (e) { now.examples[id] = 'NO REPORT'; }
+  }
+  ok(Object.values(now.examples).every(v => v !== 'NO REPORT'), `every example gives a report${Object.keys(now.examples).filter(k => now.examples[k] === 'NO REPORT').map(k => ' — ' + k).join('')}`);
+
+  const same = (a, b) => a === b ? '' : `, was ${b || 'not saved'}`;
+  if (UPDATE || !was.examples) { fs.writeFileSync(PRINT, JSON.stringify(now, null, 2) + '\n'); console.log(`• fingerprints saved: example report ${now.sample}, Word ${now.word}, ${ids.length} examples`); }
+  else {
+    ok(was.sample === now.sample, `example report unchanged (${now.sample}${same(now.sample, was.sample)})`);
+    ok(was.word === now.word, `Word report text unchanged (${now.word}${same(now.word, was.word)})`);
+    const changed = ids.filter(id => was.examples[id] !== now.examples[id]);
+    ok(!changed.length, `all ${ids.length} example reports unchanged${changed.length ? ' — changed: ' + changed.join(', ') : ''}`);
+    if (failed) console.log('  (run with --update only if a change is wanted)');
+  }
 
   // no page wider than the screen
   for (const w of [320, 360, 768, 1024, 1366, 1920]) {
