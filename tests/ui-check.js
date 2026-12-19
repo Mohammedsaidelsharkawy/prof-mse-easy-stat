@@ -68,6 +68,22 @@ const ok = (cond, what) => { console.log(`${cond ? '✓' : '✗'} ${what}`); if 
   });
   now.word = wordPrint(Buffer.from(b64, 'base64'));
 
+  // edit from the report: a click on a table opens its options beside the report
+  await page.evaluate(() => window.EasyUI.go(12)); await page.waitForTimeout(300);
+  await page.evaluate(() => document.querySelector('#report table.rt td').click()); await page.waitForTimeout(300);
+  ok(await page.evaluate(() => !!document.querySelector('#reEdit [data-re="test"]')), 'report: a click on a table opens its options (test, comment, figure)');
+  await page.keyboard.press('Escape');
+  // the study plan: one row per variable, with the report's P values
+  await page.evaluate(() => document.getElementById('plBtn').click()); await page.waitForTimeout(300);
+  ok(await page.evaluate(() => document.querySelectorAll('#planDlg tbody tr').length > 3 && /P \d/.test(document.querySelector('#planDlg tbody').innerText)), '📋 Study plan lists the variables with their tests and P values');
+  await page.evaluate(() => document.getElementById('planDlg').close());
+  // Build: the preview is an editor (a click on a column opens it)
+  await page.evaluate(() => window.EasyBuilder.setPhase('build')); await page.waitForTimeout(300);
+  await page.evaluate(() => document.querySelector('[data-mbtab="preview"]').click()); await page.waitForTimeout(300);
+  await page.evaluate(() => document.querySelector('.mb-prev th.mb-pcol').click()); await page.waitForTimeout(300);
+  ok(await page.evaluate(() => !!document.querySelector('#mbPrevEdit [data-mbv="label"]') && !!document.getElementById('mbPrevAdd')), 'Build preview: a click on a column opens its editor; a box adds columns');
+  await page.evaluate(() => window.EasyBuilder.setPhase('analyse')); await page.waitForTimeout(300);
+
   // every example study in the library, each in a fresh page
   const ids = await page.evaluate(() => [...new Set([...document.querySelectorAll('[data-exopen]')].map(b => b.dataset.exopen))]);
   ok(ids.length >= 10, `${ids.length} example studies found`);

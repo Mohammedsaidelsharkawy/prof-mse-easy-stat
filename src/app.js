@@ -2251,7 +2251,7 @@
     const tpl = cfg.tpLabels = cfg.tpLabels || {}; cfg.tpOrder = cfg.tpOrder || [];
     (S0.visits || []).forEach(x => { tpl[x.tag] = x.name; }); const vt = (S0.visits || []).map(x => x.tag); cfg.tpOrder = [...vt, ...cfg.tpOrder.filter(t => !vt.includes(t))]; // the visits in the design's order
     const typeOf = t => t === 'num' || t === 'calc' ? 'numeric' : t === 'cat' || t === 'yn' ? 'categorical' : null, codes = S0.catAs === 'codes';
-    const props = (v, x) => { const ty = typeOf(x.type); v.label = x.label; if (x.unit) { v.unit = x.unit; } if (x.group) v.group = x.group; if (x.role) v.role = x.role; if (x.definition) v.definition = x.definition; if (x.refLo !== undefined && x.refLo !== '') v.refLo = x.refLo; if (x.refHi !== undefined && x.refHi !== '') v.refHi = x.refHi; if (x.refBy && x.refBy.length) { v.refBy = x.refBy; v.refSexCol = x.refSexCol; v.refAgeCol = x.refAgeCol; v.refSexCats = x.refSexCats; }
+    const props = (v, x) => { const ty = typeOf(x.type); v.label = x.label; if (x.unit) { v.unit = x.unit; } if (x.group) v.group = x.group; if (x.role) v.role = x.role; if (x.test) v.test = x.test; if (x.definition) v.definition = x.definition; if (x.refLo !== undefined && x.refLo !== '') v.refLo = x.refLo; if (x.refHi !== undefined && x.refHi !== '') v.refHi = x.refHi; if (x.refBy && x.refBy.length) { v.refBy = x.refBy; v.refSexCol = x.refSexCol; v.refAgeCol = x.refAgeCol; v.refSexCats = x.refSexCats; }
       if (ty) v.type = ty; if (ty === 'categorical') { const cd = codes && !x.words; v.levels = cd ? x.cats.map((_, i) => String(i + 1)) : [...x.cats]; if (cd) v.valueLabels = x.cats.map((c, i) => `${i + 1}=${c}`).join(', '); }
       if (!ty) v.include = false; if (ty === 'numeric' && x.unit && !/\([^)]*\)\s*$/.test(v.label)) v.label = `${x.label} (${x.unit})`; };
     (S0.vars || []).forEach(x => { const cs = (x.cols || []).filter(c => H.includes(c.col)); if (!cs.length) return;
@@ -6809,7 +6809,7 @@ document.querySelectorAll('img').forEach(function(im){im.style.cursor='zoom-in';
       const comment = plan.paperNarr ? '' : `<label class="f">Comment (editable — ${place === 'none' ? 'not exported: comments are switched off in step 6' : `placed ${place} the table`})</label><textarea data-comment="${i}" spellcheck="true" lang="en">${esc(s.comment)}</textarea>
         <div class="row" style="gap:6px"><button class="btn ghost small" data-copycom="${i}" type="button">⧉ Copy comment</button><button class="btn ghost small" data-explain="${i}" type="button" title="What the statistical terms of this comment mean">ℹ Explain</button><button class="btn ghost small" data-sents="${i}" type="button" title="Keep or drop single sentences">✂ Sentences</button><button class="btn ghost small" data-srcs="${i}" type="button" title="Point at a number to see its cell in the table">🔗 Sources</button><button class="btn ghost small" data-rephrase="${i}" type="button" title="Another wording of the same comment (click again for more)">↻ Rephrase</button><button class="btn ghost small" data-revnote="${i}" type="button" title="A reviewer's or supervisor's comment on this section (a Word comment in the review copy)">💬 ${(state.cfg.revNotes || {})[s.key || s.title] ? 'Comment ✓' : 'Comment'}</button><span class="legend-note">${words(s.comment)} words · readability ${flesch(s.comment)}</span></div><div class="explain" data-explainbox="${i}"></div><div data-sentbox="${i}"></div>
         ${o.keyFindings && s.findings && s.findings.length ? `<div class="legend-note"><b>Key findings:</b><ol style="margin:4px 0 0 18px;padding:0">${s.findings.map(x => `<li>${esc(x)}</li>`).join('')}</ol></div>` : ''}`;
-      html += `<div class="report-sec"><div class="${off(tk)}"><div class="row"><div class="cap" style="flex:1">${tOut ? 'Not exported:' : `Table ${plan.tabNum.get(s)}${o.tableCaption === 'period' ? '.' : o.tableCaption === 'apa' ? '' : ':'}`} <input type="text" class="fcap" data-ttl="${i}" value="${esc(s.title)}" title="Edit the table title"></div>${exBox(tk, 'Table')}</div>
+      html += `<div class="report-sec"><div class="${off(tk)}"><div class="row"><div class="cap" style="flex:1">${tOut ? 'Not exported:' : `Table ${plan.tabNum.get(s)}${o.tableCaption === 'period' ? '.' : o.tableCaption === 'apa' ? '' : ':'}`} <input type="text" class="fcap" data-ttl="${i}" value="${esc(s.title)}" title="Edit the table title"></div><button class="btn ghost small re-btn" type="button" data-reopen="${i}" title="The options of this table: its variables' test, distribution, comment and figure (or click the table)">⚙ Options</button>${exBox(tk, 'Table')}</div>
         ${place === 'before' ? comment : ''}<div style="overflow-x:auto">${htmlTable(s.head, s.rows, s)}</div><div style="text-align:right"><button class="btn ghost small" data-copytbl="${i}" type="button" title="Copy the table with its caption and footnote, to paste into Word">⧉ Copy table</button> <button class="btn ghost small" data-wordtbl="${i}" type="button" title="This table alone, with its caption and footnote, as a Word file">⬇ Word</button> ${s.kind === 'repeated' ? `<button class="btn ghost small ${s.tpCols ? 'on' : ''}" data-rmflip="${i}" type="button" title="Transpose: the timepoints ${s.tpCols ? 'back in rows' : 'as columns'}">⇄ Transpose</button> ` : ''}${s.kind === 'single' ? `<button class="btn ghost small" data-rerun1="${i}" type="button" title="Run this table again (after a change to its variables or options), the rest of the report kept">↻ This table</button>` : ''} <button class="btn ghost small ${lockOf(s) ? 'on' : ''}" data-locksec="${i}" type="button" title="Keep this table's comment as it is when the report is run again, and warn when its numbers change">${lockOf(s) ? '🔒 Locked' : '🔓 Lock'}</button> ${testsIn(s).length ? `<button class="btn ghost small" data-testhelp="${i}" type="button" title="What the tests of this table do, when to use them and an example">ⓘ Tests</button>` : ''} ${lockOf(s) && s.lockWarn ? `<span class="chip warn" title="${esc(s.lockWarn)}">⚠ numbers changed since locked</span>` : ''} ${s.merged ? `<button class="btn ghost small" data-unmerge="${i}" type="button" title="Split the merged tables again">⇱ Split</button>` : i + 1 < r.sections.length ? `<button class="btn ghost small" data-mergenext="${i}" type="button" title="One table with the next one (same columns), each part under its own sub-heading">⇲ Merge with the next table</button>` : ''} <button class="btn ghost small" data-pngtbl="${i}" type="button" title="This table as a picture (PNG)">⬇ PNG</button> <button class="btn ghost small" data-pdftbl="${i}" type="button" title="This table on an A4 page (PDF)">⬇ PDF</button>${s.meta && s.meta.calc ? ` <button class="btn ghost small" data-riskcalc="${i}" type="button" title="A small web page that computes the prediction of this model">⬇ Risk calculator</button>` : ''}</div>
         <div class="foot">${esc(s.footnote)}</div>
         ${place !== 'before' ? comment : ''}</div>
@@ -6825,6 +6825,7 @@ document.querySelectorAll('img').forEach(function(im){im.style.cursor='zoom-in';
     if (r.abbrev) html += `<div class="report-sec"><h3>Abbreviations</h3><p class="legend-note" style="font-size:13px">${esc(r.abbrev)}</p></div>`;
     if (r.summary) html += `<div class="report-sec${off('summary')}"><div class="row"><h3>Summary of key findings</h3><span class="spacer"></span>${exBox('summary', 'Include')}</div><textarea id="edSummary">${esc(r.summary)}</textarea></div>`;
     $('#report').innerHTML = html;
+    if (RE.open) setTimeout(reDraw, 0);
   }
   /* ---------- clipboard: a figure as an image, a table as a formatted table (paste into Word or PowerPoint) ---------- */
   async function copyImage(url) {
@@ -7450,6 +7451,62 @@ document.getElementById('out').textContent=L?(100/(1+Math.exp(-z))).toFixed(1)+'
   const safeName = t => String(t).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
   // every exported table to Excel, one sheet each, with the merged cells of the Word table
   // a cell note: double-click a table cell of the report preview
+  /* ---------- edit from the report: click a table, a figure (or, with the panel open, a comment) to change its options in a side panel ---------- */
+  const RE = { open: false, key: '', vid: '', timer: 0 };
+  const reSec = () => { const L = (state.result || {}).sections || []; let i = RE.key ? L.findIndex(x => x.key === RE.key) : -1;
+    if (i < 0 && RE.vid) i = L.findIndex(x => reVars(x).some(v => v.id === RE.vid)); return i; };
+  function reVars(s) { if (!s) return []; const V = state.cfg.variables, ids = [];
+    if (s.vid) ids.push(s.vid); ((s.meta || {}).res || []).forEach(r => { if (r && r.v && r.v.id) ids.push(r.v.id); });
+    return [...new Set(ids)].map(id => V.find(v => v.id === id)).filter(Boolean); }
+  const RE_TESTS = { numeric: [['t', "Student's t-test"], ['welch', "Welch's t-test"], ['anova', 'One-way ANOVA'], ['welchanova', "Welch's ANOVA"], ['mw', 'Mann-Whitney U'], ['kw', 'Kruskal-Wallis'], ['median', "Mood's median test"], ['perm', 'Permutation test (two groups)']],
+    categorical: [['chi', 'Chi-square'], ['fisher', "Fisher's exact (2×2)"], ['ffh', 'Fisher-Freeman-Halton (larger tables)']] };
+  window.EasyReportEdit = { open: (i, vid) => reOpen(i, vid), close: () => reClose() };
+  function reOpen(i, vid) { const s = (state.result || {}).sections[i]; if (!s) return; RE.open = true; RE.key = s.key || s.title; RE.vid = vid || (reVars(s)[0] || {}).id || ''; reDraw(); }
+  function reClose() { RE.open = false; const p = $('#reEdit'); if (p) p.remove(); document.documentElement.classList.remove('re-open'); document.querySelectorAll('#report .re-on').forEach(x => x.classList.remove('re-on')); }
+  function reDraw() {
+    if (!RE.open) return; const i = reSec(), s = i >= 0 ? state.result.sections[i] : null; if (!s) { reClose(); return; }
+    let p = $('#reEdit'); if (!p) { p = document.createElement('aside'); p.id = 'reEdit'; p.className = 're-edit'; p.setAttribute('aria-label', 'Options of this table'); document.body.appendChild(p); }
+    document.documentElement.classList.add('re-open');
+    document.querySelectorAll('#report .re-on').forEach(x => x.classList.remove('re-on')); { const t = document.querySelector(`#report [data-ttl="${i}"]`); const box = t && t.closest('.report-sec'); if (box) box.classList.add('re-on'); }
+    const vs = reVars(s), v = vs.find(x => x.id === RE.vid) || vs[0], tables = [...new Set(state.cfg.variables.filter(x => x.kind === 'single' && x.table).map(x => x.table))];
+    const sel = (k, list, cur) => `<select data-re="${k}">${list.map(([a, b]) => `<option value="${esc(a)}" ${String(cur ?? '') === a ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select>`;
+    const row = (lab, html, note) => `<div class="re-f"><label class="f">${lab}</label>${html}${note ? `<div class="legend-note">${note}</div>` : ''}</div>`;
+    let body = '';
+    if (v) { const single = v.kind === 'single', tests = RE_TESTS[v.type], f = (s.figures || []).length;
+      body += `${vs.length > 1 ? row('Variable in this table', `<select data-re="pick">${vs.map(x => `<option value="${esc(x.id)}" ${x.id === v.id ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}</select>`) : `<div class="re-var"><b>${esc(v.label)}</b> <span class="legend-note">${esc(v.type)}${v.kind === 'repeated' ? ' · repeated measures' : ''}</span></div>`}
+        <label class="check"><input type="checkbox" data-re="include" ${v.include !== false ? 'checked' : ''}><span>In the report</span></label>
+        ${row('Label', `<input type="text" data-re="label" value="${esc(v.label)}">`)}
+        ${single ? row('Table', `<input type="text" data-re="table" value="${esc(v.table || '')}" list="reTables"><datalist id="reTables">${tables.map(t => `<option value="${esc(t)}">`).join('')}</datalist>`, 'Type another table name to move it there, or a new name for a table of its own.') : ''}
+        ${v.type === 'numeric' ? row('Distribution', sel('dist', [['auto', 'Auto (Shapiro-Wilk)'], ['param', 'Parametric: mean ± SD'], ['nonparam', 'Non-parametric: median (IQR)']], v.dist || 'auto')) : ''}
+        ${single && tests ? row('Test', sel('test', [['', 'Automatic (step 4 settings)'], ...tests], v.test || '')) : ''}
+        ${row('Comment', sel('comStyle', VCOM, v.comStyle || ''))}
+        ${v.comStyle === 'custom' ? row('My own comment', `<textarea data-re="comText" rows="3">${esc(v.comText || '')}</textarea>`) : ''}
+        ${CHART_TYPES[chartKind(v)] ? row('Figure', sel('chart', [...CHART_TYPES[chartKind(v)], ['none', 'No figure']].filter((x, k, a) => a.findIndex(y => y[0] === x[0]) === k), v.chart || 'auto'), f ? '' : 'No figure is drawn for this table now: the figure options of step 7 decide which variables get one.') : ''}
+        ${row('Figure caption', `<input type="text" data-re="caption" value="${esc(v.caption || '')}" placeholder="Automatic">`)}`; }
+    else body += '<p class="legend-note">This table is not made from one variable (e.g. a model or an advanced analysis): its options are in the step that made it.</p>';
+    p.innerHTML = `<div class="re-h"><b>⚙ ${esc(s.title)}</b><button class="btn ghost small" type="button" data-reclose="1" title="Close (Esc)">✕</button></div>
+      <div class="re-b">${body}</div>
+      <div class="re-more"><span class="legend-note">All the options:</span> <button class="btn ghost small" type="button" data-rego="2">Variables</button><button class="btn ghost small" type="button" data-rego="5">Tables</button><button class="btn ghost small" type="button" data-rego="6">Comments</button><button class="btn ghost small" type="button" data-rego="7">Figures</button></div>
+      <p class="legend-note re-note">Changes run the report again at once. Your edits of the text are kept.</p>`; }
+  function reApply(k, val) {
+    const v = state.cfg.variables.find(x => x.id === RE.vid); if (!v) return;
+    if (k === 'include') v.include = !!val; else if (k === 'test' || k === 'chart' || k === 'caption' || k === 'comText') { if (val === '' || (k === 'chart' && val === 'auto')) delete v[k]; else v[k] = val; }
+    else if (k === 'comStyle') { if (val) v.comStyle = val; else delete v.comStyle; } else if (k === 'label') { if (!String(val).trim()) return; v.label = String(val).trim(); } else if (k === 'table') { if (!String(val).trim()) return; v.table = String(val).trim(); } else v[k] = val;
+    if (k === 'table') RE.key = ''; syncEdits(); runAnalysis(); toast(k === 'include' && !val ? `“${v.label}” left out of the report` : 'The report follows'); }
+  document.addEventListener('change', e => { const t = e.target.closest('#reEdit [data-re]'); if (!t) return; const k = t.dataset.re;
+    if (k === 'pick') { RE.vid = t.value; reDraw(); return; } reApply(k, t.type === 'checkbox' ? t.checked : t.value); });
+  document.addEventListener('click', e => { if (e.target.closest('#reEdit [data-reclose]')) { reClose(); return; } const g = e.target.closest('#reEdit [data-rego]'); if (g) { const n = +g.dataset.rego; reClose(); go(n); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && RE.open && !document.querySelector('dialog[open]')) reClose(); });
+  $('#report').addEventListener('click', e => {
+    if (e.altKey || document.documentElement.classList.contains('tl-explain') || e.target.closest('button, a, input, select, label, textarea, [contenteditable]')) return;
+    const box = e.target.closest('.report-sec'), ttl = box && box.querySelector('[data-ttl]'); if (!ttl) return;
+    const onTable = e.target.closest('table.rt'), img = e.target.closest('figure img'); if (!onTable && !img && !e.target.closest('[data-reopen]')) return;
+    const i = +ttl.dataset.ttl, vs = reVars(state.result.sections[i]); let vid = '';
+    { let tr = onTable && e.target.closest('tbody tr'); const clean = t => String(t || '').replace(/\s+/g, ' ').trim().toLowerCase();
+      for (let k = 0; tr && k < 40 && !vid; k++, tr = tr.previousElementSibling) { const c = clean(tr.cells[0] && tr.cells[0].textContent), v = c && vs.find(x => clean(x.label) === c || c.startsWith(clean(x.label))); if (v) vid = v.id; } }
+    reOpen(i, vid);
+  });
+  $('#report').addEventListener('focusin', e => { if (!RE.open) return; const ta = e.target.closest('textarea[data-comment]'); if (ta) { const i = +ta.dataset.comment, s = state.result.sections[i]; if (s && (s.key || s.title) !== RE.key) reOpen(i); } });
   $('#report').addEventListener('dblclick', e => {
     const td = e.target.closest('table.rt td[data-rc]'), sec = td && td.closest('.report-sec'); if (!td || !state.result) return;
     const i = [...document.querySelectorAll('#report .report-sec')].filter(x => x.querySelector('[data-ttl]')).indexOf(sec), s = state.result.sections[+((sec.querySelector('[data-ttl]') || {}).dataset || {}).ttl];

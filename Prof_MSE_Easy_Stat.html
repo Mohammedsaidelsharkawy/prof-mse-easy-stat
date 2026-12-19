@@ -85,7 +85,7 @@ html.ph-build #stepper,html.ph-build #presetBar,html.ph-build main>.panel,html.p
 .mb-var{display:flex;gap:6px;align-items:center;padding:4px 8px;border-radius:6px;cursor:pointer;font-size:13px}.mb-var:hover{background:rgba(123,47,190,.06)}.mb-var.on{background:rgba(123,47,190,.14)}.mb-var .btn{padding:0 6px}
 .mb-lib-sec{margin-bottom:8px}.mb-lib{border:1px solid var(--line);background:var(--card,#fff);border-radius:14px;padding:2px 9px;margin:2px;font-size:12px;cursor:pointer}.mb-lib.has{opacity:.55}
 .mb-list{display:flex;flex-direction:column;gap:6px}.mb-exp{border:1px solid var(--line);border-radius:10px;padding:12px}.mb-warn{border:1px solid #F0A500;background:#FFF8E1;border-radius:8px;padding:8px 12px;margin-bottom:10px}
-.mb-prev th{white-space:nowrap;font-size:12px}.mb-prev td{font-size:12px}.mb-prev td.mb-calc{background:#F2F2F2}
+.re-edit{position:fixed;right:12px;top:84px;bottom:12px;width:min(380px,calc(100vw - 24px));z-index:60;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.18);display:flex;flex-direction:column;overflow:hidden}.re-edit .re-h{display:flex;gap:8px;align-items:flex-start;justify-content:space-between;padding:10px 12px;border-bottom:1px solid var(--line)}.re-edit .re-h b{font-size:14px;line-height:1.3}.re-edit .re-b{padding:10px 12px;overflow:auto;flex:1}.re-edit .re-f{margin:8px 0}.re-edit .re-f input,.re-edit .re-f select,.re-edit .re-f textarea{width:100%}.re-edit .re-var{margin-bottom:6px}.re-edit .re-more{padding:8px 12px;border-top:1px solid var(--line);display:flex;gap:4px;flex-wrap:wrap;align-items:center}.re-edit .re-note{padding:0 12px 10px;margin:0}html.re-open #p12{padding-right:392px}@media (max-width:1000px){html.re-open #p12{padding-right:0}.re-edit{top:auto;height:62vh;left:12px;right:12px;width:auto}}#report .re-on{outline:2px solid var(--accent);outline-offset:3px;border-radius:8px}#report table.rt{cursor:pointer}#report .report-sec figure img{cursor:pointer}@media print{.re-btn{display:none!important}}.mb-prev th{white-space:nowrap;font-size:12px}.mb-prev th.mb-pcol{cursor:pointer}.mb-prev th.mb-pcol:hover{outline:2px solid var(--accent);outline-offset:-2px}.mb-prev .mb-pon{background:color-mix(in srgb,var(--accent) 16%,transparent)!important;outline:2px solid var(--accent);outline-offset:-2px}.mb-prev th.mb-dropon{box-shadow:inset 3px 0 0 var(--accent)}.mb-padd{display:flex;gap:6px;margin:6px 0}.mb-padd input{flex:1;min-width:0}.mb-pgrid.has{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,380px);gap:12px;align-items:start}.mb-pedit{border:1px solid var(--line);border-radius:10px;padding:10px;max-height:640px;overflow:auto;background:var(--card)}@media (max-width:900px){.mb-pgrid.has{grid-template-columns:minmax(0,1fr)}}.mb-prev td{font-size:12px}.mb-prev td.mb-calc{background:#F2F2F2}
 .roles-box{margin:6px 0;border:1px solid var(--line);border-radius:10px;padding:6px 10px}.roles-board{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-top:8px}
 .tb-card.tb-wide{grid-column:1/-1}.tb-wide .tb-prev .rt{font-size:12px}
 .tb-own .check,.tb-global .check{display:inline-flex;width:auto;gap:4px;white-space:nowrap;align-items:center}.tb-own .check input,.tb-global .check input{margin:0}
@@ -35515,7 +35515,7 @@ if (typeof module !== 'undefined') module.exports = Sav;
     const tpl = cfg.tpLabels = cfg.tpLabels || {}; cfg.tpOrder = cfg.tpOrder || [];
     (S0.visits || []).forEach(x => { tpl[x.tag] = x.name; }); const vt = (S0.visits || []).map(x => x.tag); cfg.tpOrder = [...vt, ...cfg.tpOrder.filter(t => !vt.includes(t))]; // the visits in the design's order
     const typeOf = t => t === 'num' || t === 'calc' ? 'numeric' : t === 'cat' || t === 'yn' ? 'categorical' : null, codes = S0.catAs === 'codes';
-    const props = (v, x) => { const ty = typeOf(x.type); v.label = x.label; if (x.unit) { v.unit = x.unit; } if (x.group) v.group = x.group; if (x.role) v.role = x.role; if (x.definition) v.definition = x.definition; if (x.refLo !== undefined && x.refLo !== '') v.refLo = x.refLo; if (x.refHi !== undefined && x.refHi !== '') v.refHi = x.refHi; if (x.refBy && x.refBy.length) { v.refBy = x.refBy; v.refSexCol = x.refSexCol; v.refAgeCol = x.refAgeCol; v.refSexCats = x.refSexCats; }
+    const props = (v, x) => { const ty = typeOf(x.type); v.label = x.label; if (x.unit) { v.unit = x.unit; } if (x.group) v.group = x.group; if (x.role) v.role = x.role; if (x.test) v.test = x.test; if (x.definition) v.definition = x.definition; if (x.refLo !== undefined && x.refLo !== '') v.refLo = x.refLo; if (x.refHi !== undefined && x.refHi !== '') v.refHi = x.refHi; if (x.refBy && x.refBy.length) { v.refBy = x.refBy; v.refSexCol = x.refSexCol; v.refAgeCol = x.refAgeCol; v.refSexCats = x.refSexCats; }
       if (ty) v.type = ty; if (ty === 'categorical') { const cd = codes && !x.words; v.levels = cd ? x.cats.map((_, i) => String(i + 1)) : [...x.cats]; if (cd) v.valueLabels = x.cats.map((c, i) => `${i + 1}=${c}`).join(', '); }
       if (!ty) v.include = false; if (ty === 'numeric' && x.unit && !/\([^)]*\)\s*$/.test(v.label)) v.label = `${x.label} (${x.unit})`; };
     (S0.vars || []).forEach(x => { const cs = (x.cols || []).filter(c => H.includes(c.col)); if (!cs.length) return;
@@ -40073,7 +40073,7 @@ document.querySelectorAll('img').forEach(function(im){im.style.cursor='zoom-in';
       const comment = plan.paperNarr ? '' : `<label class="f">Comment (editable — ${place === 'none' ? 'not exported: comments are switched off in step 6' : `placed ${place} the table`})</label><textarea data-comment="${i}" spellcheck="true" lang="en">${esc(s.comment)}</textarea>
         <div class="row" style="gap:6px"><button class="btn ghost small" data-copycom="${i}" type="button">⧉ Copy comment</button><button class="btn ghost small" data-explain="${i}" type="button" title="What the statistical terms of this comment mean">ℹ Explain</button><button class="btn ghost small" data-sents="${i}" type="button" title="Keep or drop single sentences">✂ Sentences</button><button class="btn ghost small" data-srcs="${i}" type="button" title="Point at a number to see its cell in the table">🔗 Sources</button><button class="btn ghost small" data-rephrase="${i}" type="button" title="Another wording of the same comment (click again for more)">↻ Rephrase</button><button class="btn ghost small" data-revnote="${i}" type="button" title="A reviewer's or supervisor's comment on this section (a Word comment in the review copy)">💬 ${(state.cfg.revNotes || {})[s.key || s.title] ? 'Comment ✓' : 'Comment'}</button><span class="legend-note">${words(s.comment)} words · readability ${flesch(s.comment)}</span></div><div class="explain" data-explainbox="${i}"></div><div data-sentbox="${i}"></div>
         ${o.keyFindings && s.findings && s.findings.length ? `<div class="legend-note"><b>Key findings:</b><ol style="margin:4px 0 0 18px;padding:0">${s.findings.map(x => `<li>${esc(x)}</li>`).join('')}</ol></div>` : ''}`;
-      html += `<div class="report-sec"><div class="${off(tk)}"><div class="row"><div class="cap" style="flex:1">${tOut ? 'Not exported:' : `Table ${plan.tabNum.get(s)}${o.tableCaption === 'period' ? '.' : o.tableCaption === 'apa' ? '' : ':'}`} <input type="text" class="fcap" data-ttl="${i}" value="${esc(s.title)}" title="Edit the table title"></div>${exBox(tk, 'Table')}</div>
+      html += `<div class="report-sec"><div class="${off(tk)}"><div class="row"><div class="cap" style="flex:1">${tOut ? 'Not exported:' : `Table ${plan.tabNum.get(s)}${o.tableCaption === 'period' ? '.' : o.tableCaption === 'apa' ? '' : ':'}`} <input type="text" class="fcap" data-ttl="${i}" value="${esc(s.title)}" title="Edit the table title"></div><button class="btn ghost small re-btn" type="button" data-reopen="${i}" title="The options of this table: its variables' test, distribution, comment and figure (or click the table)">⚙ Options</button>${exBox(tk, 'Table')}</div>
         ${place === 'before' ? comment : ''}<div style="overflow-x:auto">${htmlTable(s.head, s.rows, s)}</div><div style="text-align:right"><button class="btn ghost small" data-copytbl="${i}" type="button" title="Copy the table with its caption and footnote, to paste into Word">⧉ Copy table</button> <button class="btn ghost small" data-wordtbl="${i}" type="button" title="This table alone, with its caption and footnote, as a Word file">⬇ Word</button> ${s.kind === 'repeated' ? `<button class="btn ghost small ${s.tpCols ? 'on' : ''}" data-rmflip="${i}" type="button" title="Transpose: the timepoints ${s.tpCols ? 'back in rows' : 'as columns'}">⇄ Transpose</button> ` : ''}${s.kind === 'single' ? `<button class="btn ghost small" data-rerun1="${i}" type="button" title="Run this table again (after a change to its variables or options), the rest of the report kept">↻ This table</button>` : ''} <button class="btn ghost small ${lockOf(s) ? 'on' : ''}" data-locksec="${i}" type="button" title="Keep this table's comment as it is when the report is run again, and warn when its numbers change">${lockOf(s) ? '🔒 Locked' : '🔓 Lock'}</button> ${testsIn(s).length ? `<button class="btn ghost small" data-testhelp="${i}" type="button" title="What the tests of this table do, when to use them and an example">ⓘ Tests</button>` : ''} ${lockOf(s) && s.lockWarn ? `<span class="chip warn" title="${esc(s.lockWarn)}">⚠ numbers changed since locked</span>` : ''} ${s.merged ? `<button class="btn ghost small" data-unmerge="${i}" type="button" title="Split the merged tables again">⇱ Split</button>` : i + 1 < r.sections.length ? `<button class="btn ghost small" data-mergenext="${i}" type="button" title="One table with the next one (same columns), each part under its own sub-heading">⇲ Merge with the next table</button>` : ''} <button class="btn ghost small" data-pngtbl="${i}" type="button" title="This table as a picture (PNG)">⬇ PNG</button> <button class="btn ghost small" data-pdftbl="${i}" type="button" title="This table on an A4 page (PDF)">⬇ PDF</button>${s.meta && s.meta.calc ? ` <button class="btn ghost small" data-riskcalc="${i}" type="button" title="A small web page that computes the prediction of this model">⬇ Risk calculator</button>` : ''}</div>
         <div class="foot">${esc(s.footnote)}</div>
         ${place !== 'before' ? comment : ''}</div>
@@ -40089,6 +40089,7 @@ document.querySelectorAll('img').forEach(function(im){im.style.cursor='zoom-in';
     if (r.abbrev) html += `<div class="report-sec"><h3>Abbreviations</h3><p class="legend-note" style="font-size:13px">${esc(r.abbrev)}</p></div>`;
     if (r.summary) html += `<div class="report-sec${off('summary')}"><div class="row"><h3>Summary of key findings</h3><span class="spacer"></span>${exBox('summary', 'Include')}</div><textarea id="edSummary">${esc(r.summary)}</textarea></div>`;
     $('#report').innerHTML = html;
+    if (RE.open) setTimeout(reDraw, 0);
   }
   /* ---------- clipboard: a figure as an image, a table as a formatted table (paste into Word or PowerPoint) ---------- */
   async function copyImage(url) {
@@ -40714,6 +40715,62 @@ document.getElementById('out').textContent=L?(100/(1+Math.exp(-z))).toFixed(1)+'
   const safeName = t => String(t).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
   // every exported table to Excel, one sheet each, with the merged cells of the Word table
   // a cell note: double-click a table cell of the report preview
+  /* ---------- edit from the report: click a table, a figure (or, with the panel open, a comment) to change its options in a side panel ---------- */
+  const RE = { open: false, key: '', vid: '', timer: 0 };
+  const reSec = () => { const L = (state.result || {}).sections || []; let i = RE.key ? L.findIndex(x => x.key === RE.key) : -1;
+    if (i < 0 && RE.vid) i = L.findIndex(x => reVars(x).some(v => v.id === RE.vid)); return i; };
+  function reVars(s) { if (!s) return []; const V = state.cfg.variables, ids = [];
+    if (s.vid) ids.push(s.vid); ((s.meta || {}).res || []).forEach(r => { if (r && r.v && r.v.id) ids.push(r.v.id); });
+    return [...new Set(ids)].map(id => V.find(v => v.id === id)).filter(Boolean); }
+  const RE_TESTS = { numeric: [['t', "Student's t-test"], ['welch', "Welch's t-test"], ['anova', 'One-way ANOVA'], ['welchanova', "Welch's ANOVA"], ['mw', 'Mann-Whitney U'], ['kw', 'Kruskal-Wallis'], ['median', "Mood's median test"], ['perm', 'Permutation test (two groups)']],
+    categorical: [['chi', 'Chi-square'], ['fisher', "Fisher's exact (2×2)"], ['ffh', 'Fisher-Freeman-Halton (larger tables)']] };
+  window.EasyReportEdit = { open: (i, vid) => reOpen(i, vid), close: () => reClose() };
+  function reOpen(i, vid) { const s = (state.result || {}).sections[i]; if (!s) return; RE.open = true; RE.key = s.key || s.title; RE.vid = vid || (reVars(s)[0] || {}).id || ''; reDraw(); }
+  function reClose() { RE.open = false; const p = $('#reEdit'); if (p) p.remove(); document.documentElement.classList.remove('re-open'); document.querySelectorAll('#report .re-on').forEach(x => x.classList.remove('re-on')); }
+  function reDraw() {
+    if (!RE.open) return; const i = reSec(), s = i >= 0 ? state.result.sections[i] : null; if (!s) { reClose(); return; }
+    let p = $('#reEdit'); if (!p) { p = document.createElement('aside'); p.id = 'reEdit'; p.className = 're-edit'; p.setAttribute('aria-label', 'Options of this table'); document.body.appendChild(p); }
+    document.documentElement.classList.add('re-open');
+    document.querySelectorAll('#report .re-on').forEach(x => x.classList.remove('re-on')); { const t = document.querySelector(`#report [data-ttl="${i}"]`); const box = t && t.closest('.report-sec'); if (box) box.classList.add('re-on'); }
+    const vs = reVars(s), v = vs.find(x => x.id === RE.vid) || vs[0], tables = [...new Set(state.cfg.variables.filter(x => x.kind === 'single' && x.table).map(x => x.table))];
+    const sel = (k, list, cur) => `<select data-re="${k}">${list.map(([a, b]) => `<option value="${esc(a)}" ${String(cur ?? '') === a ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select>`;
+    const row = (lab, html, note) => `<div class="re-f"><label class="f">${lab}</label>${html}${note ? `<div class="legend-note">${note}</div>` : ''}</div>`;
+    let body = '';
+    if (v) { const single = v.kind === 'single', tests = RE_TESTS[v.type], f = (s.figures || []).length;
+      body += `${vs.length > 1 ? row('Variable in this table', `<select data-re="pick">${vs.map(x => `<option value="${esc(x.id)}" ${x.id === v.id ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}</select>`) : `<div class="re-var"><b>${esc(v.label)}</b> <span class="legend-note">${esc(v.type)}${v.kind === 'repeated' ? ' · repeated measures' : ''}</span></div>`}
+        <label class="check"><input type="checkbox" data-re="include" ${v.include !== false ? 'checked' : ''}><span>In the report</span></label>
+        ${row('Label', `<input type="text" data-re="label" value="${esc(v.label)}">`)}
+        ${single ? row('Table', `<input type="text" data-re="table" value="${esc(v.table || '')}" list="reTables"><datalist id="reTables">${tables.map(t => `<option value="${esc(t)}">`).join('')}</datalist>`, 'Type another table name to move it there, or a new name for a table of its own.') : ''}
+        ${v.type === 'numeric' ? row('Distribution', sel('dist', [['auto', 'Auto (Shapiro-Wilk)'], ['param', 'Parametric: mean ± SD'], ['nonparam', 'Non-parametric: median (IQR)']], v.dist || 'auto')) : ''}
+        ${single && tests ? row('Test', sel('test', [['', 'Automatic (step 4 settings)'], ...tests], v.test || '')) : ''}
+        ${row('Comment', sel('comStyle', VCOM, v.comStyle || ''))}
+        ${v.comStyle === 'custom' ? row('My own comment', `<textarea data-re="comText" rows="3">${esc(v.comText || '')}</textarea>`) : ''}
+        ${CHART_TYPES[chartKind(v)] ? row('Figure', sel('chart', [...CHART_TYPES[chartKind(v)], ['none', 'No figure']].filter((x, k, a) => a.findIndex(y => y[0] === x[0]) === k), v.chart || 'auto'), f ? '' : 'No figure is drawn for this table now: the figure options of step 7 decide which variables get one.') : ''}
+        ${row('Figure caption', `<input type="text" data-re="caption" value="${esc(v.caption || '')}" placeholder="Automatic">`)}`; }
+    else body += '<p class="legend-note">This table is not made from one variable (e.g. a model or an advanced analysis): its options are in the step that made it.</p>';
+    p.innerHTML = `<div class="re-h"><b>⚙ ${esc(s.title)}</b><button class="btn ghost small" type="button" data-reclose="1" title="Close (Esc)">✕</button></div>
+      <div class="re-b">${body}</div>
+      <div class="re-more"><span class="legend-note">All the options:</span> <button class="btn ghost small" type="button" data-rego="2">Variables</button><button class="btn ghost small" type="button" data-rego="5">Tables</button><button class="btn ghost small" type="button" data-rego="6">Comments</button><button class="btn ghost small" type="button" data-rego="7">Figures</button></div>
+      <p class="legend-note re-note">Changes run the report again at once. Your edits of the text are kept.</p>`; }
+  function reApply(k, val) {
+    const v = state.cfg.variables.find(x => x.id === RE.vid); if (!v) return;
+    if (k === 'include') v.include = !!val; else if (k === 'test' || k === 'chart' || k === 'caption' || k === 'comText') { if (val === '' || (k === 'chart' && val === 'auto')) delete v[k]; else v[k] = val; }
+    else if (k === 'comStyle') { if (val) v.comStyle = val; else delete v.comStyle; } else if (k === 'label') { if (!String(val).trim()) return; v.label = String(val).trim(); } else if (k === 'table') { if (!String(val).trim()) return; v.table = String(val).trim(); } else v[k] = val;
+    if (k === 'table') RE.key = ''; syncEdits(); runAnalysis(); toast(k === 'include' && !val ? `“${v.label}” left out of the report` : 'The report follows'); }
+  document.addEventListener('change', e => { const t = e.target.closest('#reEdit [data-re]'); if (!t) return; const k = t.dataset.re;
+    if (k === 'pick') { RE.vid = t.value; reDraw(); return; } reApply(k, t.type === 'checkbox' ? t.checked : t.value); });
+  document.addEventListener('click', e => { if (e.target.closest('#reEdit [data-reclose]')) { reClose(); return; } const g = e.target.closest('#reEdit [data-rego]'); if (g) { const n = +g.dataset.rego; reClose(); go(n); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && RE.open && !document.querySelector('dialog[open]')) reClose(); });
+  $('#report').addEventListener('click', e => {
+    if (e.altKey || document.documentElement.classList.contains('tl-explain') || e.target.closest('button, a, input, select, label, textarea, [contenteditable]')) return;
+    const box = e.target.closest('.report-sec'), ttl = box && box.querySelector('[data-ttl]'); if (!ttl) return;
+    const onTable = e.target.closest('table.rt'), img = e.target.closest('figure img'); if (!onTable && !img && !e.target.closest('[data-reopen]')) return;
+    const i = +ttl.dataset.ttl, vs = reVars(state.result.sections[i]); let vid = '';
+    { let tr = onTable && e.target.closest('tbody tr'); const clean = t => String(t || '').replace(/\s+/g, ' ').trim().toLowerCase();
+      for (let k = 0; tr && k < 40 && !vid; k++, tr = tr.previousElementSibling) { const c = clean(tr.cells[0] && tr.cells[0].textContent), v = c && vs.find(x => clean(x.label) === c || c.startsWith(clean(x.label))); if (v) vid = v.id; } }
+    reOpen(i, vid);
+  });
+  $('#report').addEventListener('focusin', e => { if (!RE.open) return; const ta = e.target.closest('textarea[data-comment]'); if (ta) { const i = +ta.dataset.comment, s = state.result.sections[i]; if (s && (s.key || s.title) !== RE.key) reOpen(i); } });
   $('#report').addEventListener('dblclick', e => {
     const td = e.target.closest('table.rt td[data-rc]'), sec = td && td.closest('.report-sec'); if (!td || !state.result) return;
     const i = [...document.querySelectorAll('#report .report-sec')].filter(x => x.querySelector('[data-ttl]')).indexOf(sec), s = state.result.sections[+((sec.querySelector('[data-ttl]') || {}).dataset || {}).ttl];
@@ -43192,7 +43249,7 @@ document.getElementById('out').textContent=L?(100/(1+Math.exp(-z))).toFixed(1)+'
       sampleSize: (r => r && !r.err ? r.text : '')(ssCalc(D)),
       plan: (r => r && !r.err && r.v ? { label: r.v.label, num: !!r.num, a: r.a, b: r.b, sd: r.sd, alpha: r.alpha, power: r.power, drop: r.drop, n: r.total, enrol: r.enrol } : undefined)(ssCalc(D)),
       vars: D.vars.flatMap(v => { const rb = refRules(D, v), SA = refSexAge(D), colOf = x => x ? (columns(D).find(c => c.v.id === x.id && (!c.visit || c.visit.id === D.visits[0].id)) || {}).col : undefined;
-        const base = { unit: v.unit, role: v.role, definition: v.definition, section: v.section, when: whenTxt(D, v) || undefined, refLo: v.refLo, refHi: v.refHi, ...(v.type === 'num' && (v.min !== '' || v.max !== '') ? { min: v.min, max: v.max } : {}), ...(rb.length ? { refBy: rb, refSexCol: colOf(SA.sex), refAgeCol: colOf(SA.age), refSexCats: SA.sex ? SA.sex.cats : undefined } : {}) },
+        const base = { unit: v.unit, role: v.role, ...(v.test ? { test: v.test } : {}), definition: v.definition, section: v.section, when: whenTxt(D, v) || undefined, refLo: v.refLo, refHi: v.refHi, ...(v.type === 'num' && (v.min !== '' || v.max !== '') ? { min: v.min, max: v.max } : {}), ...(rb.length ? { refBy: rb, refSexCol: colOf(SA.sex), refAgeCol: colOf(SA.age), refSexCats: SA.sex ? SA.sex.cats : undefined } : {}) },
         colsOf = o => long ? [{ col: o === undefined ? baseName(D, v) : `${baseName(D, v)}_${tagOf(o)}` }] : cols.filter(c => c.v.id === v.id && c.opt === o).map(c => ({ col: c.col, visit: c.visit ? tagOf(c.visit.name) : '', visitName: c.visit ? c.visit.name : '' }));
         if (v.type === 'multi') return v.cats.map((o, i) => ({ ...base, id: `${v.id}_${i}`, label: `${v.label}: ${o}`, type: 'yn', cats: [...YN], group: v.group || v.label, cols: colsOf(o) }));
         const cc = calcCats(v); return [{ ...base, id: v.id, label: v.label, type: cc ? 'cat' : v.type, cats: cc || v.cats, words: cc ? true : undefined, group: v.group, cols: colsOf(undefined) }]; }) };
@@ -43250,7 +43307,7 @@ document.getElementById('out').textContent=L?(100/(1+Math.exp(-z))).toFixed(1)+'
     phase = ph; window.__phaseAt = Date.now(); const h = document.documentElement; PHASES.forEach(([k]) => h.classList.toggle('ph-' + k, k === ph));
     document.querySelectorAll('[data-phase]').forEach(b => b.classList.toggle('on', b.dataset.phase === ph));
     if (ph === 'build') { const w = $('#mbWrap'); if (!w.dataset.wired) { w.dataset.wired = 1; w.addEventListener('input', onInput); w.addEventListener('change', onChange); w.addEventListener('click', onClick); w.addEventListener('dblclick', onRename);
-      w.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset && (e.target.dataset.mblname !== undefined || e.target.dataset.mblitems !== undefined)) { e.preventDefault(); const bt = document.querySelector('[data-mblistsgo="rows"]'); if (bt) bt.click(); return; }
+      w.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'mbPrevAdd') { e.preventDefault(); prevAdd(); return; } if (e.key === 'Enter' && e.target.dataset && (e.target.dataset.mblname !== undefined || e.target.dataset.mblitems !== undefined)) { e.preventDefault(); const bt = document.querySelector('[data-mblistsgo="rows"]'); if (bt) bt.click(); return; }
       if (e.key === 'Enter' && e.target.dataset && (e.target.dataset.mbvislist !== undefined || e.target.id === 'mbVisAddN')) { e.preventDefault(); const bt = document.querySelector(e.target.id === 'mbVisAddN' ? '#mbVisAdd' : '[data-mbvislistgo]'); if (bt) bt.click(); } });
       w.addEventListener('toggle', e => { if (e.target.matches && e.target.matches('[data-mbgenv]')) genOpenV = e.target.open; }, true);
       w.addEventListener('focusin', e => { if (inGen(e) && window.EasyGen) window.EasyGen.cellIn(e); }); w.addEventListener('keydown', e => { if (inGen(e) && window.EasyGen) window.EasyGen.cellKey(e); });
@@ -43545,15 +43602,27 @@ Date of surgery">${esc(pasteTxt)}</textarea>
   function drawTry() { const b = $('#mbTry'); if (b) { const y = b.querySelector('.tbl-wrap'), top = y ? y.scrollTop : 0; b.innerHTML = tryHtml(); const y2 = b.querySelector('.tbl-wrap'); if (y2) y2.scrollTop = top; } }
   function tPreview() { return tPreview0() + `<div id="mbTry">${tryHtml()}</div>`; }
   function tPreview0() {
-    const cols = columns(D), pr = problems(D), hasGroup = D.arms.filter(Boolean).length >= 2, order = secOrder(D);
+    const cols = columns(D), pr = problems(D), hasGroup = D.arms.filter(Boolean).length >= 2, order = secOrder(D), pv = D.vars.find(x => x.id === sel && cols.some(c => c.v.id === x.id));
     const lead = ['ID', ...(hasGroup ? ['Group'] : []), ...(D.layout === 'long' ? ['Visit'] : [])], rand = hasGroup && D.rand.on ? randomisation(D)[0].list : null;
     const ex = v => v.type === 'yn' || v.type === 'cat' ? (D.conv.catAs === 'codes' ? '1' : v.cats[0]) : v.type === 'num' ? (v.min !== '' && v.max !== '' ? String(+((+v.min + +v.max) / 2).toFixed(+v.dec || 0)) : '…') : v.type === 'date' ? '15/03/2026' : v.type === 'calc' ? '=…' : '…';
     return `${pr.length ? `<div class="mb-warn"><b>To check (${pr.length})</b><ul>${pr.map(p => `<li>${esc(p)}</li>`).join('')}</ul></div>` : '<p class="legend-note">✓ No problem found.</p>'}
+      <div class="mb-padd"><input type="text" id="mbPrevAdd" list="mbPrevLib" placeholder="＋ Add a column: a name from the library, or e.g. Smoking: Never / Former / Current, Drain output (mL)" autocomplete="off"><datalist id="mbPrevLib">${LIB.flatMap(([, l]) => l.map(e => e[0])).filter(n => !D.vars.some(x => x.label.toLowerCase() === n.toLowerCase())).map(n => `<option value="${esc(n)}">`).join('')}</datalist><button class="btn ghost small" type="button" id="mbPrevAddGo">＋ Add</button></div>
+      <div class="mb-pgrid ${pv ? 'has' : ''}"><div style="min-width:0">
       <div class="tbl-wrap" style="max-height:420px"><table class="t mb-prev"><thead><tr><th colspan="${lead.length}" style="background:#${SEC_FILL[0]};color:#fff">Study</th>${(() => { const out = []; let i = 0; while (i < cols.length) { const s = cols[i].v.section; let j = i; while (j + 1 < cols.length && cols[j + 1].v.section === s) j++; out.push(`<th colspan="${j - i + 1}" style="background:#${SEC_FILL[order.indexOf(s) % SEC_FILL.length]};color:#fff">${esc(s)}</th>`); i = j + 1; } return out.join(''); })()}</tr>
-        <tr>${lead.map(h => `<th>${h}</th>`).join('')}${cols.map(c => `<th title="${esc(c.v.label)}">${esc(c.col)}</th>`).join('')}</tr></thead>
-        <tbody>${[0, 1, 2].map(r => `<tr><td>${esc(D.idPrefix)}${String(r + 1).padStart(+D.idDigits || 3, '0')}</td>${hasGroup ? `<td>${esc(rand ? rand[r] : '▾')}</td>` : ''}${D.layout === 'long' ? `<td>${esc(D.visits[r % D.visits.length].name)}</td>` : ''}${cols.map(c => `<td class="${c.v.type === 'calc' ? 'mb-calc' : ''}">${r ? '' : esc(ex(c.v))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
-      <p class="legend-note">${cols.length + lead.length} columns · ${D.layout === 'long' ? `${(+D.n || 0) * D.visits.length} rows (patients × visits)` : `${D.n} rows`} · grey columns are formulas · drop-down lists, ranges and highlighting are in the Excel file.</p>`;
+        <tr>${lead.map(h => `<th>${h}</th>`).join('')}${cols.map(c => `<th class="mb-pcol ${c.v.id === sel ? 'mb-pon' : ''}" data-mbsel="${c.v.id}" draggable="true" title="${esc(c.v.label)} — click to edit it here, drag to move it">${esc(c.col)}</th>`).join('')}</tr></thead>
+        <tbody>${[0, 1, 2].map(r => `<tr><td>${esc(D.idPrefix)}${String(r + 1).padStart(+D.idDigits || 3, '0')}</td>${hasGroup ? `<td>${esc(rand ? rand[r] : '▾')}</td>` : ''}${D.layout === 'long' ? `<td>${esc(D.visits[r % D.visits.length].name)}</td>` : ''}${cols.map(c => `<td class="${c.v.type === 'calc' ? 'mb-calc' : ''}${c.v.id === sel ? ' mb-pon' : ''}">${r ? '' : esc(ex(c.v))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+      <p class="legend-note">${cols.length + lead.length} columns · ${D.layout === 'long' ? `${(+D.n || 0) * D.visits.length} rows (patients × visits)` : `${D.n} rows`} · grey columns are formulas · drop-down lists, ranges and highlighting are in the Excel file. <b>Click a column name to edit it here; drag it to move it.</b></p></div>
+      ${pv ? `<div class="mb-pedit" id="mbPrevEdit"><div class="row" style="gap:4px;flex-wrap:wrap;margin-bottom:6px"><button class="btn ghost small" type="button" data-mbpmove="-1" title="Move this column to the left">◀</button><button class="btn ghost small" type="button" data-mbpmove="1" title="Move this column to the right">▶</button><span class="spacer"></span><button class="btn ghost small" type="button" data-mbtab="vars" title="All the settings of this variable, with the library">3 · Variables ›</button><button class="btn ghost small" type="button" data-mbdel="${pv.id}" title="Remove this variable (Ctrl+Z undoes it)">🗑</button><button class="btn ghost small" type="button" data-mbpclose="1" title="Close">✕</button></div>${editor(pv)}</div>` : ''}</div>`;
   }
+  // the preview as an editor: add a column by typing, move the chosen column left or right (within the sheet's order)
+  function prevAdd() { const inp = $('#mbPrevAdd'), txt = inp ? inp.value.trim() : ''; if (!txt) { if (inp) inp.focus(); toast('Type the name of the column first'); return; }
+    const cur = D.vars.find(x => x.id === sel), sec = cur ? cur.section : (secOrder(D).slice(-1)[0] || 'Other'), v = fromLine(D, txt, sec); if (!v) return;
+    if (!v.section || v.section === 'Other' && cur) v.section = sec; const i = cur ? D.vars.lastIndexOf(cur) : -1; if (i >= 0 && v.section === cur.section) D.vars.splice(i + 1, 0, v); else D.vars.push(v);
+    if (!D.sections.includes(v.section)) D.sections.push(v.section); sel = v.id; save(); render(); toast(`“${v.label}” added (${v.section})`);
+    setTimeout(() => { const n = $('#mbPrevAdd'); if (n) n.focus(); const th = document.querySelector(`.mb-prev th[data-mbsel="${v.id}"]`); if (th) th.scrollIntoView({ block: 'nearest', inline: 'center' }); }, 0); }
+  function movePrev(dir) { const order = columns(D).map(c => c.v.id).filter((id, i, a) => a.indexOf(id) === i), k = order.indexOf(sel); if (k < 0) return; const j = k + dir; if (j < 0 || j >= order.length) return;
+    const v = D.vars.find(x => x.id === sel), w = D.vars.find(x => x.id === order[j]); D.vars.splice(D.vars.indexOf(v), 1); const at = D.vars.indexOf(w); v.section = w.section; D.vars.splice(dir > 0 ? at + 1 : at, 0, v); save(); render();
+    setTimeout(() => { const th = document.querySelector(`.mb-prev th[data-mbsel="${v.id}"]`); if (th) th.scrollIntoView({ block: 'nearest', inline: 'center' }); }, 0); }
   const tExport = () => { const X0 = xlOpts(D), ck = (k, l, t) => `<label class="check" style="margin:0" title="${esc(t)}"><input type="checkbox" data-mbxl="${k}" ${X0[k] ? 'checked' : ''}><span>${l}</span></label>`;
     return `<div class="mb-xlopts"><b>In the Excel file</b>${ck('dash', 'Completeness dashboard and row checks', 'A Dashboard sheet (patients entered, complete, duplicated IDs, rule breaks, % filled by column and visit) and Filled / Missing_required columns')}${ck('ids', 'ID checks', 'Repeated IDs in red, an ID of another length in yellow')}${ck('view', 'Patient view', 'A sheet showing one patient at a time (choose the ID)')}${ck('log', 'Entry log', 'Entered by, entry date, checked by and verified columns')}${ck('screen', 'Screening log', 'A sheet for every patient screened: the eligibility criteria, eligible, consented, randomised and the reason when not — its counts fill the flowchart in Analyze')}${ck('recruit', 'Recruitment tracker', 'A sheet of the planned and actual patients by month (from the enrolment date) and by site, red when behind the plan')}${ck('queries', 'Data queries', 'A sheet to raise and answer queries on cells: patient, column, value, question, answer, open / closed')}${ck('protect', 'Protect the Data sheet', 'Only the entry columns can be typed in')}${X0.protect ? `<input type="text" data-mbxl="pw" value="${esc(X0.pw)}" placeholder="password (optional)" style="width:150px">` : ''}</div>` + tExport0() + ext('exportCards'); };
   const tExport0 = () => `<div class="grid g2">
@@ -43636,6 +43705,9 @@ Date of surgery">${esc(pasteTxt)}</textarea>
       else { const cats = (refSexAge(D).sex || {}).cats || ['Male', 'Female'], M0 = cats.find(c => /^m/i.test(c)) || cats[0], F0 = cats.find(c => /^f/i.test(c)) || cats[1], U0 = SEXREF.find(([re]) => re.test(x.label)); if (U0) x.refBy = [{ sex: M0, ageMin: 18, ageMax: '', lo: U0[1][0], hi: U0[1][1] }, { sex: F0, ageMin: 18, ageMax: '', lo: U0[2][0], hi: U0[2][1] }]; }
       save(); return render(); }
     if (b.id === 'mbClose') return setPhase('generate');
+    if (b.id === 'mbPrevAddGo') { prevAdd(); return; }
+    if (d.mbpclose) { sel = null; return render(); }
+    if (d.mbpmove) { movePrev(+d.mbpmove); return; }
     if (d.mbsel) { const ch = sel !== d.mbsel; sel = d.mbsel; render(); if (ch) { const top0 = () => { const c = document.querySelectorAll('#mbWrap .mb-col')[1]; if (c) c.scrollTop = 0; }; top0(); requestAnimationFrame(top0); } return; } // another variable: its editor from the top; the list stays where it is
     if (d.mblib) { const [sec, lab] = d.mblib.split('|'), e2 = LIB.find(x => x[0] === sec)[1].find(x => x[0] === lab); const v = libVar(sec, e2); D.vars.push(v); if (!D.sections.includes(sec)) D.sections.push(sec); sel = v.id; save(); return render(); }
     if (b.id === 'mbNewVar') { const sec = (D.vars.find(x => x.id === sel) || {}).section || D.sections[0] || 'Other'; const v = { id: uid(), section: sec, label: 'New variable', type: 'num', unit: '', min: '', max: '', cats: [], dec: '', required: false, visits: [], group: '', role: '', definition: '' }; D.vars.push(v); if (!D.sections.includes(sec)) D.sections.push(sec); sel = v.id; save(); return render(); }
@@ -50070,6 +50142,119 @@ html.r21-all .ux2-pane::before{content:attr(data-r21lab);flex-basis:100%;font-we
   const mb = $('#uxMore'); if (mb) mb.addEventListener('click', e => { e.stopImmediatePropagation(); e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); setTimeout(() => open('data'), 250); }, true);
 
   window.EasyMenubar = { open, close: closeAll, menus: dds, classify };
+})();
+
+/* ProfEasyStat — 📋 Study plan: one row per variable across the three phases.
+   Collected (🧱 Build: type, range or categories, visits, required) → Simulated (🎲 Generate: the expected values) →
+   Analysed (📊 Analyse: the table and the test, planned or used, with the P value) → In the report (open its options).
+   The role and the test are kept in one place: changed here, they change in the design (and the master sheet made from it)
+   and in the analysis of data from that design. Works through window.EasyUI and window.EasyBuilder. */
+(() => {
+  const U = window.EasyUI, B = () => window.EasyBuilder; if (!U) return;
+  const esc = U.esc, $ = s => document.querySelector(s);
+  const ROLES = [['', '—'], ['baseline', 'Baseline'], ['primary', 'Primary outcome'], ['secondary', 'Secondary outcome'], ['outcome', 'Other outcome'], ['safety', 'Safety outcome']];
+  const TESTS = { numeric: [['t', "Student's t-test"], ['welch', "Welch's t-test"], ['anova', 'One-way ANOVA'], ['welchanova', "Welch's ANOVA"], ['mw', 'Mann-Whitney U'], ['kw', 'Kruskal-Wallis']],
+    categorical: [['chi', 'Chi-square'], ['fisher', "Fisher's exact (2×2)"], ['ffh', 'Fisher-Freeman-Halton']] };
+  const kindOf = t => t === 'num' || t === 'calc' || t === 'numeric' ? 'numeric' : t === 'cat' || t === 'yn' || t === 'categorical' ? 'categorical' : '';
+  const fmt = x => x === '' || x === undefined || x === null || !isFinite(+x) ? '' : String(+(+x).toFixed(2));
+  let dirty = false;
+
+  // what the generator is asked for this variable (the design's expected values)
+  function simText(D, v) {
+    const E = v.expect || {}, arms = (D.arms || []).filter(Boolean), k = kindOf(v.type);
+    const one = e => { if (!e) return ''; if (k === 'numeric') { const m = fmt(e.mean ?? E.mean), sd = fmt(e.sd ?? E.sd); return m ? `${m}${sd ? ' ± ' + sd : ''}` : ''; }
+      if (k === 'categorical') { const p = e.pct || E.pct || []; if (!p.length) return ''; return v.type === 'yn' ? `${fmt(p[0])}% ${esc(v.cats[0] || 'Yes')}` : v.cats.map((c, i) => `${esc(c)} ${fmt(p[i])}%`).filter((_, i) => p[i] !== undefined && p[i] !== '').join(' · '); }
+      return ''; };
+    if (v.type === 'calc') return '<span class="legend-note">computed from its formula</span>';
+    if (!k) return '<span class="legend-note">—</span>';
+    const bg = E.byGroup || [], per = arms.length >= 2 && bg.some(x => x && (x.mean !== undefined && x.mean !== '' || (x.pct || []).length));
+    if (per) return arms.map((a, i) => `<div><span class="legend-note">${esc(a)}:</span> ${one({ ...E, ...(bg[i] || {}) }) || '—'}</div>`).join('');
+    const t = one(E); return t ? `${t}${E.dist === 'skewed' ? ' <span class="legend-note">(skewed)</span>' : ''}${arms.length >= 2 ? ' <span class="legend-note">in every group</span>' : ''}` : '<span class="legend-note">not set</span>';
+  }
+  // the planned test, from the design (before any data)
+  function plannedTest(D, v, cfgV) {
+    const forced = (cfgV && cfgV.test) || v && v.test, k = kindOf(v ? v.type : cfgV.type), list = TESTS[k] || [];
+    if (forced) { const t = list.find(x => x[0] === forced); return t ? t[1] : forced; }
+    const arms = v ? (D.arms || []).filter(Boolean).length : (U.state.cfg && U.state.cfg.noGroups ? 1 : (() => { try { return U.activeGroups().length; } catch (e) { return 2; } })()), nv = v ? Math.max(1, (v.visits || []).length) : 1, rep = v ? nv > 1 : cfgV.kind === 'repeated';
+    if (!k) return 'Described only';
+    if (k === 'numeric') { if (rep) return arms >= 2 ? 'Repeated measures (each visit and over time)' : 'Over time: paired t-test / Wilcoxon, or Friedman';
+      return arms >= 3 ? 'ANOVA or Kruskal-Wallis (by normality)' : arms === 2 ? 't-test or Mann-Whitney U (by normality)' : 'Described only'; }
+    if (rep) return arms >= 2 ? 'Each visit: Chi-square / Fisher' : 'Over time: McNemar / Cochran\'s Q';
+    return arms >= 2 ? 'Chi-square or Fisher\'s exact' : 'Described only';
+  }
+  // the analysis' variables and the design's, matched by their columns
+  function rows() {
+    const S = U.state, D = B() && B().design, cfg = S.cfg, out = [];
+    const colsD = D ? B().columns(D) : [], dByCol = new Map(colsD.map(c => [c.col, c.v]));
+    if (cfg && S.data) {
+      const seen = new Set(), H = new Set(S.data.headers), wb = S.wb, sheet = !!(wb && wb.Sheets && wb.Sheets._EasyStatSetup);
+      // the data belong to this design when the file carries its setup (a master sheet or simulated data), or nearly all its columns are there
+      const linked = D && colsD.length && (sheet || colsD.filter(c => H.has(c.col)).length >= 0.8 * colsD.length);
+      if (!linked) dByCol.clear();
+      cfg.variables.forEach(cv => { if (cfg.idCols && cv.cols.some(c => cfg.idCols.includes(c.col))) return; const dv = cv.cols.map(c => dByCol.get(c.col)).find(Boolean); if (!dv && linked && cv.include === false) return; if (dv) seen.add(dv.id); out.push({ d: dv || null, c: cv }); });
+      if (seen.size && D) D.vars.forEach(dv => { if (!seen.has(dv.id) && colsD.some(c => c.v.id === dv.id)) out.push({ d: dv, c: null }); });
+    } else if (D) D.vars.forEach(dv => out.push({ d: dv, c: null }));
+    return { out, D, fromDesign: out.some(r => r.d) };
+  }
+  function resultOf(cv) {
+    const L = (U.state.result || {}).sections || []; if (!cv) return null;
+    for (let i = 0; i < L.length; i++) { const s = L[i]; if (s.allPart) continue; if (s.vid === cv.id) return { i, s };
+      const r = ((s.meta || {}).res || []).find(x => x && x.v && x.v.id === cv.id); if (r) return { i, s, r }; }
+    return null;
+  }
+  const P = p => !isFinite(p) ? '' : p < 0.001 ? '< 0.001' : p.toFixed(3);
+  function html() {
+    const { out, D, fromDesign } = rows(), S = U.state, hasData = !!(S.cfg && S.data), hasRes = !!(S.result && S.result.sections);
+    if (!out.length) return '<p class="legend-note">No variables yet: design a master sheet in 🧱 Build, or open data in 📊 Analyse.</p>';
+    const vis = v => { if (!D || !v) return ''; const ids = (v.visits || []).length ? v.visits : [D.visits[0] && D.visits[0].id]; return D.visits.length > 1 ? ids.map(id => (D.visits.find(x => x.id === id) || {}).name).filter(Boolean).join(', ') : ''; };
+    const coll = (d, c) => { if (d) { const k = kindOf(d.type), rng = k === 'numeric' ? [d.min, d.max].some(x => x !== '' && x !== undefined) ? `${d.min ?? ''}–${d.max ?? ''}${d.unit ? ' ' + esc(d.unit) : ''}` : esc(d.unit || '') : (d.cats || []).length ? esc(d.cats.join(' / ')) : '';
+        return `<div>${esc({ num: 'Number', yn: 'Yes / no', cat: 'Categories', multi: 'Several answers', date: 'Date', time: 'Time', text: 'Text', calc: 'Formula' }[d.type] || d.type)}${rng ? ` <span class="legend-note">${rng}</span>` : ''}</div>${vis(d) ? `<div class="legend-note">at ${esc(vis(d))}</div>` : ''}${d.required ? '<div class="legend-note">required</div>' : ''}`; }
+      return `<div>${esc(c.type)}</div><div class="legend-note mono">${esc(c.cols.map(x => x.col).slice(0, 4).join(', '))}${c.cols.length > 4 ? ' …' : ''}</div>`; };
+    const tr = ({ d, c }, n) => {
+      const label = c ? c.label : d.label, role = (c && c.role) || (d && d.role) || '', k = kindOf(c ? c.type : d.type), single = c ? c.kind === 'single' : !(d && (d.visits || []).length > 1);
+      const res = hasRes ? resultOf(c) : null, t = res && res.r && (res.r.num || res.r.cat);
+      const testSel = k && single ? `<select data-pltest="${n}" style="width:auto;max-width:190px" title="The test of this variable (kept in the design and the analysis)"><option value="">Automatic</option>${TESTS[k].map(([a, b]) => `<option value="${a}" ${((c && c.test) || (d && d.test) || '') === a ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select>` : '';
+      const ana = c ? (c.include === false ? '<span class="legend-note">left out of the report</span>' : `${c.kind === 'single' && c.table ? `<div><span class="legend-note">Table:</span> ${esc(c.table)}</div>` : c.kind === 'repeated' ? '<div class="legend-note">Repeated measures</div>' : ''}<div>${t ? esc(t.test) : esc(plannedTest(D, d, c))}</div>`)
+        : `<div>${esc(plannedTest(D, d, null))}</div>${hasData ? '<div class="legend-note">⚠ not in the data</div>' : ''}`;
+      const rep = res ? `<div>${t && isFinite(t.p) ? `P ${P(t.p)}${t.p <= 0.05 ? ' <b>✓</b>' : ''}` : '<span class="legend-note">in the report</span>'}</div><button class="btn ghost small" type="button" data-plopen="${n}">Open ›</button>` : hasRes && c && c.include !== false ? '<span class="legend-note">no table</span>' : '<span class="legend-note">—</span>';
+      return `<tr data-pln="${n}"><td><b>${esc(label)}</b>${role ? `<div><span class="chip ${role === 'primary' ? 'warn' : 'info'}">${esc((ROLES.find(r => r[0] === role) || [0, role])[1])}</span></div>` : ''}</td>
+        <td>${coll(d, c)}</td><td>${d ? simText(D, d) : '<span class="legend-note">—</span>'}</td>
+        <td>${ana}</td><td><select data-plrole="${n}" style="width:auto">${ROLES.map(([a, b]) => `<option value="${a}" ${role === a ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select>${testSel ? `<div style="margin-top:4px">${testSel}</div>` : ''}${c ? `<label class="check" style="margin:4px 0 0"><input type="checkbox" data-plinc="${n}" ${c.include !== false ? 'checked' : ''}><span>In the report</span></label>` : ''}</td><td>${rep}</td></tr>`;
+    };
+    plan.rows = out;
+    const nOut = out.filter(r => /primary|secondary|outcome|safety/.test((r.c && r.c.role) || (r.d && r.d.role) || '')).length, prim = out.find(r => ((r.c && r.c.role) || (r.d && r.d.role)) === 'primary');
+    return `<div class="pl-sum"><span><b>${out.length}</b> variables</span><span><b>${nOut}</b> outcome${nOut === 1 ? '' : 's'}</span><span>Primary: <b>${prim ? esc(prim.c ? prim.c.label : prim.d.label) : '<span style="color:var(--bad)">none marked</span>'}</b></span>
+        <span class="legend-note">${fromDesign ? (hasData ? 'Design and data matched by their columns.' : 'From the design (🧱 Build); no data open yet.') : 'From the data open in 📊 Analyse (no design matches its columns).'}</span></div>
+      <div class="tbl-wrap pl-wrap"><table class="t pl-t"><thead><tr><th>Variable</th><th>🧱 Collected</th><th>🎲 Simulated</th><th>📊 Analysed</th><th>Plan <span class="legend-note">(role · test)</span></th><th>📄 In the report</th></tr></thead>
+      <tbody>${out.map(tr).join('')}</tbody></table></div>
+      <p class="legend-note">The role, the test and “In the report” are kept in one place: changed here, they change in the design (and the master sheet made from it) and in the analysis of data from that design${hasRes ? '; the report runs again when you close this' : ''}.</p>`;
+  }
+  function plan() {
+    let dlg = $('#planDlg'); if (!dlg) { dlg = document.createElement('dialog'); dlg.id = 'planDlg'; dlg.className = 'pl-dlg'; document.body.appendChild(dlg);
+      dlg.addEventListener('close', () => { if (dirty && U.state.result && U.state.cfg && U.state.data) { dirty = false; U.runAnalysis(); } dirty = false; });
+      dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); const o = e.target.closest('[data-plopen]'); if (o) { const r = plan.rows[+o.dataset.plopen], res = r && resultOf(r.c); if (!res) return; dlg.close(); U.go(12); setTimeout(() => { const t = document.querySelector(`#report [data-ttl="${res.i}"]`); if (t) t.closest('.report-sec').scrollIntoView({ block: 'center' }); if (window.EasyReportEdit) window.EasyReportEdit.open(res.i, r.c.id); }, 500); }
+        if (e.target.closest('[data-plclose]')) dlg.close(); });
+      dlg.addEventListener('change', e => { const t = e.target, n = +(t.dataset.plrole ?? t.dataset.pltest ?? t.dataset.plinc ?? NaN); if (!isFinite(n)) return; const r = plan.rows[n]; if (!r) return;
+        const setD = (k, val) => { if (!r.d) return; if (val === '' || val === undefined) delete r.d[k]; else r.d[k] = val; try { B().save(); B().render(); } catch (er) { /* the builder is not open */ } };
+        const setC = (k, val) => { if (!r.c) return; if (val === '' || val === undefined) delete r.c[k]; else r.c[k] = val; dirty = true; };
+        if (t.dataset.plrole !== undefined) { setD('role', t.value); setC('role', t.value); }
+        if (t.dataset.pltest !== undefined) { setD('test', t.value); setC('test', t.value); }
+        if (t.dataset.plinc !== undefined && r.c) { r.c.include = t.checked; dirty = true; }
+        draw(); U.toast('Kept in the study plan'); }); }
+    const draw = () => { const sc = (dlg.querySelector('.pl-wrap') || {}).scrollTop || 0; dlg.innerHTML = `<div class="pl-h"><b>📋 Study plan</b><span class="legend-note">every variable from the sheet to the report</span><span class="spacer"></span><button class="btn ghost small" type="button" data-plclose="1">✕ Close</button></div>${html()}`; const w = dlg.querySelector('.pl-wrap'); if (w) w.scrollTop = sc; };
+    try { if (window.EasyUI.readUiIntoCfg && U.state.cfg) U.readUiIntoCfg(); } catch (e) { /* settings not open */ }
+    draw(); if (!dlg.open) dlg.showModal();
+  }
+  window.EasyPlan = { open: plan };
+  // the button beside the three phases
+  function addButton() { const bar = document.getElementById('phaseBar'); if (!bar || bar.querySelector('#plBtn')) return;
+    const b = document.createElement('button'); b.type = 'button'; b.id = 'plBtn'; b.className = 'phase-btn pl-btn'; b.title = 'Every variable across Build, Generate and Analyse: how it is collected, simulated, analysed and reported'; b.textContent = '📋 Study plan'; b.onclick = plan; bar.appendChild(b); }
+  addButton(); setTimeout(addButton, 500);
+  const st = document.createElement('style');
+  st.textContent = `.pl-dlg{width:min(1240px,96vw);max-width:96vw;max-height:92vh;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink)}.pl-dlg::backdrop{background:rgba(20,14,40,.45)}
+.pl-h{display:flex;gap:10px;align-items:center;margin-bottom:8px;flex-wrap:wrap}.pl-h b{font-size:17px}.pl-sum{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin:4px 0 8px;font-size:13px}
+.pl-wrap{max-height:64vh}.pl-t td{vertical-align:top;font-size:13px}.pl-t td select{font-size:12px}.pl-btn{margin-left:auto}@media (max-width:700px){.pl-btn{margin-left:0}}`;
+  document.head.appendChild(st);
 })();
 </script>
 </body>
