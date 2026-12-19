@@ -1,0 +1,24 @@
+{
+  "sample": "ed6dc3fea513eaf93c42584550a523d7",
+  "word": "ec7c23c4736c3d74c0a2e6e3f0df375f",
+  "examples": {
+    "knee-oa-rct": "ed6dc3fea513eaf93c42584550a523d7",
+    "postop-analgesia-3arm": "1262dc3e16e52fd5d4f06da79411cc12",
+    "sepsis-biomarkers": "bb26b094ae82e6ce5e9647b47360003b",
+    "oncology-survival": "a3729b5de6640cd3aa154a46e59e23a4",
+    "dose-response-4arm": "730d06afe2e910dba2e7011d1f1c87c3",
+    "vitd-diabetes-cross-sectional": "c91e1561aa5defe333fdcdbf86832ba8",
+    "preeclampsia-case-control": "c910eb780e0abcb702353851a92b40f6",
+    "covid-icu-cohort": "e70426d83631fc02319392959fc9c939",
+    "lung-ultrasound-stard": "efe462a0c710aa90bbcede5b4e0b2609",
+    "sleeve-gastrectomy-cohort": "1c550b3ed57738394a8476a074614972",
+    "spinal-hypotension-rct": "b434e010292e61db94a97d291cfee831",
+    "heart-failure-echo": "312df426b5975577b6aa7aff4b48c54b",
+    "neonatal-jaundice-rct": "a22926b21c08d755aa5466d678f538bf",
+    "periodontal-therapy-rct": "92c421fc5e496e9f3858a2616a90b795",
+    "glaucoma-iop-3arm": "c5a6a4e67a5dc774c474e00607332165",
+    "ivf-protocol-cohort": "88cc7e1268348e69867b390432a0e553",
+    "stroke-rehab-rct": "1565fbe02879d64f3d8acd891c81f170",
+    "liver-fibrosis-diagnostic": "f2c51606642f1cab037984acd0fcaf86"
+  }
+}
