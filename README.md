@@ -250,6 +250,8 @@ This writes `Prof_MSE_Easy_Stat.html` at the repository root.
 
 ## Newest additions
 
+- **Smaller export buttons (step 12):** the Report, Tables and Figures buttons are smaller so all three groups fit on one line beside "12 · Report" on screens 1280px wide and up.
+
 - **Export buttons beside the title (step 12):** 📄 Report (Word, PDF, Print, Copy text), 📊 Tables (Excel, Excel with formulas) and 🖼 Figures (PNG · JPG · TIFF, PDF, PowerPoint) now sit on the same row as "12 · Report", with ↻ Re-run at the right; on narrow screens they wrap under the title.
 
 - **Simpler report header (step 12):** ⬇ Word is now the first button of the 📄 Report group, before ⬇ PDF. The large "Download Word (.docx)" button and "🔍 One outcome at a time" are gone from the header; one-outcome view stays as 🔍 By outcome in the tools bar. ↻ Re-run sits at the right edge.
