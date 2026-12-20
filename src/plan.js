@@ -103,7 +103,7 @@
   // the button beside the three phases
   function addButton() { const bar = document.getElementById('phaseBar'), left = document.getElementById('r21Left'); if (!bar) return;
     let b = document.getElementById('plBtn'); if (!b) { b = document.createElement('button'); b.type = 'button'; b.id = 'plBtn'; b.className = 'btn ghost small pl-btn'; b.title = 'Every variable across Build, Generate and Analyse: how it is collected, simulated, analysed and reported'; b.textContent = '📋 Study plan'; b.onclick = plan; }
-    const home = left || bar; if (b.parentElement !== home || home.lastElementChild !== b) home.appendChild(b); } // at the left end, beside ↶ ↷, so the three phases stay in the middle
+    const home = left || bar; if (b.parentElement !== home) { const pm = home.querySelector('#pesMode'); if (pm) home.insertBefore(b, pm); else home.appendChild(b); } } // at the left end, beside ↶ ↷, so the three phases stay in the middle
   addButton(); setTimeout(addButton, 500); setTimeout(addButton, 2000);
   const st = document.createElement('style');
   st.textContent = `.pl-dlg{width:min(1240px,96vw);max-width:96vw;max-height:92vh;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink)}.pl-dlg::backdrop{background:rgba(20,14,40,.45)}
