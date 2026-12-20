@@ -101,12 +101,13 @@
   }
   window.EasyPlan = { open: plan };
   // the button beside the three phases
-  function addButton() { const bar = document.getElementById('phaseBar'); if (!bar || bar.querySelector('#plBtn')) return;
-    const b = document.createElement('button'); b.type = 'button'; b.id = 'plBtn'; b.className = 'phase-btn pl-btn'; b.title = 'Every variable across Build, Generate and Analyse: how it is collected, simulated, analysed and reported'; b.textContent = '📋 Study plan'; b.onclick = plan; bar.appendChild(b); }
-  addButton(); setTimeout(addButton, 500);
+  function addButton() { const bar = document.getElementById('phaseBar'), left = document.getElementById('r21Left'); if (!bar) return;
+    let b = document.getElementById('plBtn'); if (!b) { b = document.createElement('button'); b.type = 'button'; b.id = 'plBtn'; b.className = 'btn ghost small pl-btn'; b.title = 'Every variable across Build, Generate and Analyse: how it is collected, simulated, analysed and reported'; b.textContent = '📋 Study plan'; b.onclick = plan; }
+    const home = left || bar; if (b.parentElement !== home || home.lastElementChild !== b) home.appendChild(b); } // at the left end, beside ↶ ↷, so the three phases stay in the middle
+  addButton(); setTimeout(addButton, 500); setTimeout(addButton, 2000);
   const st = document.createElement('style');
   st.textContent = `.pl-dlg{width:min(1240px,96vw);max-width:96vw;max-height:92vh;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink)}.pl-dlg::backdrop{background:rgba(20,14,40,.45)}
 .pl-h{display:flex;gap:10px;align-items:center;margin-bottom:8px;flex-wrap:wrap}.pl-h b{font-size:17px}.pl-sum{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin:4px 0 8px;font-size:13px}
-.pl-wrap{max-height:64vh}.pl-t td{vertical-align:top;font-size:13px}.pl-t td select{font-size:12px}.pl-btn{margin-left:auto}@media (max-width:700px){.pl-btn{margin-left:0}}`;
+.pl-wrap{max-height:64vh}.pl-t td{vertical-align:top;font-size:13px}.pl-t td select{font-size:12px}.pl-btn{white-space:nowrap}@media (max-width:1279px){#phaseBar>#r21Left,#phaseBar>#r21Right{position:static;transform:none;order:-1;flex:1 0 45%;margin:0;flex-wrap:wrap}#phaseBar>#r21Left{justify-content:flex-start}#phaseBar>#r21Right{justify-content:flex-end}}`;
   document.head.appendChild(st);
 })();
