@@ -230,7 +230,7 @@ input.mini{width:64px!important;min-width:0!important;padding:4px 6px}
 .fl-style{margin:4px 0 10px;border:1px solid var(--line);border-radius:10px;padding:8px 12px}.fl-style summary{cursor:pointer}
 .fmt-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .rp-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.rp-head h2{margin:0}.rp-main{padding:10px 18px;font-size:15px}
-.rp-exports{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0 14px}.rp-grp{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:6px 8px;border:1px solid var(--line);border-radius:12px;background:var(--soft)}
+.rp-exports{display:flex;flex-wrap:wrap;gap:10px;margin:0}.rp-head{margin-bottom:14px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;column-gap:12px}.rp-head>.spacer{display:none}@media (max-width:700px){.rp-head{grid-template-columns:1fr auto}.rp-head>.rp-exports{grid-column:1/-1;grid-row:2;margin-top:8px}}.rp-grp{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:6px 8px;border:1px solid var(--line);border-radius:12px;background:var(--soft)}
 .rp-lbl{font-size:12px;font-weight:700;color:var(--muted,#6b7280);padding:0 4px;white-space:nowrap}
 @media (max-width:1100px){.fmt-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .fmt-card{text-align:left;border:1.5px solid var(--line);background:var(--soft);border-radius:12px;padding:12px 14px;cursor:pointer;font-family:inherit;color:var(--ink);display:flex;flex-direction:column;gap:4px;transition:.15s}
@@ -1652,16 +1652,16 @@ dialog#figDlg::backdrop{background:rgba(20,17,34,.45)}
     <div class="card">
       <div class="rp-head">
         <h2>12 · Report</h2>
+        <div class="rp-exports" aria-label="More ways to export">
+          <div class="rp-grp"><span class="rp-lbl">📄 Report</span>
+            <button class="btn ghost small" id="btnDocx" title="The report as an editable Word file (.docx)">⬇ Word</button><button class="btn ghost small" id="btnPdf" title="The report as a PDF file, laid out on A4 pages (pages are images: the text is not selectable)">⬇ PDF</button><button class="btn ghost small" id="btnPrint" title="Print the report preview, or save it as PDF">🖨 Print</button><button class="btn ghost small" id="btnCopyText" title="Copy every text of the report (methods, results, comments, captions) to paste elsewhere">⧉ Copy text</button></div>
+          <div class="rp-grp"><span class="rp-lbl">📊 Tables</span>
+            <button class="btn ghost small" id="btnXlsx" title="Every exported table in an Excel file, one sheet per table">⬇ Excel</button><button class="btn ghost small" id="btnXlsxF" title="The data and a summary sheet whose numbers are Excel formulas (n, mean, SD, median, counts and %) — they update when the data change">⬇ Excel with formulas</button></div>
+          <div class="rp-grp"><span class="rp-lbl">🖼 Figures</span>
+            <button class="btn ghost small" id="btnPngs" title="Export one, several or all figures as PNG, JPEG or TIFF, up to 1200 dpi, in colour or greyscale">⬇ PNG · JPG · TIFF</button><button class="btn ghost small" id="btnFigPdf" title="Every exported figure on its own A4 page, with its caption">⬇ PDF</button><button class="btn ghost small" id="btnPptx" title="Every exported figure on its own PowerPoint slide, with its caption">⬇ PowerPoint</button></div>
+        </div>
         <span class="spacer"></span>
         <button class="btn ghost small" id="btnRerun" title="Run the analysis again with the current settings">↻ Re-run</button>
-      </div>
-      <div class="rp-exports" aria-label="More ways to export">
-        <div class="rp-grp"><span class="rp-lbl">📄 Report</span>
-          <button class="btn ghost small" id="btnDocx" title="The report as an editable Word file (.docx)">⬇ Word</button><button class="btn ghost small" id="btnPdf" title="The report as a PDF file, laid out on A4 pages (pages are images: the text is not selectable)">⬇ PDF</button><button class="btn ghost small" id="btnPrint" title="Print the report preview, or save it as PDF">🖨 Print</button><button class="btn ghost small" id="btnCopyText" title="Copy every text of the report (methods, results, comments, captions) to paste elsewhere">⧉ Copy text</button></div>
-        <div class="rp-grp"><span class="rp-lbl">📊 Tables</span>
-          <button class="btn ghost small" id="btnXlsx" title="Every exported table in an Excel file, one sheet per table">⬇ Excel</button><button class="btn ghost small" id="btnXlsxF" title="The data and a summary sheet whose numbers are Excel formulas (n, mean, SD, median, counts and %) — they update when the data change">⬇ Excel with formulas</button></div>
-        <div class="rp-grp"><span class="rp-lbl">🖼 Figures</span>
-          <button class="btn ghost small" id="btnPngs" title="Export one, several or all figures as PNG, JPEG or TIFF, up to 1200 dpi, in colour or greyscale">⬇ PNG · JPG · TIFF</button><button class="btn ghost small" id="btnFigPdf" title="Every exported figure on its own A4 page, with its caption">⬇ PDF</button><button class="btn ghost small" id="btnPptx" title="Every exported figure on its own PowerPoint slide, with its caption">⬇ PowerPoint</button></div>
       </div>
       <div id="fmtBar">
         <label class="f">Report format</label>
