@@ -7956,30 +7956,49 @@ document.getElementById('out').textContent=L?(100/(1+Math.exp(-z))).toFixed(1)+'
     }
   }
   /* ---------- autosave: the current work is kept in this browser and offered back on the next visit ---------- */
-  const AUTOSAVE_KEY = 'easystat.autosave';
+  const AUTOSAVE_KEY = 'easystat.autosave', MINE_KEY = 'easystat.tabWork', RESTORING_KEY = 'easystat.restoring'; // tabWork: this tab's own work (kept by the browser over a refresh)
   let autosaveTimer = null;
-  function autosave() {
+  function autosave(now) {
     clearTimeout(autosaveTimer);
-    autosaveTimer = setTimeout(() => {
+    const write = () => {
       if (!state.data || !state.cfg) return;
       try {
         let edits = null; try { edits = state.result ? reportEdits() : state.pendingEdits || null; } catch (e) { /* none */ }
         const txt = JSON.stringify({ app: 'ProfMSE-EasyStat-project', version: 1, saved: new Date().toISOString(), file: state.file, sheet: state.sheet, step: state.step, steps: STEPS.length, data: state.data, cfg: state.cfg, edits });
-        if (txt.length < 4.5e6) localStorage.setItem(AUTOSAVE_KEY, txt);
+        if (txt.length < 4.5e6) { localStorage.setItem(AUTOSAVE_KEY, txt); try { sessionStorage.setItem(MINE_KEY, JSON.parse(txt).saved); } catch (e) { /* private window */ } }
       } catch (e) { /* storage full or blocked: nothing kept */ }
-    }, 1500);
+    };
+    if (now === true) write(); else autosaveTimer = setTimeout(write, 1500);
   }
+  // kept at once when the page is left or refreshed, so the last change and step are not lost
+  window.addEventListener('pagehide', () => { if (autosaveTimer || state.data) autosave(true); });
   document.addEventListener('change', autosave); document.addEventListener('click', e => { if (e.target.closest('button,[data-go]')) autosave(); });
   (function offerRestore() {
     let j = null; try { j = JSON.parse(localStorage.getItem(AUTOSAVE_KEY) || 'null'); } catch (e) { /* none */ }
     if (!j || !j.data || !j.cfg) return;
-    const box = document.createElement('div'); box.className = 'restore-bar';
-    const when = new Date(j.saved), ago = isFinite(when) ? when.toLocaleString() : '';
-    box.innerHTML = `<span>↺ Continue where you left off? <b>${esc(String(j.file || 'data').replace(/\.[^.]+$/, ''))}</b> — ${j.data.rows.length} patients, step ${j.step || 2}, saved ${esc(ago)}.</span><span class="spacer"></span><button class="btn primary small" type="button" data-rs="yes">Restore</button><button class="btn ghost small" type="button" data-rs="no">Dismiss</button>`;
-    $('#p1').prepend(box);
-    box.onclick = e => { const b = e.target.closest('[data-rs]'); if (!b) return; box.remove();
-      if (b.dataset.rs === 'yes') { try { openProject(j, j.file || 'data'); } catch (err) { toast('Could not restore: ' + err.message); } }
-      else { try { localStorage.removeItem(AUTOSAVE_KEY); } catch (e) { /* ignore */ } } };
+    const ss = { get: k => { try { return sessionStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch (e) { /* private window */ } } };
+    const name = String(j.file || 'data').replace(/\.[^.]+$/, ''), q = new URLSearchParams(location.search);
+    const bar = () => { const box = document.createElement('div'); box.className = 'restore-bar';
+      const when = new Date(j.saved), ago = isFinite(when) ? when.toLocaleString() : '';
+      box.innerHTML = `<span>↺ Continue where you left off? <b>${esc(name)}</b> — ${j.data.rows.length} patients, step ${j.step || 2}, saved ${esc(ago)}.</span><span class="spacer"></span><button class="btn primary small" type="button" data-rs="yes">Restore</button><button class="btn ghost small" type="button" data-rs="no">Dismiss</button>`;
+      $('#p1').prepend(box);
+      box.onclick = e => { const b = e.target.closest('[data-rs]'); if (!b) return; box.remove();
+        if (b.dataset.rs === 'yes') { try { openProject(j, j.file || 'data'); ss.set(MINE_KEY, j.saved); } catch (err) { toast('Could not restore: ' + err.message); } }
+        else { try { localStorage.removeItem(AUTOSAVE_KEY); } catch (e) { /* ignore */ } } }; };
+    // a refresh (or Back / Forward) of the tab that was working on it: the work opens again by itself, at the same step.
+    // Not when the address asks for something else (an example), nor when the last automatic restore did not finish (then the question, as on a new visit).
+    const mine = ss.get(MINE_KEY) === j.saved, other = q.get('example') || q.get('start'), broke = ss.get(RESTORING_KEY);
+    if (!mine || other || broke) { if (broke) ss.set(RESTORING_KEY, null); bar(); return; }
+    ss.set(RESTORING_KEY, '1');
+    setTimeout(() => { // after every module of the app has started
+    if (state.data) { ss.set(RESTORING_KEY, null); return; } // something else was opened meanwhile
+    try { openProject(j, j.file || 'data'); } catch (err) { console.error(err); ss.set(RESTORING_KEY, null); toast('Could not reopen your work by itself: ' + err.message); bar(); return; }
+    setTimeout(() => ss.set(RESTORING_KEY, null), 4000);
+    const n = document.createElement('div'); n.className = 'rs-auto'; n.setAttribute('role', 'status');
+    n.innerHTML = `<span>↺ Your work was reopened: <b>${esc(name)}</b></span><button class="btn ghost small" type="button" data-rsa="new" title="Clear it and start with no data (save the project first to keep it)">Start fresh</button><button class="btn ghost small" type="button" data-rsa="x" title="Close">✕</button>`;
+    document.body.appendChild(n); const hide = () => n.remove(); setTimeout(() => n.classList.add('rs-fade'), 9000); setTimeout(hide, 10000);
+    n.onclick = e => { const b = e.target.closest('[data-rsa]'); if (!b) return; hide(); if (b.dataset.rsa === 'new') $('#btnNew').click(); };
+    }, 0);
   })();
   /* ---------- keyboard shortcuts (single keys only when not typing) ---------- */
   const KEYS = [['Anywhere'], [['Ctrl', 'S'], 'Save the project'], [['Alt', 'W'], 'Download the Word report (from any step)'], [['Ctrl', 'O'], 'Open a project'], [['Ctrl', 'Z'], 'Undo the last change to the data'], [['Ctrl', 'Y'], 'Redo (also Ctrl+Shift+Z)'],

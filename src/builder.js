@@ -1081,7 +1081,7 @@
           save(); render(); toast(`“${v.label}” moved${ts || tv ? ` to ${v.section}` : ''}`); return; }
         const tvi = e.target.closest('[data-mbdragvis]'); if (!tvi) return; const j = +tvi.dataset.mbdragvis; if (j === dr.i) return; const [x] = D.visits.splice(dr.i, 1); D.visits.splice(j, 0, x); save(); render(); toast(`Visit “${x.name}” moved`); }); } render(); }
     if (ph === 'generate' && window.EasyGen) window.EasyGen.render();
-    try { localStorage.setItem('mb.phase', ph); } catch (e) { /* none */ }
+    try { localStorage.setItem('mb.phase', ph); sessionStorage.setItem('mb.phaseTab', ph); } catch (e) { /* none */ }
     window.scrollTo({ top: 0 });
   }
   const main = document.querySelector('main');
@@ -1457,7 +1457,7 @@ Date of surgery">${esc(pasteTxt)}</textarea>
     if (window.EasyBuilderExt && window.EasyBuilderExt.onClick && await window.EasyBuilderExt.onClick(e, D)) return;
     if (e.target.dataset && e.target.dataset.mbchk) { const id = e.target.dataset.mbchk; if (e.target.checked) bulk.add(id); else bulk.delete(id); render(); return; }
     const b = e.target.closest('button,[data-mbsel],[data-mbtab]'); if (!b) return; const d = b.dataset;
-    if (d.mbtab) { tab = d.mbtab; return render(); }
+    if (d.mbtab) { tab = d.mbtab; try { sessionStorage.setItem('mb.tabTab', tab); } catch (e2) { /* private window */ } return render(); }
     if (d.mbrbadd || d.mbrbdel || d.mbrbsex) { const [id, i] = (d.mbrbadd || d.mbrbdel || d.mbrbsex).split('|'), x = D.vars.find(y => y.id === id); if (!x) return; x.refBy = x.refBy || [];
       if (d.mbrbadd) x.refBy.push({ sex: '', ageMin: '', ageMax: '', lo: x.refLo ?? '', hi: x.refHi ?? '' }); else if (d.mbrbdel) x.refBy.splice(+i, 1);
       else { const cats = (refSexAge(D).sex || {}).cats || ['Male', 'Female'], M0 = cats.find(c => /^m/i.test(c)) || cats[0], F0 = cats.find(c => /^f/i.test(c)) || cats[1], U0 = SEXREF.find(([re]) => re.test(x.label)); if (U0) x.refBy = [{ sex: M0, ageMin: 18, ageMax: '', lo: U0[1][0], hi: U0[1][1] }, { sex: F0, ageMin: 18, ageMax: '', lo: U0[2][0], hi: U0[2][1] }]; }
@@ -1643,6 +1643,9 @@ Date of surgery">${esc(pasteTxt)}</textarea>
     if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(true); } else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); undo(false); } });
   // the entry on step 1
   const anchor = $('#btnTemplate'); if (anchor) { const b = document.createElement('button'); b.className = 'btn ghost small'; b.type = 'button'; b.id = 'btnBuilder'; b.title = 'Design the master sheet of a new study: variables, visits, groups, ranges, randomisation — then an Excel sheet, a case report form and a REDCap dictionary'; b.textContent = '🧱 Master sheet builder'; anchor.parentNode.insertBefore(b, anchor); b.onclick = open; }
-  setPhase('analyse');
+  // a refresh keeps this tab's phase and builder tab (the browser keeps them for the tab only; a new visit starts in Analyze, as before)
+  { let ph = null, tb = null; try { ph = sessionStorage.getItem('mb.phaseTab'); tb = sessionStorage.getItem('mb.tabTab'); } catch (e) { /* private window */ }
+    setPhase('analyse');
+    if (tb && TABS.some(([k]) => k === tb)) tab = tb; if (ph === 'build' || ph === 'generate') setTimeout(() => { if (phase === 'analyse') setPhase(ph); }, 0); }
   window.EasyBuilder = { ownExcel, repValue, visitHours, compileExpr, customEval, setVisits: list => { const ok = setVisits(list); if (ok) save(); return ok; }, setLists: txt => { const ok = setLists(txt); if (ok) save(); return ok; }, listsOf: d => listsOf(d || D), EX_LISTS, get canUndo() { return undoS.length > 0; }, get canRedo() { return redoS.length > 0; }, buildCrf: (d, raw) => buildCrf(d || D, raw), open, close, setPhase, get phase() { return phase; }, buildWorkbook: (d, fill) => buildWorkbook(d || D, fill), setupFor, columns, visitsOf: v => visitsOf(D, v), baseName: v => baseName(D, v), tagOf, expectOf, prng, randomisation, redcap, fromTemplate, fileBase, save, render: () => render(), designFromDict, isRepeating: v => isRepeating(D, v), X, colL, sheetXml, xlsxBlob, secOrder, whenTxt, whenParent, xlOpts, SS_METHODS, LIB, TEMPLATES, findLib, uid, calcValue, calcCats, addSpec, addEligibility, SCALES, FK, nAnova, convert, ssCalc: d => ssCalc(d || D), designFromSheet, fromLine: (l, sec) => fromLine(D, l, sec || 'Other'), addScale: (n, it, lo, hi, def) => addScale(D, n, it, lo, hi, def), problems: d => problems(d || D), undo, get design() { return D; }, set design(x) { D = x; save(); } };
 })();
