@@ -250,6 +250,8 @@ This writes `Prof_MSE_Easy_Stat.html` at the repository root.
 
 ## Newest additions
 
+- **Simpler report header (step 12):** ⬇ Word is now the first button of the 📄 Report group, before ⬇ PDF. The large "Download Word (.docx)" button and "🔍 One outcome at a time" are gone from the header; one-outcome view stays as 🔍 By outcome in the tools bar. ↻ Re-run sits at the right edge.
+
 **A refresh reopens your work**: refreshing the page (or Back / Forward) brings the work of that tab back by itself — the same data, settings, edited text and step (the report is made again if it was open; on the website the step in the address and the screen now agree), and in Build or Generate the same phase and builder tab — with a short notice *↺ Your work was reopened · Start fresh*. The work is also kept the moment the page is left, so a change made just before a refresh is not lost. A new visit (another tab, or later) still asks *Continue where you left off?*, as before; a link that opens an example opens the example; and if an automatic reopening ever fails, the question comes back instead.
 
 **The three phases in the centre**: *🧱 Build the master sheet › 🎲 Generate the data › 📊 Analyze* sit exactly in the middle of their bar at every width; *📋 Study plan* moved to the left end, beside ↶ Undo / ↷ Redo (it had pushed the phases off-centre and overlapped *Show all options*). On screens narrower than 1280 px the side buttons take their own row above, so the phases keep a centred row of their own.

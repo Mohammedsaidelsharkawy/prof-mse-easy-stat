@@ -148,6 +148,7 @@
     if (data && canReview() && (stage === 'plan' || stage === 'report')) add('r29Review', '📨 Send for review', 'Ask your supervisor to review this project');
   });
   function rpButton() {
+    return; // removed from the report header at the user's request (🔍 By outcome stays in the tools bar)
     const head = $('#p12 .rp-head'); if (!head || $('#r29FocusB')) return;
     const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ghost small'; b.id = 'r29FocusB'; b.title = 'One table with its comment and figures at a time';
     const s = head.querySelector('.spacer'); head.insertBefore(b, s || null);
