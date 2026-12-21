@@ -4112,14 +4112,24 @@
           <button class="btn ghost small" data-advdel="${ai}" type="button">✕ Remove</button></div>
         <div class="adv-live" data-advlive="${ai}" style="margin-top:6px;padding:4px 8px;border-left:3px solid var(--purple,#7B2FBE);background:var(--lav,#F3EEFB);border-radius:6px;font-size:13px"><span class="legend-note">Result: …</span></div>
         <div class="grid g3" style="margin-top:8px">${fields}${uni}</div>
+        ${t === 'roc' ? rocTestLists(a, preds, cat) : ''}
         <div class="grid g4 adv-opts">${advOptions(a)}</div>
-        ${t === 'survival' ? '<p class="legend-note" style="margin:6px 0 0">Curves are drawn for each study group; patients without the event are censored at their follow-up time.</p>' : t === 'mcnemar' ? '<p class="legend-note" style="margin:6px 0 0">Tested in each study group and in all patients together.</p>' : !withPreds || (t === 'noninf' && !preds.length) ? '' : `
+        ${t === 'roc' ? '' : t === 'survival' ? '<p class="legend-note" style="margin:6px 0 0">Curves are drawn for each study group; patients without the event are censored at their follow-up time.</p>' : t === 'mcnemar' ? '<p class="legend-note" style="margin:6px 0 0">Tested in each study group and in all patients together.</p>' : !withPreds || (t === 'noninf' && !preds.length) ? '' : `
         <label class="f" style="margin-top:8px">${predLabel}</label>
         <div class="predlist">${preds.filter(c => c.col !== a.outcome).map(c => `<label><input type="checkbox" data-apred="${esc(c.col)}" ${(a.predictors || []).includes(c.col) ? 'checked' : ''}>${esc(c.label)} <span class="legend-note">${c.kind === 'numeric' ? 'num' : 'cat'}</span></label>`).join('')}</div>`}
         <details class="adv-out" data-advout="${ai}" ${advOpen.has(a) ? 'open' : ''}><summary><b>Show output</b> <span class="legend-note">— table, comment and figure of this analysis, as in the report</span></summary><div class="adv-out-body"></div></details>
       </div>`;
     }).join('') : '<p class="legend-note">No advanced analyses yet — add one below.</p>';
     cfg.advanced.forEach((a, ai) => { if (advOpen.has(a)) advOutput(ai); });
+  }
+  // ROC: the numeric test variables, then the categorical ones (each with the category that is a positive result) — before the title and options
+  function rocTestLists(a, num, cat) {
+    const rows = analysedRows(), nums = num.filter(c => c.col !== a.outcome), cats = cat.filter(c => c.col !== a.outcome), on = new Set(a.catTests || []);
+    const posOf = c => { const lv = Analysis.levelsOf(state.cfg, rows, c.col), want = (a.catPos || {})[c.col]; return lv.includes(want) ? want : defaultPositive(c.col); };
+    return `<label class="f" style="margin-top:8px">Test variables (numeric)</label>
+        <div class="predlist">${nums.map(c => `<label><input type="checkbox" data-apred="${esc(c.col)}" ${(a.predictors || []).includes(c.col) ? 'checked' : ''}>${esc(c.label)} <span class="legend-note">num</span></label>`).join('') || '<span class="legend-note">No numeric columns.</span>'}</div>
+        <label class="f" style="margin-top:8px">Test variables (categorical) <span class="legend-note">— one category is a positive result, the others negative</span></label>
+        <div class="predlist">${cats.map(c => `<label><input type="checkbox" data-acat="${esc(c.col)}" ${on.has(c.col) ? 'checked' : ''}>${esc(c.label)}${on.has(c.col) ? ` <select data-acatpos="${esc(c.col)}" title="The category that is a positive result" style="font-size:12px;padding:1px 4px">${Analysis.levelsOf(state.cfg, rows, c.col).map(l => { const t = valueLabel(c.col, l); return `<option value="${esc(l)}" ${l === posOf(c) ? 'selected' : ''}>+ ${esc(t === l ? l : `${t} (${l})`)}</option>`; }).join('')}</select>` : ' <span class="legend-note">cat</span>'}</label>`).join('') || '<span class="legend-note">No categorical columns.</span>'}</div>`;
   }
   // the output of one advanced analysis (collapsed by default): only that analysis is run, with the report's options
   const advOpen = new WeakSet(), advTimers = {};
@@ -4332,7 +4342,8 @@
       out.push(`<div><label class="f">AUC interpretation in the comment</label>${sel('aucScale', [['standard', 'Excellent ≥0.9, good ≥0.8, fair ≥0.7, poor ≥0.6'], ['hosmer', 'Hosmer & Lemeshow: outstanding ≥0.9, excellent ≥0.8, acceptable ≥0.7']], a.aucScale)}</div>`);
       out.push(`<div><label class="f">Positive test direction</label>${sel('direction', [['auto', 'Automatic (from the AUC)'], ['higher', 'Higher values positive'], ['lower', 'Lower values positive']], a.direction)}</div>`);
       out.push(`<div>${box('ci', '95% CI of sensitivity and specificity')}</div>`, `<div>${box('ciAll', '95% CI of every measure (PPV, NPV, accuracy, LRs)')}</div>`, `<div>${box('lr', 'Likelihood ratios (LR+, LR−)')}</div>`, `<div>${box('youdenCol', 'Youden index column')}</div>`,
-        `<div>${box('compare', 'Compare the AUCs (DeLong test)')}</div>`, `<div>${box('combined', 'Combined model of all tests (logistic)')}</div>`);
+        `<div>${box('compare', 'Compare the AUCs (DeLong test)')}</div>`, `<div>${box('combined', 'Combined model of all tests (logistic)')}</div>`,
+        `<div>${box('twoByTwo', '2×2 table of each test with its P value (kappa for categorical tests)')}</div>`);
       // the ROC figure
       out.push(`<div><label class="f">ROC figure</label>${sel('figure', [['one', 'All curves in one figure'], ['both', 'Both: all in one, and each separately'], ['each', 'One figure per test'], ['none', 'No figure']], a.figure)}</div>`,
         `<div><label class="f">Curve lines</label>${sel('figLines', [['normal', 'Normal'], ['thin', 'Thin'], ['bold', 'Bold']], a.figLines)}</div>`,
@@ -4348,6 +4359,8 @@
       const a = state.cfg.advanced[+card.dataset.adv]; if (!a) return;
       card.querySelectorAll('[data-af]').forEach(el => { const k = el.dataset.af, v = el.type === 'checkbox' ? el.checked : el.value, dot = k.indexOf('.'); if (dot > 0 && ['refs', 'scales', 'mcuts', 'cutLists'].includes(k.slice(0, dot))) { const k1 = k.slice(0, dot); a[k1] = { ...(a[k1] || {}), [k.slice(dot + 1)]: v }; } else a[k] = v; });
       a.predictors = [...card.querySelectorAll('[data-apred]')].filter(el => el.checked).map(el => el.dataset.apred);
+      if (a.type === 'roc') { a.catTests = [...card.querySelectorAll('[data-acat]')].filter(el => el.checked).map(el => el.dataset.acat);
+        card.querySelectorAll('[data-acatpos]').forEach(el => { a.catPos = { ...(a.catPos || {}), [el.dataset.acatpos]: el.value }; }); }
     });
   }
   // the comment options of every advanced analysis at once
@@ -4359,7 +4372,7 @@
   $('#advAdd').addEventListener('click', e => {
     const b = e.target.closest('[data-advadd]'); if (!b) return;
     readUiIntoCfg();
-    state.cfg.advanced.push({ type: b.dataset.advadd, outcome: '', positive: '', predictors: [], univariable: ['logistic', 'cox'].includes(b.dataset.advadd), include: true, ...advDefaults(b.dataset.advadd) });
+    state.cfg.advanced.push({ type: b.dataset.advadd, outcome: '', positive: '', predictors: [], univariable: ['logistic', 'cox'].includes(b.dataset.advadd), include: true, ...advDefaults(b.dataset.advadd), ...(b.dataset.advadd === 'roc' ? { twoByTwo: true } : {}) }); // a new ROC analysis shows its 2×2 tables
     renderAdvanced();
   });
   $('#advList').addEventListener('click', e => {
@@ -4384,6 +4397,7 @@
   });
   $('#advList').addEventListener('change', e => {
     const f = e.target.dataset.af;
+    if (e.target.dataset.acat !== undefined) { readUiIntoCfg(); renderAdvanced(); return; } // ROC: show the positive category of a ticked categorical test
     if (['cutoff', 'method', 'pAuc', 'tdTime', 'models', 'robust'].includes(f)) { readUiIntoCfg(); renderAdvanced(); return; }
     if (!['outcome', 'event', 'second', 'rvar', 'ppCol', 'design', 'seqCol'].includes(f)) return;
     readUiIntoCfg();
@@ -5505,7 +5519,9 @@
   };
   const report = () => (state.cfg.report = { ...DEFAULT_REPORT, ...(state.cfg.report || {}) });
   // a journal paper: table text 12 pt (while the table size is left at its default of 10 pt) and footnotes 10 pt
-  const paperFont = o => report().format === 'paper' && String(o.tableFontSize || '10') === '10' ? { ...o, tableFontSize: '12' } : o;
+  // a thesis: table text 14 pt on A4 and 12 pt on B5 (while the table size is left at its default of 10 pt)
+  const thesisTableSize = o => { const rp = report(); return rp.format === 'thesis' && String(o.tableFontSize || '10') === '10' ? ((rp.thesisPage || 'a4') === 'b5' ? 12 : 14) : 0; };
+  const paperFont = o => report().format === 'paper' && String(o.tableFontSize || '10') === '10' ? { ...o, tableFontSize: '12' } : thesisTableSize(o) ? { ...o, tableFontSize: String(thesisTableSize(o)) } : o;
   function effOptions() {
     const o = { ...state.cfg.options, ...FORMAT_PRESETS[report().format], ...(JOURNAL_STYLES[report().style] || JOURNAL_STYLES.none).o };
     if (report().format === 'thesis' && o.commentPlace === 'none') o.commentPlace = 'after';
@@ -7057,7 +7073,7 @@ document.getElementById('out').textContent=L?(100/(1+Math.exp(-z))).toFixed(1)+'
     return { o, pg, w, h, t, r, b, l, g: (pg.gutter || 0) / 567, hd: pg.hdr !== undefined ? pg.hdr / 567 : 1.25, fd: pg.ftr !== undefined ? pg.ftr / 567 : 1.25 };
   }
   function renderTextStyles() { const tbl = $('#tsTbl'); if (!tbl || !state.cfg || tbl.contains(document.activeElement) && tbl.innerHTML) return; const o = state.cfg.options, ts = o.textStyles || {}, sh = thesisShift(), body = (+o.bodySize || 12) + sh;
-    const def = k => k === 'body' ? body : k === 'table' ? (+paperFont(o).tableFontSize || 10) + sh : k === 'comment' || k === 'tabCap' || k === 'figCap' ? body : k === 'foot' ? (report().format === 'paper' ? 10 : 9 + sh) : k === 'figNote' ? 10 + sh : TS_ROWS.find(r => r[0] === k)[2];
+    const def = k => k === 'body' ? body : k === 'table' ? (thesisTableSize(o) || (+paperFont(o).tableFontSize || 10) + sh) : k === 'comment' || k === 'tabCap' || k === 'figCap' ? body : k === 'foot' ? (report().format === 'paper' ? 10 : 9 + sh) : k === 'figNote' ? 10 + sh : TS_ROWS.find(r => r[0] === k)[2];
     const yn = (k, p, dis) => `<select data-ts="${k}.${p}" style="width:auto" ${dis ? 'disabled' : ''}>${[['', 'auto'], ['yes', 'yes'], ['no', 'no']].map(([v, l]) => `<option value="${v}" ${((ts[k] || {})[p] || '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
     const indAuto = () => { const v = parseFloat(o.firstIndent); return isFinite(v) && String(o.firstIndent).trim() !== '' ? String(v) : report().format === 'thesis' ? '1' : ''; };
     const val = (k, p) => k === 'body' ? ({ size: o.bodySize === '12' ? '' : o.bodySize, align: o.bodyAlign === 'left' ? 'left' : '', before: o.paraBefore, after: o.paraAfter, first: o.firstIndent, left: (ts.body || {}).left })[p] ?? '' : k === 'table' ? (p === 'size' ? (o.tableFontSize === '10' ? '' : o.tableFontSize) : '') : (ts[k] || {})[p] ?? '';
@@ -7418,6 +7434,7 @@ document.getElementById('out').textContent=L?(100/(1+Math.exp(-z))).toFixed(1)+'
   function wordOptions() { const w = wordOptions0(), o = state.cfg.options, sh = thesisShift(), ts = JSON.parse(JSON.stringify(o.textStyles || {}));
     if (sh) { w.tableLook = { ...(w.tableLook || {}), size: (+(w.tableLook || {}).size || +o.tableFontSize || 10) + sh }; [['foot', 9], ['figNote', 10]].forEach(([k, d]) => { ts[k] = ts[k] || {}; if (!(+ts[k].size > 0)) ts[k].size = d + sh; }); }
     if (report().format === 'paper') { ts.foot = ts.foot || {}; if (!(+ts.foot.size > 0)) ts.foot.size = 10; }
+    const tts = thesisTableSize(o); if (tts && !(ts.table && +ts.table.size > 0)) w.tableLook = { ...(w.tableLook || {}), size: tts };
     w.textStyles = ts; if (o.methodsHeading) w.methodsHeading = o.methodsHeading; return w; }
   function wordOptions0() {
     const o = effOptions(), rp = report(), r0 = state.result, plan0 = r0 ? exportPlan(r0) : null;

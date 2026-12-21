@@ -1150,8 +1150,10 @@ const Analysis = (() => {
   }
   function rocSection(a, cfg, rows, alpha, d, used) {
     const outLabel = columnLabel(cfg, a.outcome);
-    const tests = a.predictors.filter(c => c !== a.outcome && columnKind(cfg, rows, c) === 'numeric');
-    if (!tests.length) return null;
+    const tests = (a.predictors || []).filter(c => c !== a.outcome && columnKind(cfg, rows, c) === 'numeric');
+    // categorical test variables: one category is a positive result, the others negative (a single cut-off)
+    const catTests = (a.catTests || []).filter(c => c !== a.outcome && !tests.includes(c) && levelsOf(cfg, rows, c).length >= 2);
+    if (!tests.length && !catTests.length) return null;
     const method = ROC_CUT[a.cutoff] ? a.cutoff : 'youden';
     const manual = method === 'manual' ? parseFloat(String(a.manualCut ?? '').replace(',', '.')) : NaN;
     const cutM = method === 'manual' && !isFinite(manual) ? 'youden' : method;
@@ -1167,6 +1169,17 @@ const Analysis = (() => {
       const own = parseFloat(String((a.mcuts || {})[col] ?? '').replace(',', '.')), mine = isFinite(own); if (mine) used.add('rocCut:manual');
       const vals = rs.map(r => toNum(r[col])); return { col, label: columnLabel(cfg, col), r: S.roc(vals, pos, mine ? 'manual' : cutM, { direction: dir, manual: mine ? own : manual, costM: costM(pos) }), vals, pos, ownCut: mine };
     });
+    catTests.forEach(col => {
+      const lv = levelsOf(cfg, rows, col), want = (a.catPos || {})[col];
+      const posLevel = lv.includes(want) ? want : lv.find(l => POSITIVE.test(l) || /^(abnormal|reactive|detected|malignant|high)$/i.test(l)) || lv[lv.length - 1];
+      const rs = rows.filter(r => toCat(r[a.outcome]) !== null && toCat(r[col]) !== null);
+      const pos = rs.map(r => toCat(r[a.outcome]) === a.positive), negLevels = lv.filter(l => l !== posLevel);
+      const base = { col, label: columnLabel(cfg, col), isCat: true, posLevel, negText: negLevels.length === 1 ? negLevels[0] : 'Other' };
+      if (pos.filter(Boolean).length < 2 || pos.filter(x => !x).length < 2) { res.push({ ...base, r: null }); return; }
+      const vals = rs.map(r => toCat(r[col]) === posLevel ? 1 : 0);
+      res.push({ ...base, r: S.roc(vals, pos, 'manual', { direction: 'higher', manual: 1 }), vals, pos });
+    });
+    if (catTests.length) used.add('rocCat');
     // all test variables combined into one score: the predicted probability of a logistic model
     const complete = rows.filter(r => toCat(r[a.outcome]) !== null && tests.every(c => isFinite(toNum(r[c]))));
     let combo = null;
@@ -1192,7 +1205,8 @@ const Analysis = (() => {
     if (a.lr) head.push('LR+', 'LR−');
     if (a.youdenCol) head.push('Youden index');
     if (ciSS) used.add('rocCI');
-    const cutTxt = x => x.combined ? `> ${fmt(x.r.cutoff.cut, 3)}` : `${x.r.cutoff.inclusive ? (x.r.higher ? '≥' : '≤') : (x.r.higher ? '>' : '≤')} ${fmt(x.r.cutoff.cut, d)}`;
+    const cutTxt = x => x.isCat ? `= ${x.posLevel}` : x.combined ? `> ${fmt(x.r.cutoff.cut, 3)}` : `${x.r.cutoff.inclusive ? (x.r.higher ? '≥' : '≤') : (x.r.higher ? '>' : '≤')} ${fmt(x.r.cutoff.cut, d)}`;
+    const atCut = x => x.isCat ? `taking “${x.posLevel}” as a positive result` : `at a cut-off of ${cutTxt(x)}${x.combined ? ' (predicted probability)' : ''}`;
     const trows = res.map(x => {
       const { label, r } = x;
       if (!r) return [{ t: [label], b: true }, { t: ['—'], span: head.length - 1 }];
@@ -1213,9 +1227,9 @@ const Analysis = (() => {
       const extraS = (ciSS ? ` (95% CI ${fmt(100 * r.cutoff.specLo, 1)}-${fmt(100 * r.cutoff.specHi, 1)}%)` : '');
       const lrs = a.lr ? `, with LR+ of ${lrTxt(r.cutoff.lrPos)} and LR− of ${lrTxt(r.cutoff.lrNeg)}` : '';
       const pv = ciAll ? `; PPV was ${pct(r.cutoff.ppv)} (95% CI ${fmt(100 * r.cutoff.dx.ppv.lo, 1)}-${fmt(100 * r.cutoff.dx.ppv.hi, 1)}%), NPV was ${pct(r.cutoff.npv)} (95% CI ${fmt(100 * r.cutoff.dx.npv.lo, 1)}-${fmt(100 * r.cutoff.dx.npv.hi, 1)}%) and accuracy was ${pct(r.cutoff.accuracy)} (95% CI ${fmt(100 * r.cutoff.dx.accuracy.lo, 1)}-${fmt(100 * r.cutoff.dx.accuracy.hi, 1)}%)` : `; PPV was ${pct(r.cutoff.ppv)}, NPV was ${pct(r.cutoff.npv)} and accuracy was ${pct(r.cutoff.accuracy)}`;
-      const nsCut = a.commentDetail === 'detailed' || a.commentDetail === 'full' ? `; at a cut-off of ${cutTxt(x)}${x.combined ? ' (predicted probability)' : ''}, sensitivity was ${pct(r.cutoff.sens)}, specificity was ${pct(r.cutoff.spec)}${pv.replace(/^; /, ', ')}` : '';
+      const nsCut = a.commentDetail === 'detailed' || a.commentDetail === 'full' ? `; ${atCut(x)}, sensitivity was ${pct(r.cutoff.sens)}, specificity was ${pct(r.cutoff.spec)}${pv.replace(/^; /, ', ')}` : '';
       return r.p <= alpha
-        ? `${nm} ${r.higher || x.combined ? '' : '(lower values) '}could significantly predict ${what} with ${grade(r.auc)} discrimination (AUC = ${fmt(r.auc, 3)}, 95% CI ${fmt(r.lo, 3)}-${fmt(r.hi, 3)}, P value ${pTxt(r.p)}); at a cut-off of ${cutTxt(x)}${x.combined ? ' (predicted probability)' : ''}, sensitivity was ${pct(r.cutoff.sens)}${extra} and specificity was ${pct(r.cutoff.spec)}${extraS}${lrs}${pv}.`
+        ? `${nm} ${r.higher || x.combined ? '' : '(lower values) '}could significantly predict ${what} with ${grade(r.auc)} discrimination (AUC = ${fmt(r.auc, 3)}, 95% CI ${fmt(r.lo, 3)}-${fmt(r.hi, 3)}, P value ${pTxt(r.p)}); ${atCut(x)}, sensitivity was ${pct(r.cutoff.sens)}${extra} and specificity was ${pct(r.cutoff.spec)}${extraS}${lrs}${pv}.`
         : `${nm} could not significantly predict ${what} (AUC = ${fmt(r.auc, 3)}${a.commentDetail === 'full' ? `, 95% CI ${fmt(r.lo, 3)}-${fmt(r.hi, 3)}` : ''}, P value ${pTxt(r.p)})${nsCut}.`;
     });
     res.filter(x => !x.r).forEach(x => sent.push(`The ROC curve of ${lowerFirst(plain(x.label))} could not be estimated: fewer than two patients with or without ${what}.`));
@@ -1232,7 +1246,7 @@ const Analysis = (() => {
       const q = (o, v) => o && isFinite(o.lo) ? `${pct(v)} (95% CI ${fmt(100 * o.lo, 1)}-${fmt(100 * o.hi, 1)}%)` : pct(v), ql = (o, v) => o && isFinite(o.lo) && isFinite(v) ? `${lrTxt(v)} (95% CI ${fmt(o.lo, 2)}-${fmt(o.hi, 2)})` : lrTxt(v);
       res.filter(x => x.r).forEach(x => { const r = x.r, c = r.cutoff, dx = c.dx || {}, nm = x.combined ? 'the combined model' : lowerFirst(plain(x.label)), sig = r.p <= alpha, prev = (c.tp + c.fn) / (c.tp + c.fn + c.fp + c.tn);
         sent.push(`${cap(nm)} ${sig ? `could significantly predict ${what} with ${grade(r.auc)} discrimination` : `could not significantly predict ${what}`} (AUC = ${fmt(r.auc, 3)}, 95% CI ${fmt(r.lo, 3)}-${fmt(r.hi, 3)}, P value ${pTxt(r.p)})${sig ? '' : `; the 95% CI of the AUC ${r.lo <= 0.5 && r.hi >= 0.5 ? 'includes 0.5, so it did not discriminate better than chance' : 'is wide'}`}${x.combined || r.higher ? '' : '; lower values indicated ' + what}.`);
-        sent.push(`At the cut-off of ${cutTxt(x)}, ${c.tp} of the ${c.tp + c.fn} patients with ${what} were correctly positive (true positives) and ${c.fn} were missed (false negatives), while ${c.tn} of the ${c.tn + c.fp} patients without ${what} were correctly negative and ${c.fp} were falsely positive.`);
+        sent.push(`${x.isCat ? `Taking “${x.posLevel}” as a positive result` : `At the cut-off of ${cutTxt(x)}`}, ${c.tp} of the ${c.tp + c.fn} patients with ${what} were correctly positive (true positives) and ${c.fn} were missed (false negatives), while ${c.tn} of the ${c.tn + c.fp} patients without ${what} were correctly negative and ${c.fp} were falsely positive.`);
         sent.push(`Sensitivity was ${q(dx.sens || { lo: c.sensLo, hi: c.sensHi }, c.sens)}, specificity ${q(dx.spec || { lo: c.specLo, hi: c.specHi }, c.spec)}, PPV ${q(dx.ppv, c.ppv)}, NPV ${q(dx.npv, c.npv)} and accuracy ${q(dx.accuracy, c.accuracy)}; LR+ was ${ql(dx.lrPos, c.lrPos)} and LR− ${ql(dx.lrNeg, c.lrNeg)} (Youden index ${fmt(c.youden, 3)}).`);
         sent.push(`With ${what} in ${pct(prev)} of the patients, a positive result ${c.ppv >= prev ? 'raised' : 'changed'} its probability to ${pct(c.ppv)}, and a negative result ${1 - c.npv <= prev ? 'lowered' : 'changed'} it to ${pct(1 - c.npv)}${sig ? '' : '; as the AUC was not significant, this cut-off should not be used'}.`); });
       const ranked = res.filter(x => x.r).sort((p1, p2) => p2.r.auc - p1.r.auc), nm = x => x.combined ? 'the combined model' : lowerFirst(plain(x.label));
@@ -1247,6 +1261,7 @@ const Analysis = (() => {
     if (a.youdenCol) f.push('Youden index: sensitivity + specificity − 1');
     if (combo) f.push('Combined model: predicted probability of a logistic regression including all test variables');
     if (res.some(x => x.r && !x.r.higher && !x.combined)) f.push('≤: lower values predict the outcome');
+    if (res.some(x => x.isCat)) f.push(`${listJoin(res.filter(x => x.isCat).map(x => plain(x.label)))}: categorical, the category after = is a positive result`);
     const ok = res.filter(x => x.r);
     const n1 = ok.length ? ok[0].r.n1 : 0, n0 = ok.length ? ok[0].r.n0 : 0;
     // figure controls: one chart or one per test, AUC with its CI in the legend, the diagonal, line weight, the cut-off point
@@ -1267,15 +1282,38 @@ const Analysis = (() => {
       kind: 'roc', title: `Diagnostic performance for prediction of ${what}`, head, rows: trows, footnote: f.join(', ') + '.', comment: sent.join(' '),
       figures, meta: { res }
     };
-    if (!a.compare || ok.length < 2) return sec;
+    const out = [sec];
+    // the 2×2 table of each test at its cut-off against the outcome: chi-square or Fisher's exact P value; Cohen's kappa for categorical tests
+    if (a.twoByTwo && ok.length) {
+      used.add('roc2x2'); const anyCat = ok.some(x => x.isCat); if (anyCat) used.add('roc2x2k');
+      const grade = v => v < 0 ? 'poor' : v <= 0.2 ? 'slight' : v <= 0.4 ? 'fair' : v <= 0.6 ? 'moderate' : v <= 0.8 ? 'substantial' : 'almost perfect';
+      const negCut = x => x.isCat ? x.negText : x.combined ? `≤ ${fmt(x.r.cutoff.cut, 3)}` : x.r.cutoff.inclusive ? `${x.r.higher ? '<' : '>'} ${fmt(x.r.cutoff.cut, d)}` : `${x.r.higher ? '≤' : '>'} ${fmt(x.r.cutoff.cut, d)}`;
+      const posCut = x => x.isCat ? x.posLevel : cutTxt(x);
+      const nPct = (k, n) => `${k} (${n ? fmt(100 * k / n, 1) : '0.0'}%)`;
+      let fe = false;
+      const t2 = ok.map(x => { const c = x.r.cutoff, n1x = c.tp + c.fn, n0x = c.fp + c.tn, T = [[c.tp, c.fp], [c.fn, c.tn]], chi = S.chiSquare(T), useF = chi.minE < 5, p = useF ? S.fisher2x2(T).p : chi.p; if (useF) fe = true;
+        return { x, c, n1x, n0x, p, useF, k: x.isCat ? S.cohenKappa(T) : null }; });
+      const head2 = ['', 'Test result', `With ${what}`, `Without ${what}`, 'Total', 'P value', ...(anyCat ? ['Kappa (95% CI)'] : [])];
+      const rows2 = t2.flatMap(q => { const nm = q.x.combined ? 'Combined model' : q.x.label, c = q.c;
+        return [[{ t: [nm], b: true }, { t: [posCut(q.x)] }, { t: [nPct(c.tp, q.n1x)] }, { t: [nPct(c.fp, q.n0x)] }, { t: [String(c.tp + c.fp)] }, { t: [fmtP(q.p, alpha) + (q.useF ? '‡' : '')] }, ...(anyCat ? [{ t: [q.k ? `${fmt(q.k.kappa, 3)} (${fmt(q.k.lo, 3)} to ${fmt(q.k.hi, 3)})` : '—'] }] : [])],
+          [{ t: [''] }, { t: [negCut(q.x)] }, { t: [nPct(c.fn, q.n1x)] }, { t: [nPct(c.tn, q.n0x)] }, { t: [String(c.fn + c.tn)] }, { t: [''] }, ...(anyCat ? [{ t: [''] }] : [])]]; });
+      const sent2 = t2.map(q => { const pTest = q.useF ? "Fisher's exact test" : 'chi-square test', c = q.c;
+        const res1 = `A positive ${q.x.combined ? 'model result' : lowerFirst(plain(q.x.label))} (${posCut(q.x)}) was found in ${c.tp} of the ${q.n1x} patients with ${what} (${fmt(100 * c.tp / (q.n1x || 1), 1)}%) and ${c.fp} of the ${q.n0x} without (${fmt(100 * c.fp / (q.n0x || 1), 1)}%)`;
+        const kap = q.k ? `; the agreement between ${lowerFirst(plain(q.x.label))} and ${what} was ${grade(q.k.kappa)} (κ = ${fmt(q.k.kappa, 3)}, 95% CI ${fmt(q.k.lo, 3)} to ${fmt(q.k.hi, 3)}, P value ${pTxt(q.k.p)})` : '';
+        return `${res1}, ${q.p <= alpha ? 'a significant' : 'an insignificant'} association (${pTest}, P value ${pTxt(q.p)})${kap}.`; });
+      const f2 = [`*: Significant as P value ≤ ${alpha}`, `n (%): % of the patients with or without ${what}`, 'P value: chi-square test', ...(fe ? ["‡: Fisher's exact test (an expected count below 5)"] : []),
+        ...(anyCat ? [`Kappa: Cohen's kappa for the agreement of the categorical test with ${what}`, 'CI: Confidence interval', 'Interpretation (Landis & Koch): ≤0.20 slight, 0.21-0.40 fair, 0.41-0.60 moderate, 0.61-0.80 substantial, >0.80 almost perfect'] : [])];
+      out.push({ kind: 'roc', title: `2×2 table${ok.length > 1 ? 's' : ''} of the test result${ok.length > 1 ? 's' : ''} against ${what}`, head: head2, rows: rows2, footnote: f2.join(', ') + '.', comment: sent2.join(' '), figures: [], meta: { twoByTwo: t2 } });
+    }
+    if (!a.compare || ok.length < 2) return out.length > 1 ? out : sec;
     // pairwise DeLong comparison of the AUCs, on the patients with every compared value
     used.add('rocCompare');
     const pairsOut = [];
     for (let i = 0; i < ok.length; i++) for (let j = i + 1; j < ok.length; j++) {
       const A = ok[i], B = ok[j];
       const rs = complete.length && (A.combined || B.combined) ? complete
-        : rows.filter(r => toCat(r[a.outcome]) !== null && [A, B].every(x => x.combined || isFinite(toNum(r[x.col]))));
-      const vals = x => x.combined ? x.fitted : rs.map(r => toNum(r[x.col]));
+        : rows.filter(r => toCat(r[a.outcome]) !== null && [A, B].every(x => x.combined || (x.isCat ? toCat(r[x.col]) !== null : isFinite(toNum(r[x.col])))));
+      const vals = x => x.combined ? x.fitted : x.isCat ? rs.map(r => toCat(r[x.col]) === x.posLevel ? 1 : 0) : rs.map(r => toNum(r[x.col]));
       const pos = rs.map(r => toCat(r[a.outcome]) === a.positive);
       pairsOut.push({ A, B, n: rs.length, c: S.rocCompare(vals(A), vals(B), pos, A.r.higher, B.r.higher) });
     }
@@ -1294,7 +1332,8 @@ const Analysis = (() => {
       footnote: `*: Significant as P value ≤ ${alpha}, AUC: Area under the curve, CI: Confidence interval, DeLong test for correlated ROC curves (patients with both values).`,
       comment: csent.join(' '), figures: [], meta: { pairs: pairsOut }
     };
-    return [sec, cmp];
+    out.splice(1, 0, cmp);
+    return out;
   }
 
 
@@ -4097,7 +4136,7 @@ const Analysis = (() => {
     for (const a of cfg.advanced || []) {
       if (a.include === false || (!a.outcome && !['cronbach', 'correlation', 'cochran', 'pca', 'psm', 'lmm', 'fleiss', 'gee', 'weighted', 'kendallw', 'upset', 'alluvial', 'kalpha', 'lca', 'kmeans', 'efa', 'rasch', 'ssize', 'cfa', 'sem', 'invariance', 'mixedapa', 'winratio'].includes(a.type))) continue;
       const needs = {
-        linear: () => (a.predictors || []).length, logistic: () => a.positive && (a.predictors || []).length, roc: () => a.positive && (a.predictors || []).length,
+        linear: () => (a.predictors || []).length, logistic: () => a.positive && (a.predictors || []).length, roc: () => a.positive && ((a.predictors || []).length || (a.catTests || []).length),
         ancova: () => true, survival: () => a.event && a.positive, cox: () => a.event && a.positive && (a.predictors || []).length,
         mcnemar: () => a.second, kappa: () => a.second, agreement: () => a.second, diagnostic: () => a.positive && a.event && a.eventPositive, cronbach: () => true, cochran: () => (a.predictors || []).length >= 2, count: () => (a.predictors || []).length, ordinal: () => (a.predictors || []).length, multinom: () => (a.predictors || []).length,
         methodcomp: () => a.second, pca: () => (a.predictors || []).length >= 3, partial: () => a.second && (a.predictors || []).length, anova2: () => a.second, mediation: () => a.second && a.xvar, psm: () => (a.predictors || []).length, lmm: () => a.rvar, tost: () => a.margin !== undefined && a.margin !== '', mh: () => a.positive && a.second, clogit: () => a.positive && a.second && (a.predictors || []).length,
@@ -4849,6 +4888,8 @@ const Analysis = (() => {
       if (used.has('rocCI')) s.push('Sensitivity and specificity at the cut-off were reported with exact (Clopper-Pearson) 95% CIs.');
       if (used.has('rocCombined')) s.push('The test variables were also combined into one score, the predicted probability of a logistic regression model.');
       if (used.has('rocCompare')) s.push('The AUCs were compared with the DeLong test for correlated ROC curves.');
+      if (used.has('rocCat')) s.push('For categorical test variables, one category was taken as a positive result and the others as negative.');
+      if (used.has('roc2x2')) s.push(`At the cut-off, each test result was cross-tabulated against the outcome in a 2×2 table and compared with the chi-square test, or Fisher's exact test when an expected count was below 5${used.has('roc2x2k') ? "; the agreement of the categorical tests with the outcome was measured with Cohen's kappa" : ''}.`);
     }
     [...used].filter(k => k.startsWith('rrM:') && k.length > 4).forEach(k => s.push(k.slice(4)));
     if (used.has('clt')) s.push('Variables with at least 30 patients in every group were treated as normally distributed (central limit theorem).');

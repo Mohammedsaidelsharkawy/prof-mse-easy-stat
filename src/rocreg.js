@@ -25,7 +25,7 @@
   const post = (p, lr) => { const o = p / (1 - p) * lr; return isFinite(o) ? o / (1 + o) : 1; };
 
   function rocExtras(a, cfg, rows, alpha, d, used, main, H) {
-    const { fmt, fmtP, pTxt, plain, lowerFirst, listJoin, S, eventName } = H, out = [], res = ((main.meta || {}).res || []).filter(x => x.r && x.vals), what = eventName(cfg, a), pct = x => isFinite(x) ? `${fmt(100 * x, 1)}%` : '—', lr = x => isFinite(x) ? fmt(x, 2) : '∞', nm = x => plain(x.label), dd = Math.max(d, 1);
+    const { fmt, fmtP, pTxt, plain, lowerFirst, listJoin, S, eventName } = H, out = [], res = ((main.meta || {}).res || []).filter(x => x.r && x.vals && !x.isCat), what = eventName(cfg, a), pct = x => isFinite(x) ? `${fmt(100 * x, 1)}%` : '—', lr = x => isFinite(x) ? fmt(x, 2) : '∞', nm = x => plain(x.label), dd = Math.max(d, 1);
     if (!res.length) return out; const prev = res[0].pos.filter(Boolean).length / res[0].pos.length;
     // R1: several cut-offs, with the rule-in and rule-out cut-offs
     if (a.rocCuts) { const rowsT = []; res.forEach(x => { const v = x.vals, p = x.pos, hi = x.r.higher, qs = [0.1, 0.25, 0.4, 0.5, 0.6, 0.75, 0.9].map(k => q(v, k)), own = String((a.cutLists || {})[x.col] || '').split(/[;\s]+|,(?=\s)|,(?!\d)/).map(t => parseFloat(t.replace(',', '.'))).filter(isFinite), cs = own.length ? [...new Set(own)].sort((u, w) => u - w) : [...new Set(qs.map(c => +c.toFixed(dd)))].sort((u, w) => u - w), rin = ruleCut(v, p, hi, 'in'), rout = ruleCut(v, p, hi, 'out');

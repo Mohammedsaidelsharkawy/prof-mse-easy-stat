@@ -250,6 +250,9 @@ This writes `Prof_MSE_Easy_Stat.html` at the repository root.
 
 ## Newest additions
 
+- **ROC curve: categorical tests and 2×2 tables.** The test variable lists now come before the title. Besides *Test variables (numeric)* there is *Test variables (categorical)*: tick one and choose its positive category; it gets its AUC, sensitivity, specificity, PPV, NPV and accuracy, and joins the DeLong comparison. A new option adds a 2×2 table of each test at its cut-off against the outcome, with the chi-square (or Fisher's exact) P value and, for categorical tests, Cohen's kappa. It is on for newly added ROC analyses.
+- **Thesis table text:** 14 pt in 🎓 Thesis — A4 and 12 pt in 🎓 Thesis — B5, in the preview and in Word (when the table size is left at its default).
+
 - **Smaller export buttons (step 12):** the Report, Tables and Figures buttons are smaller so all three groups fit on one line beside "12 · Report" on screens 1280px wide and up.
 
 - **Export buttons beside the title (step 12):** 📄 Report (Word, PDF, Print, Copy text), 📊 Tables (Excel, Excel with formulas) and 🖼 Figures (PNG · JPG · TIFF, PDF, PowerPoint) now sit on the same row as "12 · Report", with ↻ Re-run at the right; on narrow screens they wrap under the title.
