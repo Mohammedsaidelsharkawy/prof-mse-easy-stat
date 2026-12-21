@@ -250,6 +250,8 @@ This writes `Prof_MSE_Easy_Stat.html` at the repository root.
 
 ## Newest additions
 
+- **NRS and VAS figures on a 0-10 axis:** a pain score named NRS or VAS (or numeric rating / visual analogue scale) with values from 0 to 10 is drawn with its vertical axis from 0 to 10 (box, bar, dot, line and violin figures), unless a range is typed in step 7. A VAS in mm (0-100) keeps its automatic axis.
+
 - **ROC curve: categorical tests and 2×2 tables.** The test variable lists now come before the title. Besides *Test variables (numeric)* there is *Test variables (categorical)*: tick one and choose its positive category; it gets its AUC, sensitivity, specificity, PPV, NPV and accuracy, and joins the DeLong comparison. A new option adds a 2×2 table of each test at its cut-off against the outcome, with the chi-square (or Fisher's exact) P value and, for categorical tests, Cohen's kappa. It is on for newly added ROC analyses.
 - **Thesis table text:** 14 pt in 🎓 Thesis — A4 and 12 pt in 🎓 Thesis — B5, in the preview and in Word (when the table size is left at its default).
 

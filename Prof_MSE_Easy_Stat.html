@@ -39915,12 +39915,20 @@ document.querySelectorAll('img').forEach(function(im){im.style.cursor='zoom-in';
     const how = o.figHowTo && HOW[spec.type] ? [HOW[spec.type]] : [];
     return Analysis.relabelCI([...(o.figNoteParts ? out : []), ...(o.figNotes !== false ? sym : []), ...how].filter(Boolean).join(' '), o.confLevel);
   }
+  // NRS / VAS pain scores measured from 0 to 10 (a VAS in mm, 0-100, keeps its automatic axis)
+  function painScale(v) {
+    if (!v || v.type !== 'numeric' || !/\b(NRS|VAS)\b|numeric (pain )?rating scale|visual analog(ue)? scale/i.test(`${v.label} ${(v.cols || []).map(c => c.col).join(' ')}`.replace(/_/g, ' '))) return false;
+    const rows = (state.data && state.data.rows) || [], vals = (v.cols || []).flatMap(c => rows.map(r => parseFloat(String(r[c.col] ?? '').replace(',', '.')))).filter(isFinite);
+    return vals.length > 0 && Math.min(...vals) >= 0 && Math.max(...vals) <= 10;
+  }
   // per-variable figure settings of step 7: y-axis range and a reference line
   function figVarProps(f) {
     const v = f.vid && state.cfg.variables.find(x => x.id === f.vid); if (!v) return;
     const n = x => { const t = parseFloat(String(x ?? '').replace(',', '.')); return isFinite(t) ? t : undefined; };
     const yMin = n(v.ymin), yMax = n(v.ymax), ref = n(v.ref);
     if (yMin !== undefined) f.spec.yMin = yMin; if (yMax !== undefined) f.spec.yMax = yMax;
+    // a pain score (NRS or VAS) on its 0-10 scale: the vertical axis runs from 0 to 10 unless a range is typed
+    if (yMin === undefined && yMax === undefined && painScale(v) && !f.spec.percent && ['box', 'bar', 'dot', 'line', 'violin'].includes(f.spec.type)) { f.spec.yMin = 0; f.spec.yMax = 10; }
     if (v.ybreak) f.spec.yBreak = true; if (v.half) f.half = true; if (v.pal) f.pal = v.pal;
     if (ref !== undefined) { f.spec.refLine = ref; if (v.refLabel) f.spec.refLabel = v.refLabel; }
     // the variable's reference range shaded, and its annotations ("text @ x,y" and "arrow x1,y1 > x2,y2", in % of the figure)
