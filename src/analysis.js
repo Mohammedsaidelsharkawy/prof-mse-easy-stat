@@ -355,7 +355,7 @@ const Analysis = (() => {
         pairsOut.push({ i, j, ...res, n: x.length, lo: NaN, hi: NaN, method: 'kendall', sig: res.p <= alpha });
         continue;
       }
-      const normal = method === 'pearson' ? true : method === 'spearman' ? false : [x, y].every(a => { const sw = normality(a); return !sw || sw.p > 0.05; });
+      const normal = method === 'pearson' ? true : method === 'spearman' || items[i].cat || items[j].cat ? false : [x, y].every(a => { const sw = normality(a); return !sw || sw.p > 0.05; });
       const res = x.length >= 3 ? (normal ? S.pearson(x, y) : S.spearman(x, y)) : { r: NaN, p: NaN };
       // 95% CI by Fisher's z transformation
       const z = Math.atanh(Math.max(-0.999999, Math.min(0.999999, res.r))), se = x.length > 3 ? 1 / Math.sqrt(x.length - 3) : NaN;
@@ -4483,9 +4483,14 @@ const Analysis = (() => {
   }
   // correlation as an advanced analysis: chosen columns, optionally one main variable against the others
   function advCorrelationSection(a, cfg, rows, alpha, d, used) {
-    const cols = [...new Set([a.outcome, ...(a.predictors || [])].filter(Boolean))].filter(c => isNumberColumn(rows, c));
+    // a categorical column (yes/no, ordinal grades, sex …) is coded 1, 2, 3 … in the order of its categories and correlated by Spearman's rank correlation
+    const catOf = c => { if (isNumberColumn(rows, c)) return null; const vals = [...new Set(rows.map(r => toCat(r[c])).filter(x => x !== null))]; if (vals.length < 2) return undefined;
+      const v = cfg.variables.find(x => x.type === 'categorical' && x.cols.some(cc => cc.col === c)), lv = v ? catLevels(v, vals).map(String).filter(l => vals.includes(l)) : [];
+      const L = [...lv, ...vals.filter(x => !lv.includes(x)).sort((x, y) => x.localeCompare(y, undefined, { numeric: true }))];
+      return L.length === 2 && POSITIVE.test(L[0].trim()) && !POSITIVE.test(L[1].trim()) ? [L[1], L[0]] : L; }; // yes/no: No = 1, Yes = 2
+    const cols = [...new Set([a.outcome, ...(a.predictors || [])].filter(Boolean))].filter(c => catOf(c) !== undefined);
     if (cols.length < 2) return null;
-    const items = cols.map(c => ({ label: columnLabel(cfg, c), vals: rows.map(r => toNum(r[c])) }));
+    const items = cols.map(c => { const lv = catOf(c); return lv ? { label: columnLabel(cfg, c), cat: lv, vals: rows.map(r => { const x = toCat(r[c]); return x === null ? NaN : lv.indexOf(x) + 1; }) } : { label: columnLabel(cfg, c), vals: rows.map(r => toNum(r[c])) }; });
     const target = !!a.outcome && cols[0] === a.outcome;
     const title = target ? `Correlation of ${lowerFirst(plain(items[0].label))} with the studied variables (n=${rows.length})` : `Correlation between the studied variables (n=${rows.length})`;
     const sec = corrTable(items, rows, cfg, alpha, d, { method: ['pearson', 'spearman', 'kendall'].includes(a.method) ? a.method : 'auto', layout: a.layout, target, scatter: a.scatter || 'all', ci: !!a.ci, detail: a.commentDetail, figWhich: a.figWhich,
@@ -4582,10 +4587,16 @@ const Analysis = (() => {
     if (pr.some(q => q.method === 'spearman')) f.push("rs: Spearman's rank correlation coefficient");
     if (pr.some(q => q.method === 'kendall')) f.push("τb: Kendall's tau-b (large-sample test)");
     if (o.ci) f.push("CI: Confidence interval (Fisher's z transformation)");
+    items.filter(it => it.cat).forEach(it => f.push(`${plain(it.label)} coded ${it.cat.map((l, i) => `${l} = ${i + 1}`).join(', ')}`));
     const nScatter = o.scatter === undefined ? MAX_SCATTER : o.scatter === 'all' ? Infinity : +o.scatter;
     // scatter plots of the significant pairs (or of all pairs), strongest first; the figure options of an advanced correlation
     const fo = o.fig || {}, gOrder = (cfg.groupOrder || []).filter(g => (cfg.groupInclude || {})[g] !== false);
     const figures = [...(o.figWhich === 'all' ? pr.filter(q => isFinite(q.r)) : sig)].sort((a, b) => Math.abs(b.r) - Math.abs(a.r)).slice(0, nScatter).map(q => {
+      const ci = items[q.i].cat, cj = items[q.j].cat;
+      if (ci && cj) return null; // two categorical variables: the table only
+      if (ci || cj) { // a categorical and a number: the number in each category (box plot)
+        const [C, N] = ci ? [items[q.i], items[q.j]] : [items[q.j], items[q.i]], data = C.cat.map((_, k2) => C.vals.map((c, r) => c === k2 + 1 ? N.vals[r] : NaN).filter(isFinite));
+        return { ...(o.figWhich === 'all' ? { sig: true } : {}), caption: `${plain(N.label)} by ${lowerFirst(plain(C.label))}`, spec: { type: 'box', perGroup: true, points: true, categories: C.cat.map(String), yLabel: N.label, xLabel: C.label, note: `${coef(q)}, P ${pTxt(q.p)}`, series: [{ name: N.label, data }] } }; }
       const xs = [], ys = [], gs = [];
       items[q.i].vals.forEach((v, r) => { if (isFinite(v) && isFinite(items[q.j].vals[r])) { xs.push(v); ys.push(items[q.j].vals[r]); gs.push(gOrder.indexOf(groupOf(cfg, rows[r]))); } });
       const spec = { type: 'scatter', x: xs, y: ys, xLabel: items[q.i].label, yLabel: items[q.j].label, note: `${coef(q)}, P ${pTxt(q.p)}` };
@@ -4596,7 +4607,7 @@ const Analysis = (() => {
       if (fo.byGroup && gOrder.length > 1 && gs.every(g => g >= 0)) { spec.g = gs; spec.gNames = gOrder.map(g => cfg.groupLabels[g] || g); }
       if (fo.zero) spec.zero = true;
       return { ...(o.figWhich === 'all' ? { sig: true } : {}), caption: `Correlation between ${lowerFirst(plain(items[q.i].label))} and ${lowerFirst(plain(items[q.j].label))}`, spec };
-    });
+    }).filter(Boolean);
     // optional heat map of every coefficient (step 7, or the option of the advanced correlation)
     if (((cfg.options && cfg.options.figHeat) || fo.heat) && m >= 3 && !o.target) {
       const M = items.map((_, i) => items.map((_, j) => i === j ? 1 : (q => q ? q.r : NaN)(get(i, j)))), Pm = items.map((_, i) => items.map((_, j) => i === j ? NaN : (q => q ? q.p : NaN)(get(i, j))));

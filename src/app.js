@@ -826,10 +826,22 @@
         toast('Order of the categories set — the first is the reference'); }
       d.close(); renderVariables(); renderStepper(); };
     draw(); d.showModal(); }
+  // a column added with “+ Column” waits, unticked, until it has values; then it is read like any column (number or categories) and ticked,
+  // so it is analysed and goes into the master sheet with the rest
+  function fillFreshCols() {
+    const cfg = state.cfg; if (!cfg || !state.data) return;
+    cfg.variables.forEach(v => { if (!v.fresh || v.kind !== 'single') return; const col = v.cols[0].col; if (!state.data.headers.includes(col)) return;
+      if (!state.data.rows.some(r => !isMissing(r[col]))) return;
+      // its type and categories follow the values typed, until they are changed by hand in step 2
+      const snap = JSON.stringify([v.type, v.levels]); if (v.fresh !== true && v.fresh !== snap) { delete v.fresh; return; }
+      const sv = singleVariable(state.data.rows, col, state.data.headers.indexOf(col), v.table || 'Other outcomes');
+      if (v.fresh === true) v.include = true;
+      v.type = sv.type; v.levels = sv.levels; if (/^New column \d+$/.test(v.label) || !v.label) v.label = sv.label; v.fresh = JSON.stringify([v.type, v.levels]); });
+  }
   function editSheet(fn, what) {
     pushUndo();
     const before = JSON.parse(state.undo[state.undo.length - 1]).data;
-    fn(); recomputeCalcs();
+    fn(); recomputeCalcs(); fillFreshCols();
     logChange(what ? `${what} — ${describeChange(before, state.data)}` : describeChange(before, state.data)); logCells(before, state.data, what);
     renderGrid(); renderStepper();
   }
@@ -837,7 +849,7 @@
     const a = cfg.groupCol, name = `${a}_x_${b}`.replace(/\s+/g, '_'); cfg.groupColOrig = cfg.groupColOrig || a;
     editSheet(() => { if (!state.data.headers.includes(name)) { state.data.headers.splice(state.data.headers.indexOf(a) + 1, 0, name); }
       state.data.rows.forEach(r => { r[name] = isMissing(r[a]) || isMissing(r[b]) ? null : `${String(r[a]).trim()} · ${String(r[b]).trim()}`; }); });
-    cfg.groupCol = name; cfg.variables.forEach(v => { if (v.cols[0].col === name) v.include = false; }); setGroups(cfg); renderVariables();
+    cfg.groupCol = name; regroupVars(cfg, a); setGroups(cfg); renderVariables();
     toast(`Groups: every combination of ${a} and ${b} (${cfg.groupOrder.length} groups)`); };
   function refreshGroups() {
     const cfg = state.cfg; if (!cfg) return;
@@ -861,7 +873,7 @@
     editSheet(() => {
       headers[headers.indexOf(from)] = to;
       state.data.rows = rows.map(r => { const o = {}; headers.forEach(h => { o[h] = h === to ? r[from] : r[h]; }); return o; });
-      if (state.cfg) replaceCol(state.cfg, from, to);
+      if (state.cfg) { const auto = labelFrom(tokens(from)); state.cfg.variables.forEach(v => { if (v.kind === 'single' && v.cols[0].col === from && v.label === auto) v.label = labelFrom(tokens(to)); }); replaceCol(state.cfg, from, to); }
     });
   }
   function deleteColumn(col) {
@@ -934,7 +946,7 @@
       editSheet(() => {
         state.data.headers.push(name); state.data.rows.forEach(r => { r[name] = null; });
         // added as an unticked variable; tick it in step 2 once it has values
-        if (state.cfg) state.cfg.variables.push({ ...singleVariable(state.data.rows, name, state.data.headers.length - 1, 'Other outcomes'), include: false });
+        if (state.cfg) state.cfg.variables.push({ ...singleVariable(state.data.rows, name, state.data.headers.length - 1, 'Other outcomes'), id: 'nc' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), include: false, fresh: true });
       });
     }
     else if (b.id === 'gridRedetect') {
@@ -965,7 +977,7 @@
     pushUndo();
     if (state.cfg) { const L = state.cfg.cellLog = state.cfg.cellLog || [], key = rowKey(state.data.rows[i], i), prev = L.find(e => e.key === key && e.col === col);
       if (prev) { prev.now = v; prev.at = new Date().toLocaleString(); prev.who = whoAmI(); } else L.push({ key, col, old, now: v, at: new Date().toLocaleString(), who: whoAmI() }); td.classList.add('edited'); }
-    state.data.rows[i][col] = v;
+    state.data.rows[i][col] = v; fillFreshCols();
     if (state.cfg && col === state.cfg.groupCol) refreshGroups();
     { const rc = recomputeCalcs(i); if (rc && rc.n) { rc.cols.forEach(c2 => document.querySelectorAll(`[data-cell="${i}"][data-col="${CSS.escape(c2)}"]`).forEach(x => { x.textContent = state.data.rows[i][c2] ?? ''; x.classList.add('edited'); })); toast(`${[...rc.cols].join(', ')} recalculated`); } }
     td.textContent = v ?? '';
@@ -2120,7 +2132,10 @@
     // a column of a repeated measure (Nausea_Baseline with Nausea_W1 …) is never taken for the group
     const baseOf = h => { const t = tokens(h), i = t.findIndex(x => TP_RE.test(x)); return i < 0 ? null : [...t.slice(0, i), ...t.slice(i + 1)].join('_').toLowerCase(); };
     const inFamily = h => { const b = baseOf(h); return b !== null && headers.some(x => x !== h && baseOf(x) === b); };
-    if (!groupCol) groupCol = headers.find(h => !info[h].numeric && info[h].distinct.length >= 2 && info[h].distinct.length <= 6 && !ID_RE.test(h) && !inFamily(h)) || headers[0];
+    // sex (or gender) and yes/no columns are characteristics to compare, not the study groups: taken only when nothing else fits
+    const SEX_RE = /^(sex|gender|male|female)$/i, ynCol = h => info[h].distinct.length === 2 && info[h].distinct.some(x => Analysis.POSITIVE.test(String(x).trim()));
+    const canGroup = h => !info[h].numeric && info[h].distinct.length >= 2 && info[h].distinct.length <= 6 && !ID_RE.test(h) && !inFamily(h);
+    if (!groupCol) groupCol = headers.find(h => canGroup(h) && !SEX_RE.test(String(h).trim()) && !ynCol(h)) || headers.find(h => canGroup(h) && !SEX_RE.test(String(h).trim())) || headers.find(canGroup) || headers[0];
     const autoOne = !headers.some(h => GROUP_RE.test(h) || /group|arm/i.test(h)) && (ID_RE.test(groupCol) || (info[groupCol] && info[groupCol].distinct.length === info[groupCol].n && info[groupCol].n > 6)); // only an ID left: one group
     const idCols = headers.filter(h => h !== groupCol && (ID_RE.test(h) || (!info[h].numeric && info[h].distinct.length === info[h].n && info[h].n > 6)));
 
@@ -2295,6 +2310,16 @@
   // the usual complications (anaesthesia, regional blocks, surgery): a yes / no column with one of these names goes into a Complications table
   const COMPL_RE = /\b(hypotension|bradycardia|tachycardia|sedation|over[\s_-]*sedation|nausea|vomiting|ponv|respiratory[\s_-]*depression|desaturation|hypoxa?emia|intravascular[\s_-]*injection|vascular[\s_-]*puncture|nerve[\s_-]*injury|paresthesia|paraesthesia|ha?ematoma|hoarseness|horner|phrenic|respiratory[\s_-]*compromise|diaphragm(atic)?[\s_-]*paresis|(upper[\s_-]*limb[\s_-]*)?motor[\s_-]*weakness|limb[\s_-]*weakness|local[\s_-]*ana?esthetic[\s_-]*systemic[\s_-]*toxicity|systemic[\s_-]*toxicity|pruritus|itching|urinary[\s_-]*retention|shivering|pneumothorax|block[\s_-]*related[\s_-]*complications?|complications?)\b/i;
   const isComplication = h => { const s = String(h).replace(/_/g, ' ').trim(); return COMPL_RE.test(s) || /^l\.?a\.?s\.?t\.?$/i.test(s); };
+  // a new group column: it leaves the variables (it makes the groups), and the column that made the groups before comes back as a variable to compare
+  function regroupVars(cfg, was) {
+    cfg.variables.forEach(v => { if (v.kind === 'single' && v.cols[0].col === cfg.groupCol) v.include = false; });
+    const H = state.data ? state.data.headers : [];
+    if (!was || was === cfg.groupCol || !H.includes(was) || (cfg.idCols || []).includes(was)) return;
+    const old = cfg.variables.find(v => v.cols.some(c => c.col === was));
+    if (old) { old.include = true; return; }
+    const pos = H.indexOf(was), sv = singleVariable(state.data.rows, was, pos, 'Demographic and baseline data'), at = cfg.variables.findIndex(v => (v.pos ?? 1e9) > pos);
+    if (at < 0) cfg.variables.push(sv); else cfg.variables.splice(at, 0, sv);
+  }
   function singleVariable(rows, h, pos, table, inf = columnInfo(rows, h)) {
     const type = inf.numeric && (inf.distinct.length > 5 || fewNum(h, inf)) ? 'numeric' : 'categorical';
     return { id: 'v' + pos, kind: 'single', pos, cols: [{ col: h }], label: labelFrom(tokens(h)), type, dist: 'auto', table,
@@ -2325,8 +2350,10 @@
     cfg.noGroups = on; setGroups(cfg);
     const v = cfg.variables.find(x => x.kind === 'single' && x.cols[0].col === cfg.groupCol);
     if (on && !v && state.data.headers.includes(cfg.groupCol)) {
-      const pos = state.data.headers.indexOf(cfg.groupCol), near = cfg.variables.filter(x => x.kind === 'single').sort((a, b) => Math.abs(a.pos - pos) - Math.abs(b.pos - pos))[0];
-      cfg.variables.push(singleVariable(state.data.rows, cfg.groupCol, pos, near ? near.table : 'Demographic and baseline data'));
+      // its table as the detection gives it: before the first repeated measure, the baseline table; after it, the other outcomes (or the complications)
+      const pos = state.data.headers.indexOf(cfg.groupCol), firstRep = Math.min(...cfg.variables.filter(x => x.kind === 'repeated').map(x => x.pos), Infinity);
+      const sv = singleVariable(state.data.rows, cfg.groupCol, pos, pos < firstRep ? 'Demographic and baseline data' : 'Other outcomes'); if (sv.type === 'categorical' && isComplication(cfg.groupCol)) sv.table = 'Complications';
+      cfg.variables.push(sv);
       cfg.variables.sort((a, b) => a.pos - b.pos);
     } else if (v) v.include = on;
   }
@@ -2384,7 +2411,7 @@
     $('#groupMode').onchange = e => { readUiIntoCfg(); setNoGroups(cfg, e.target.value === 'one'); renderVariables(); renderStepper();
       toast(cfg.noGroups ? 'All patients are analysed as one group: descriptive tables and changes over time' : 'Groups are compared again'); };
     { const af = $('#allFirst'); if (af) { af.checked = !!cfg.allFirst; af.onchange = e => { cfg.allFirst = e.target.checked; toast(cfg.allFirst ? 'The report starts with all patients as one group, then compares the groups' : 'Only the comparison of the groups'); }; } }
-    $('#groupCol').onchange = e => { readUiIntoCfg(); cfg.groupCol = e.target.value; cfg.variables.forEach(v => { if (v.cols[0].col === cfg.groupCol) v.include = false; }); setGroups(cfg); renderVariables(); };
+    $('#groupCol').onchange = e => { readUiIntoCfg(); const was = cfg.groupCol; cfg.groupCol = e.target.value; regroupVars(cfg, was); setGroups(cfg); renderVariables(); };
     cfg.groupMerge = cfg.groupMerge || {};
     $('#groupsTbl').innerHTML = `<thead><tr><th>Use</th><th>Value in Excel</th><th>Label in report</th><th>n</th><th>Order</th><th title="Analyze this group as part of another group">Merge into</th><th title="The control (reference) group comes first in tables and comparisons">Control</th>${cfg.noGroups ? '' : '<th title="Optional, e.g. Basal–Bolus Insulin">Short name</th><th title="What the group received or who is in it — for the flowchart and the opening paragraph of the results (future tense is turned into past tense)">Description</th>'}</tr></thead><tbody>${
       cfg.groupOrder.map((g, i) => `<tr><td><input type="checkbox" data-ginc="${esc(g)}" ${cfg.groupInclude[g] !== false ? 'checked' : ''} ${cfg.noGroups ? 'disabled' : ''}></td><td class="mono">${g === Analysis.ALL_GROUP ? '(every row)' : esc(g)}</td>
@@ -2806,7 +2833,7 @@
       + sel('b', 'Albumin') + `<div><label class="f">Albumin unit</label><select data-calc="aunit"><option value="gdl" ${calc.aunit !== 'gl' ? 'selected' : ''}>g/dL</option><option value="gl" ${calc.aunit === 'gl' ? 'selected' : ''}>g/L</option></select></div>`
       + sel('inr', 'INR') + sa('asc', 'Ascites (none / mild / moderate-severe)') + sa('enc', 'Encephalopathy (none / grade 1-2 / grade 3-4)');
     if (t === 'charlson') { const w = calc.w || {}; f += `<div style="grid-column:span 3"><label class="f">Comorbidity columns (yes/no) and their weights — guessed from the names; 0 leaves a column out</label><div class="predlist">${all.map(h => { const g = w[h] ?? ((CHARLSON.find(([re]) => re.test(h)) || [, 0])[1]); return `<label>${esc(h)} <select data-calcw="${esc(h)}" style="width:auto">${[0, 1, 2, 3, 6].map(n => `<option ${+g === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`; }).join('')}</div></div>` + sel('b', 'Age (optional — adds 1 point per decade from 50)'); }
-    if (t === 'formula') f += `<div style="grid-column:span 3"><label class="f">Formula — column names in [brackets]; + − × / ^ ( ), ln, log10, sqrt, abs, exp, round, min, max</label><input type="text" data-calc="expr" value="${esc(calc.expr || '')}" placeholder="e.g. [Weight_kg] / ([Height_cm] / 100) ^ 2"></div>`;
+    if (t === 'formula') f += `<div style="grid-column:span 3"><label class="f">Formula — column names in [brackets]; + − × / ^ ( ), ln, log10, sqrt, abs, exp, round, min, max</label><div class="row" style="gap:6px;flex-wrap:nowrap"><input type="text" data-calc="expr" value="${esc(calc.expr || '')}" placeholder="e.g. [Weight_kg] / ([Height_cm] / 100) ^ 2" style="flex:1"><select data-calcins style="width:auto" title="Put a column into the formula, at the cursor"><option value="">＋ Insert a column</option>${all.map(h => `<option value="${esc(h)}">${esc(h)}</option>`).join('')}</select></div></div>`;
     f += `<div><label class="f">New column name</label><input type="text" data-calc="name" value="${esc(calc.name || '')}" placeholder="${esc(calcDefaultName())}"></div>`;
     // where the new column goes in the sheet, and which report table shows it
     const heads = state.data.headers, where = calc.where || 'source';
@@ -2830,22 +2857,34 @@
   const FUNCS = { ln: Math.log, log: Math.log, log10: Math.log10, sqrt: Math.sqrt, abs: Math.abs, exp: Math.exp, round: (x, n = 0) => Math.round(x * 10 ** n) / 10 ** n, min: Math.min, max: Math.max };
   function compileFormula(expr) {
     const heads = state.data.headers, used = [], re = /\s*(\d+(?:\.\d+)?(?:e[+-]?\d+)?|\[[^\]]+\]|[A-Za-z_][A-Za-z0-9_.]*|[-+*/^(),])/gy;
+    // a column by its name or its label, whatever the capitals, spaces, dots or underscores (Weight kg = weight_kg = [Weight (kg)])
+    const norm = x => String(x).toLowerCase().replace(/[\s_.\-()]+/g, ''), byNorm = new Map();
+    heads.forEach(h => byNorm.set(norm(h), h));
+    ((state.cfg && state.cfg.variables) || []).forEach(v => { if (v.kind === 'single' && v.cols[0] && heads.includes(v.cols[0].col) && !byNorm.has(norm(v.label))) byNorm.set(norm(v.label), v.cols[0].col); });
+    const findCol = name => heads.includes(name) ? name : byNorm.get(norm(name));
+    // names written without brackets, longest first (so “Weight kg” is one name, not Weight then kg)
+    const bare = [...new Set([...heads, ...((state.cfg && state.cfg.variables) || []).filter(v => v.kind === 'single').map(v => v.label)])].filter(n => /^[A-Za-z_]/.test(String(n))).sort((a, b) => String(b).length - String(a).length);
     let js = '', m, pos = 0;
-    const src = String(expr || '').trim();
+    const src = String(expr || '').trim().replace(/[×✕]/g, '*').replace(/÷/g, '/').replace(/[−–—]/g, '-').replace(/[٫،]/g, x => x === '٫' ? '.' : ',').replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
     if (!src) throw new Error('type a formula');
     while (pos < src.length) {
+      while (pos < src.length && /\s/.test(src[pos])) pos++;
+      if (pos >= src.length) break;
+      const rest = src.slice(pos).toLowerCase(), hit = bare.find(n => { const l = String(n).toLowerCase(); return rest.startsWith(l) && !/[A-Za-z0-9_]/.test(src[pos + l.length] || '') && (/[\s_.]/.test(l) || !FUNCS[l]); });
+      if (hit && /[\s()\-]/.test(String(hit))) { const name = findCol(hit); pos += String(hit).length; if (!used.includes(name)) used.push(name); js += `c[${used.indexOf(name)}]`; continue; }
       re.lastIndex = pos; m = re.exec(src);
       if (!m) throw new Error(`cannot read “${src.slice(pos, pos + 12)}”`);
       pos = re.lastIndex;
       const t = m[1];
       if (/^\d/.test(t)) js += t;
-      else if (t[0] === '[' || heads.includes(t)) {
-        const name = t[0] === '[' ? t.slice(1, -1).trim() : t;
-        if (!heads.includes(name)) throw new Error(`no column named “${name}”`);
+      else if (t[0] === '[' || findCol(t) && !FUNCS[t.toLowerCase()]) {
+        const name = findCol(t[0] === '[' ? t.slice(1, -1).trim() : t);
+        if (!name) { const want = t[0] === '[' ? t.slice(1, -1).trim() : t, near = heads.filter(h => norm(h).includes(norm(want).slice(0, 3))).slice(0, 4);
+          throw new Error(`no column named “${want}”${near.length ? ` — did you mean ${near.map(h => `[${h}]`).join(', ')}?` : ''} (pick it from “Insert a column”)`); }
         if (!used.includes(name)) used.push(name);
         js += `c[${used.indexOf(name)}]`;
       } else if (/^[A-Za-z_]/.test(t)) {
-        if (!FUNCS[t.toLowerCase()]) throw new Error(`unknown name “${t}” — put column names in [brackets]`);
+        if (!FUNCS[t.toLowerCase()]) throw new Error(`unknown name “${t}” — put column names in [brackets], or pick them from “Insert a column”`);
         js += `F.${t.toLowerCase()}`;
       } else js += t === '^' ? '**' : t;
     }
@@ -2978,8 +3017,13 @@
       syncPositions(); // the variables follow the new column order
     });
   }
+  // where the cursor was in the formula, for “Insert a column” (the formula box loses the focus when the list opens)
+  ['keyup', 'mouseup', 'input'].forEach(ev => $('#calcCard').addEventListener(ev, e => { const t = e.target; if (t.dataset && t.dataset.calc === 'expr') { t.dataset.at = t.selectionStart; t.dataset.end = t.selectionEnd; } }));
   $('#calcCard').addEventListener('input', e => {
     const k = e.target.dataset.calc;
+    if (e.target.dataset.calcins !== undefined) { const h = e.target.value; e.target.value = ''; if (!h) return; const inp = e.target.closest('.row').querySelector('[data-calc="expr"]');
+      const at = inp.dataset.at !== undefined ? Math.min(+inp.dataset.at, inp.value.length) : inp.value.length, end = inp.dataset.end !== undefined ? Math.min(+inp.dataset.end, inp.value.length) : at, add = `[${h}]`; delete inp.dataset.at; delete inp.dataset.end; inp.value = inp.value.slice(0, at) + add + inp.value.slice(end); calc.expr = inp.value;
+      inp.focus(); inp.setSelectionRange(at + add.length, at + add.length); return; }
     if (e.target.dataset.calccol !== undefined) { const h = e.target.dataset.calccol; calc.cols = e.target.checked ? [...(calc.cols || []), h] : (calc.cols || []).filter(x => x !== h); }
     else if (e.target.dataset.calcrev !== undefined) { const h = e.target.dataset.calcrev; calc.rev = e.target.checked ? [...(calc.rev || []), h] : (calc.rev || []).filter(x => x !== h); }
     else if (e.target.dataset.calcw !== undefined) { calc.w = { ...(calc.w || {}), [e.target.dataset.calcw]: +e.target.value }; }
@@ -3430,10 +3474,13 @@
     const cfg = state.cfg; if (!cfg) return; const L = cfg.combFigs = cfg.combFigs || [], groups = groupsOf(), on = cfg.groupFigs !== false;
     for (let i = L.length - 1; i >= 0; i--) if (L[i].auto && (!on || !groups.has(L[i].group))) L.splice(i, 1);
     if (!on) return;
-    groups.forEach((vs, name) => { const num = vs.filter(v => v.type === 'numeric').length > vs.length / 2, items = vs.filter(v => v.kind === 'single' && v.cols.length === 1 && v.type === (num ? 'numeric' : 'categorical')).map(v => v.id);
+    groups.forEach((vs, name) => { const num = vs.filter(v => v.type === 'numeric').length > vs.length / 2;
+      // items measured at several visits (e.g. complications on day 1 and day 7): one figure of the % with Yes at each visit, a bar per item
+      const reps = vs.filter(v => v.kind === 'repeated' && v.type === 'categorical'), rep = !num && reps.length > vs.length / 2;
+      const items = rep ? reps.map(v => v.id) : vs.filter(v => v.kind === 'single' && v.cols.length === 1 && v.type === (num ? 'numeric' : 'categorical')).map(v => v.id), kind = rep ? 'rep' : num ? 'num' : 'cat';
       let cf = L.find(x => x.auto && x.group === name);
-      if (!cf) { cf = { id: 'g' + Date.now().toString(36) + L.length, auto: true, group: name, groupName: name, kind: num ? 'num' : 'cat', title: '', items, layout: 'item', type: 'bar', sort: '', stars: true, labels: true, hide: true, axes: 'shared', chart: 'asVar', place: 'home' }; L.push(cf); }
-      else { cf.items = items; cf.groupName = name; cf.kind = num ? 'num' : 'cat'; } });
+      if (!cf) { cf = { id: 'g' + Date.now().toString(36) + L.length, auto: true, group: name, groupName: name, kind, title: '', items, layout: 'item', type: 'bar', sort: '', stars: true, labels: true, hide: true, axes: 'shared', chart: 'asVar', place: 'home' }; L.push(cf); }
+      else { cf.items = items; cf.groupName = name; cf.kind = kind; } });
   }
   // suggested groups from the names of yes/no columns: co-morbidities, symptoms, complications, risk factors
   // abbreviations as whole words (HTN, DM …), other names by the start of a word (hypertens…, diabet…)
@@ -3988,8 +4035,8 @@
       if (t === 'agreement') fields = select('outcome', 'Method / rater A', num, a.outcome) + select('second', 'Method / rater B', num.filter(c => c.col !== a.outcome), a.second);
       if (t === 'diagnostic') fields = select('outcome', 'Reference standard (true diagnosis)', cat, a.outcome) + levelSelect('Condition present when', a.outcome, a.positive)
         + select('event', 'Index test (categorical result)', cat.filter(c => c.col !== a.outcome), a.event) + levelSelect('Test positive when', a.event, a.eventPositive, 'eventPositive');
-      if (t === 'correlation') { fields = select('outcome', 'Main variable (optional — correlated with each ticked variable)', cols.filter(c => Analysis.isNumberColumn(rows, c.col)), a.outcome)
-        + '<p class="legend-note" style="margin:22px 0 0">Leave the main variable empty to correlate every pair of the ticked variables.</p>'; predLabel = 'Variables (numeric or ordinal scores)'; preds = cols.filter(c => Analysis.isNumberColumn(rows, c.col)); }
+      if (t === 'correlation') { const okCorr = c => Analysis.isNumberColumn(rows, c.col) || c.kind === 'categorical'; fields = select('outcome', 'Main variable (optional — correlated with each ticked variable)', cols.filter(okCorr), a.outcome)
+        + '<p class="legend-note" style="margin:22px 0 0">Leave the main variable empty to correlate every pair of the ticked variables. A categorical variable is coded by the order of its categories (Spearman).</p>'; predLabel = 'Variables (numeric, ordinal or yes/no)'; preds = cols.filter(okCorr); }
       if (t === 'cronbach') { fields = '<p class="legend-note" style="margin:0">Tick the questionnaire items (numeric scores). Patients with any missing item are left out.</p>'; predLabel = 'Items'; preds = cols.filter(c => Analysis.isNumberColumn(rows, c.col)); }
       if (t === 'cochran') { fields = `<p class="legend-note" style="margin:0">Tick the measurements in time order (e.g. Complication_D1, _D3, _D7). Patients with every measurement are used.</p><div><label class="f">Counted as</label><input type="text" data-af="positive" value="${esc(a.positive || 'Yes')}" style="width:120px"></div>`; predLabel = 'Measurements'; preds = cols.filter(c => c.kind === 'categorical'); }
       if (t === 'tost') fields = select('outcome', 'Outcome compared between the study groups', num, a.outcome)
