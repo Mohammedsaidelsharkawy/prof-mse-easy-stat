@@ -2136,6 +2136,9 @@
     if (d.style && JOURNAL_STYLES[d.style]) rp.style = d.style;
     if (d.decimals !== undefined && d.decimals !== '' && +d.decimals >= 0 && +d.decimals <= 4) o.decimals = +d.decimals;
     if (d.pDigits !== undefined && d.pDigits !== '' && +d.pDigits >= 2 && +d.pDigits <= 4) o.pDigits = +d.pDigits;
+    if (d.cover === '1' || d.cover === '0') rp.cover = d.cover === '1';
+    if (d.toc === '1' || d.toc === '0') rp.toc = d.toc === '1';
+    if (typeof d.watermark === 'string' && d.watermark.trim()) rp.watermark = d.watermark.trim().slice(0, 40);
     // Profile → Academic profile: the cover page (candidate, department) when it is still empty
     if (typeof d.coverCandidate === 'string' && !rp.coverCandidate) rp.coverCandidate = d.coverCandidate.slice(0, 200);
     if (typeof d.coverDept === 'string' && !rp.coverDept) rp.coverDept = d.coverDept.slice(0, 300);
