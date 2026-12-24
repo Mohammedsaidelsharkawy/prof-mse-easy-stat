@@ -33639,7 +33639,7 @@ if (typeof module !== 'undefined') module.exports = Sav;
     $('#fileName').textContent = state.file + ' (example)';
     $('#sheetSel').innerHTML = '<option>Data</option>'; $('#sheetBox').style.display = '';
     $('#studyTitle').value = ex.title;
-    selectSheet('Data');
+    state.exampleLoad = true; try { selectSheet('Data'); } finally { state.exampleLoad = false; }
     // the example's suggested options and advanced analyses
     if (ex.noGroups) setNoGroups(state.cfg, true);
     Object.assign(state.cfg.options, ex.options || {});
@@ -33718,6 +33718,7 @@ if (typeof module !== 'undefined') module.exports = Sav;
     // a locked setup (step 2) is used again for a new file with the same columns
     if (!prevCfg) { try { const L = JSON.parse(localStorage.getItem('easystat.lockedSetup') || 'null'); if (L && L.setupLocked) { const cols = new Set(L.variables.flatMap(v => v.cols.map(c => c.col))), hit = headers.filter(x => cols.has(x)).length; if (hit >= 0.8 * cols.size) { prevCfg = L; setTimeout(() => toast('The locked setup was used for this file (step 2 · unlock to change it)'), 700); } } } catch (e) { /* none */ } }
     state.cfg = detect(state.data);
+    if (!prevCfg && !state.exampleLoad) applyAccountDefaults(state.cfg);
     if (prevCfg) applySavedCfg(prevCfg);
     if (prevCfg && prevCfg.setupLocked) state.cfg.setupLocked = true;
     if (state.savMeta) applySavMeta(state.cfg, state.savMeta);
@@ -35440,6 +35441,20 @@ if (typeof module !== 'undefined') module.exports = Sav;
     return { nNum: nums.length, n: vals.length, distinct, numeric: vals.length > 0 && nums.length / vals.length >= 0.9 };
   }
 
+  // the report defaults of the signed-in account (Profile › Default report settings; a team's style when the account is in a team):
+  // a new data file starts with them; the examples and saved projects keep their own
+  function applyAccountDefaults(cfg) {
+    const d = window.EasyCloud && window.EasyCloud.reportDefaults; if (!d || typeof d !== 'object') return;
+    const rp = cfg.report = { ...DEFAULT_REPORT, ...(cfg.report || {}) }, o = cfg.options || (cfg.options = {});
+    if (['thesis', 'paper', 'custom'].includes(d.format)) rp.format = d.format;
+    if (['a4', 'b5'].includes(d.thesisPage)) rp.thesisPage = d.thesisPage;
+    if (d.style && JOURNAL_STYLES[d.style]) rp.style = d.style;
+    if (d.decimals !== undefined && d.decimals !== '' && +d.decimals >= 0 && +d.decimals <= 4) o.decimals = +d.decimals;
+    if (d.pDigits !== undefined && d.pDigits !== '' && +d.pDigits >= 2 && +d.pDigits <= 4) o.pDigits = +d.pDigits;
+    // Profile → Academic profile: the cover page (candidate, department) when it is still empty
+    if (typeof d.coverCandidate === 'string' && !rp.coverCandidate) rp.coverCandidate = d.coverCandidate.slice(0, 200);
+    if (typeof d.coverDept === 'string' && !rp.coverDept) rp.coverDept = d.coverDept.slice(0, 300);
+  }
   function detect(data) {
     const { headers, rows } = data;
     const info = Object.fromEntries(headers.map(h => [h, columnInfo(rows, h)]));
