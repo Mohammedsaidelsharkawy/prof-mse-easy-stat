@@ -35454,6 +35454,14 @@ if (typeof module !== 'undefined') module.exports = Sav;
     if (d.cover === '1' || d.cover === '0') rp.cover = d.cover === '1';
     if (d.toc === '1' || d.toc === '0') rp.toc = d.toc === '1';
     if (typeof d.watermark === 'string' && d.watermark.trim()) rp.watermark = d.watermark.trim().slice(0, 40);
+    // Profile / team → App settings: the analysis, table and figure options a new data file starts with
+    const ALLOWED = { alpha: ['0.05', '0.01'], normality: ['sw', 'ks', 'skewkurt'], commentStyle: ['concise', 'detailed', 'descriptive'], tableStyle: ['grid', 'apa'],
+      font: ['Times New Roman', 'Calibri', 'Arial', 'Cambria'], chartStyle: ['auto', 'bar', 'line', 'box'], errorBar: ['sd', 'sem', 'ci'], chartRes: ['150', '300', '600'] };
+    const app = d.app && typeof d.app === 'object' ? d.app : {};
+    Object.keys(ALLOWED).forEach(k => { const v = app[k]; if (v === undefined || v === null || v === '' || !ALLOWED[k].includes(String(v))) return; o[k] = k === 'alpha' || k === 'chartRes' ? +v : String(v); });
+    if (app.palette && typeof Charts !== 'undefined' && Charts.PALETTE_NAMES && Charts.PALETTE_NAMES[app.palette]) o.palette = app.palette;
+    // Profile → Academic profile → supervisor on the cover page
+    if (typeof d.coverSupervisor === 'string' && !rp.coverSupervisor) rp.coverSupervisor = d.coverSupervisor.slice(0, 200);
     // Profile → Academic profile: the cover page (candidate, department) when it is still empty
     if (typeof d.coverCandidate === 'string' && !rp.coverCandidate) rp.coverCandidate = d.coverCandidate.slice(0, 200);
     if (typeof d.coverDept === 'string' && !rp.coverDept) rp.coverDept = d.coverDept.slice(0, 300);
@@ -41363,10 +41371,14 @@ document.getElementById('out').textContent=L?(100/(1+Math.exp(-z))).toFixed(1)+'
   /* ---------- autosave: the current work is kept in this browser and offered back on the next visit ---------- */
   const AUTOSAVE_KEY = 'easystat.autosave', MINE_KEY = 'easystat.tabWork', RESTORING_KEY = 'easystat.restoring'; // tabWork: this tab's own work (kept by the browser over a refresh)
   let autosaveTimer = null;
+  // Profile → App settings: no copy in this browser — an earlier one is removed too, so it is not offered back
+  if (window.EasyCloud && window.EasyCloud.appPrefs && window.EasyCloud.appPrefs.localCopy === false) { try { localStorage.removeItem(AUTOSAVE_KEY); } catch (e) { /* blocked */ } }
   function autosave(now) {
     clearTimeout(autosaveTimer);
     const write = () => {
       if (!state.data || !state.cfg) return;
+      // Profile → App settings: no copy kept in this browser (a shared computer)
+      if (window.EasyCloud && window.EasyCloud.appPrefs && window.EasyCloud.appPrefs.localCopy === false) { try { localStorage.removeItem(AUTOSAVE_KEY); } catch (e) { /* blocked */ } return; }
       try {
         let edits = null; try { edits = state.result ? reportEdits() : state.pendingEdits || null; } catch (e) { /* none */ }
         const txt = JSON.stringify({ app: 'ProfMSE-EasyStat-project', version: 1, saved: new Date().toISOString(), file: state.file, sheet: state.sheet, step: state.step, steps: STEPS.length, data: state.data, cfg: state.cfg, edits });

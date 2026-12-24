@@ -250,6 +250,8 @@ This writes `Prof_MSE_Easy_Stat.html` at the repository root.
 
 ## Newest additions
 
+- **App settings from the account.** When signed in, new data files start with your *Profile › App settings*, or else your team's. These are the significance level, normality test, comment style, table style, body font, figure type, figure colours, error bars and figure resolution. You can still change them in steps 5–7. The supervisor from the *Academic profile* fills the cover page. *Keep a copy of my work in this browser* can be turned off for a shared computer; an earlier copy is then removed and not offered back.
+
 - **More report defaults from the account.** The Profile and team report defaults can now also turn on the cover page and the table of contents, and set a watermark text (e.g. DRAFT), for new data files.
 
 - **Account and team report defaults.** When you are signed in on the website, a new data file you open starts with your *Profile › Default report settings*. These are the format, the thesis page (A4/B5), the journal style, the decimals and the P value decimals. If you have not set them, it uses your team's *Report style*. Your *Academic profile* fills the cover page candidate (name, degree) and department when they are empty. The examples, projects already saved and the offline file are not changed.
