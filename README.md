@@ -250,6 +250,14 @@ This writes `Prof_MSE_Easy_Stat.html` at the repository root.
 
 ## Newest additions
 
+- **Analysis and tests from the account.** When signed in, new data files also take your (or your team's) choices for 55 analysis options:
+  - tests: Welch, Fisher and Fisher-Freeman-Halton, exact Mann-Whitney, the n ≥ 30 rule, permutation tests, Dunn, categorical post hoc, adjustments, FDR, the hypothesis, complete cases, assumption table, P for trend;
+  - effects and P values: effect estimates, effect sizes and their labels, CIs and their level, NNT, E-values, Bayesian estimates, power, P value digits, leading zero and wording;
+  - repeated measures: within-group change, mixed ANOVA, post hoc over time and its adjustment, sphericity, change between groups, AUC, mixed model, trend, ANCOVA, each group separately, profile analysis, missing follow-up values;
+  - correlation: the analysis, scatter plots, fit line, text and heat map.
+
+  Each value is checked against the app's own choices.
+
 - **Figures and tables from the account.** When signed in, new data files also take your (or your team's) choices for 45 figure and table options: which figures and where they go, width, figures per row, shape, bar fill and width, legend, font and text size, groups by colour or shapes, line weight, error bars and their placement over time, gridlines, axis ticks and arrows, significance marks, captions, values on bars, n labels, notes and frame; table font size, width, title alignment and caption, mean and IQR style, decimals of percentages, the significance mark, page orientation, the second row of numeric variables, total column, n in heads, bold or shaded significant results, a new page for each table, the test statistic column and the missing values note. Each value is checked against the app's own choices.
 
 - **Sheet and figure.**
