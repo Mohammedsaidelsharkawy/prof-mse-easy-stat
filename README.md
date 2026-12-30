@@ -250,6 +250,8 @@ This writes `Prof_MSE_Easy_Stat.html` at the repository root.
 
 ## Newest additions
 
+- **Figures and tables from the account.** When signed in, new data files also take your (or your team's) choices for 45 figure and table options: which figures and where they go, width, figures per row, shape, bar fill and width, legend, font and text size, groups by colour or shapes, line weight, error bars and their placement over time, gridlines, axis ticks and arrows, significance marks, captions, values on bars, n labels, notes and frame; table font size, width, title alignment and caption, mean and IQR style, decimals of percentages, the significance mark, page orientation, the second row of numeric variables, total column, n in heads, bold or shaded significant results, a new page for each table, the test statistic column and the missing values note. Each value is checked against the app's own choices.
+
 - **Sheet and figure.**
   - Data sheet: a new *Freeze rows* choice next to *Freeze columns*: the header row (default), no rows, or the header and the first 1, 2, 3 or 5 rows stay in view while scrolling. This also works when the sheet shows every row and the page scrolls.
   - Data sheet and Build preview: a second horizontal scroll bar above the sheet, which stays under the top bars while scrolling.

@@ -2154,6 +2154,13 @@
     const RX = { headNum: 1, lineNumbers: 1, abbrFoot: 1, refs: 1, altText: 1, stamp: 1, forestAll: 1, appCodebook: 1, appPlan: 1,
       citeText: ['none', 'vancouver', 'apa'], checklist: ['none', 'consort', 'strobe'], appSheet: ['none', 'analysed', 'all'], appSheetOut: ['in', 'separate', 'both'],
       appSheetFmt: ['docx', 'xlsx'], paperSpacing: ['2', '1.5', '1.15', '1', 'page'], maxFigs: ['0', '3', '99'], paperText: ['table', 'narrative'] };
+    // Profile / team → Figures and tables: any figure or table option, checked against the app's own choices ('_empty' = the empty choice)
+    const fg = d.fg && typeof d.fg === 'object' ? d.fg : {}, FG = 'figures figWidth figPerRow chartAspect barFill legendPos chartFont chartText seriesStyle lineWeight errBars errPos gridStyle yTicks sigLabel figPlacement captionStyle barWidth legendSize valueLabels gridlines axisArrows nLabels chartTitle figNotes figFrame boxMean tableFontSize tableWidth tableCapAlign tableCaption meanStyle iqrStyle pctDecimals sigSym orientation secondRow totalCol nHead boldSig shadeSig tableNewPage showStat missingNote hideNs boldMax'.split(' ');
+    Object.keys(fg).forEach(k => { const f = FG.includes(k) && OPTION_FIELDS[k], v = String(fg[k] ?? ''); if (!f || !(k in DEFAULT_OPTIONS) || v === '') return;
+      if (f[1]) { if (v === '1' || v === '0') o[k] = v === '1'; return; }
+      const el = document.getElementById(f[0]), val = v === '_empty' ? '' : v;
+      if (!el || el.tagName !== 'SELECT' || ![...el.options].some(op => op.value === val)) return;
+      o[k] = typeof DEFAULT_OPTIONS[k] === 'number' ? +val : val; });
     const x = d.x && typeof d.x === 'object' ? d.x : {};
     Object.keys(RX).forEach(k => { const v = x[k] === undefined || x[k] === null ? '' : String(x[k]); if (v === '') return;
       if (RX[k] === 1) { if (v === '1' || v === '0') rp[k] = v === '1'; return; }
