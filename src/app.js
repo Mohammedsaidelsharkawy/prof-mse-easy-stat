@@ -25,7 +25,7 @@
     pLead: 1, totalCol: false, nHead: true, boldSig: false, figNotes: true, chartFont: 'sans', testNote: 'none', tableNewPage: true,
     rmPost: 'first', rmAdjust: 'bonferroni', rmSph: 'gg', rmAuto: true, rmChange: 'none', rmPostAlways: false, rmAuc: false, rmIndividual: false,
     mwAdjust: 'none', chiAdjust: 'bonferroni', shadeSig: false, commentMagnitude: false, figFrame: false,
-    sigLabel: 'stars', seriesStyle: 'colour', lineWeight: 'normal', errBars: 'both', gridStyle: 'solid', yTicks: 'normal',
+    sigLabel: 'stars', seriesStyle: 'colour', lineWeight: 'normal', errBars: 'both', errPos: 'side', gridStyle: 'solid', yTicks: 'normal',
     resultsTable: false, commentDir: 'as', comLen: '', extremeGroup: '', normalCompare: '1', tableFontSize: '10', tableCapAlign: 'justify', tableWidth: '100', footExtra: '', rmLmm: false, rmEachLayout: 'same', rmTrend: false, rmAncova: false, rmSphReport: false, rmEachGroup: false, rmEachPlace: 'after', rmLayout: 'rows', rawData: false, rawWhat: 'both', rawPlace: 'after', rawStats: 'auto', rawP: true, rmProfile: false, rmImpute: 'none', panelStyle: 'classic', axisSize: 'normal', titleSize: 'normal', valueSize: 'normal', boxMeanVal: false, figHeat: false, figForestAll: false, figPanels: false, figNormCurve: false, figRefBand: false, figUnitLine: false, figStackSort: false, figWatermark: '', capAbove: false, commentTpl: false, tplSig: '{Variable} differed significantly {groups} (P value {P}), being highest in {highest}.', tplNs: '{Variable} did not differ significantly {groups} (P value {P}).', varyWording: false, commentTone: 'standard', trendWord: false, nsCI: false, comMaxWords: '', boldSigText: false, phraseDict: '', keyFindings: false, absMaxWords: '', effConv: 'cohen', figRef: false, commentMerge: 'table', catLayout: 'merged', baselineNoP: false, postLetters: false, nCol: false, missCol: false, effectShow: 'all', tableGroupOrder: '', pColor: 'none', tableFont: 'same', decAlign: false, splitRows: '0', catTotal: false, confLevel: '95', alternative: 'two', npEffect: 'hl', effSize: 'auto', fdr: false, padj: '', cltRule: false, exactSmall: false, ffh: false, groupTrend: false, completeCase: false, autoAbbr: false, labelLang: 'en', pageSize: 'a4', pageMargin: 'normal', lineSpacing: '1.5', pageNum: 'center', pageW: '', pageH: '', marTop: '', marBottom: '', marLeft: '', marRight: '', gutter: '', pageMirror: false, hdrDist: '', ftrDist: '', pageNumFmt: 'decimal', pageStart: '', pageFirstHide: false, footerText: '', bodySize: '12', bodyAlign: 'justify', paraBefore: '', paraAfter: '', firstIndent: '', indentScope: 'body',  listTF: false, headerText: '', errColor: 'black', tableHead: 'auto', tableBands: false, firstColLeft: false, tablePad: 'normal', catFormat: 'npct',
     customColors: ['#7B2FBE', '#1C1648', '#B57EDC', '#E08A2E', '#2E9E8F', '#C2185B']
   };
@@ -46,7 +46,7 @@
     pLead: ['optPLead'], totalCol: ['optTotalCol', true], nHead: ['optNHead', true], boldSig: ['optBoldSig', true], figNotes: ['optFigNotes', true], chartFont: ['optChartFont'], testNote: ['optTestNote'], tableNewPage: ['optTableNewPage', true],
     rmPost: ['optRmPost'], rmAdjust: ['optRmAdjust'], rmSph: ['optRmSph'], rmAuto: ['optRmAuto', true], rmChange: ['optRmChange'], rmPostAlways: ['optRmPostAlways', true], rmAuc: ['optRmAuc', true], rmIndividual: ['optRmIndividual', true],
     mwAdjust: ['optMwAdjust'], chiAdjust: ['optChiAdjust'], shadeSig: ['optShadeSig', true], commentMagnitude: ['optCommentMagnitude', true], figFrame: ['optFigFrame', true],
-    sigLabel: ['optSigLabel'], seriesStyle: ['optSeriesStyle'], lineWeight: ['optLineWeight'], errBars: ['optErrBars'], gridStyle: ['optGridStyle'], yTicks: ['optYTicks'],
+    sigLabel: ['optSigLabel'], seriesStyle: ['optSeriesStyle'], lineWeight: ['optLineWeight'], errBars: ['optErrBars'], errPos: ['optErrPos'], gridStyle: ['optGridStyle'], yTicks: ['optYTicks'],
     tableFontSize: ['optTableFontSize'], tableCapAlign: ['optTableCapAlign'], tableWidth: ['optTableWidth'], footExtra: ['optFootExtra'], rmLmm: ['optRmLmm', true], rmEachLayout: ['optRmEachLayout'], panelStyle: ['optPanelStyle'], axisSize: ['optAxisSize'], titleSize: ['optTitleSize'], valueSize: ['optValueSize'], boxMeanVal: ['optBoxMeanVal', true], figHeat: ['optFigHeat', true], figForestAll: ['optFigForestAll', true], figPanels: ['optFigPanels', true], figNormCurve: ['optFigNormCurve', true], figRefBand: ['optFigRefBand', true], figUnitLine: ['optFigUnitLine', true], figStackSort: ['optFigStackSort', true], figWatermark: ['optFigWatermark'], capAbove: ['optCapAbove', true], commentTpl: ['optCommentTpl', true], tplSig: ['optTplSig'], tplNs: ['optTplNs'], varyWording: ['optVaryWording', true], commentTone: ['optCommentTone'], trendWord: ['optTrendWord', true], nsCI: ['optNsCI', true], comMaxWords: ['optComMaxWords'], commentDir: ['optCommentDir'], resultsTable: ['optResultsTable', true], comLen: ['optComLen'], extremeGroup: ['optExtremeGroup'], normalCompare: ['optNormalCompare'], boldSigText: ['optBoldSigText', true], phraseDict: ['optPhraseDict'], keyFindings: ['optKeyFindings', true], absMaxWords: ['optAbsMaxWords'], effConv: ['optEffConv'], figRef: ['optFigRef', true], commentMerge: ['optCommentMerge'], catLayout: ['optCatLayout'], baselineNoP: ['optBaselineNoP', true], postLetters: ['optPostLetters', true], nCol: ['optNCol', true], missCol: ['optMissCol', true], effectShow: ['optEffectShow'], tableGroupOrder: ['optTableGroupOrder'], pColor: ['optPColor'], tableFont: ['optTableFont'], decAlign: ['optDecAlign', true], splitRows: ['optSplitRows'], catTotal: ['optCatTotal', true], confLevel: ['optConfLevel'], alternative: ['optAlternative'], npEffect: ['optNpEffect'], effSize: ['optEffSize'], padj: ['optPadj'], fdr: ['optFdr', true], cltRule: ['optCltRule', true], exactSmall: ['optExactSmall', true], ffh: ['optFfh', true], groupTrend: ['optGroupTrend', true], completeCase: ['optCompleteCase', true], rmTrend: ['optRmTrend', true], rmAncova: ['optRmAncova', true], rmSphReport: ['optRmSphReport', true], rmEachGroup: ['optRmEachGroup', true], rmEachPlace: ['optRmEachPlace'], rmLayout: ['optRmLayout'], rawData: ['optRawData', true], rawWhat: ['optRawWhat'], rawPlace: ['optRawPlace'], rawStats: ['optRawStats'], rawP: ['optRawP', true], rmProfile: ['optRmProfile', true], rmImpute: ['optRmImpute'], autoAbbr: ['optAutoAbbr', true], labelLang: ['optLabelLang'], pageSize: ['optPageSize'], pageMargin: ['optPageMargin'], lineSpacing: ['optLineSpacing'], pageNum: ['optPageNum'], pageW: ['optPageW'], pageH: ['optPageH'], marTop: ['optMarTop'], marBottom: ['optMarBottom'], marLeft: ['optMarLeft'], marRight: ['optMarRight'], gutter: ['optGutter'], pageMirror: ['optPageMirror', true], hdrDist: ['optHdrDist'], ftrDist: ['optFtrDist'], pageNumFmt: ['optPageNumFmt'], pageStart: ['optPageStart'], pageFirstHide: ['optPageFirstHide', true], footerText: ['optFooterText'], bodySize: ['optBodySize'], bodyAlign: ['optBodyAlign'], paraBefore: ['optParaBefore'], paraAfter: ['optParaAfter'], firstIndent: ['optFirstIndent'], indentScope: ['optIndentScope'],  listTF: ['optListTF', true], headerText: ['optHeaderText'], errColor: ['optErrColor'], tableHead: ['optTableHead'], tableBands: ['optTableBands', true], firstColLeft: ['optFirstColLeft', true], tablePad: ['optTablePad'], catFormat: ['optCatFormat']
   };
   const defaultOptions = () => ({ ...DEFAULT_OPTIONS, customColors: [...DEFAULT_OPTIONS.customColors] });
@@ -61,7 +61,7 @@
   const resOf = v => { const n = +v, dpi = n === 2 ? 600 : n >= 72 ? n : 300; return dpi * 6.3 / 1500; };
   const chartStyle = o => ({ unitLine: !!o.figUnitLine, stackSort: !!o.figStackSort, watermark: String(o.figWatermark || '').trim(), text: o.chartText, aspect: o.chartAspect, barFill: o.barFill, yAxis: o.yAxis, legend: o.legendPos, res: resOf(o.chartRes), grid: o.gridlines, arrows: o.axisArrows,
     legendSize: o.legendSize, legendTitle: o.legendTitle.trim(), legendFrame: o.legendFrame, barWidth: o.barWidth, boxMean: o.boxMean, font: o.chartFont, frame: o.figFrame,
-    sigLabel: o.sigLabel, panel: o.panelStyle === 'classic' ? '' : o.panelStyle, axisSize: o.axisSize, titleSize: o.titleSize, valueSize: o.valueSize, boxMeanVal: !!o.boxMeanVal, series: o.seriesStyle, lineWeight: o.lineWeight, errBars: o.errBars, errColor: o.errColor, gridStyle: o.gridStyle, ticks: o.yTicks, pLead: +o.pLead !== 0 });
+    sigLabel: o.sigLabel, panel: o.panelStyle === 'classic' ? '' : o.panelStyle, axisSize: o.axisSize, titleSize: o.titleSize, valueSize: o.valueSize, boxMeanVal: !!o.boxMeanVal, series: o.seriesStyle, lineWeight: o.lineWeight, errBars: o.errBars, errPos: o.errPos, errColor: o.errColor, gridStyle: o.gridStyle, ticks: o.yTicks, pLead: +o.pLead !== 0 });
 
   const state = { file: null, wb: null, sheet: null, data: null, cfg: null, result: null, step: 1, edits: {} };
 
@@ -566,7 +566,7 @@
 
 
   /* ---------- data grid: preview options, editing and rearranging the sheet ---------- */
-  state.grid = { page: 0, per: 10, q: '', onlyMissing: false, hlMissing: true, summary: false, edit: false, sort: null, density: 'normal', hidden: [], types: true, wrap: false, freeze: false, stripes: true, outliers: false };
+  state.grid = { page: 0, per: 10, q: '', onlyMissing: false, hlMissing: true, summary: false, edit: false, sort: null, density: 'normal', hidden: [], types: true, wrap: false, freeze: false, freezeRows: 0, stripes: true, outliers: false };
   const isMissing = v => v === null || v === undefined || String(v).trim() === '';
   const parseCell = t => { t = t.replace(/\u00a0/g, ' ').trim(); if (t === '') return null; const n = Number(t.replace(',', '.')); return isFinite(n) && /^[-+]?[\d.,]+(e[-+]?\d+)?$/i.test(t) ? n : t; };
   function renderGrid() {
@@ -619,6 +619,10 @@
       headers.map((h, ci) => { const ed = edited.get(rowKey(rows[i], i) + '|' + h); return `<td class="${cc(h, ci)}${g.hlMissing && isMissing(rows[i][h]) ? ' miss' : ''}${isOut(h, rows[i][h]) ? ' gout' : ''}${ed ? ' edited' : ''}" title="${ed ? esc(`Edited by ${ed.who} on ${ed.at}: ${ed.old ?? '(blank)'} → ${ed.now ?? '(blank)'}`) : esc(rows[i][h] ?? '')}"${g.edit ? ` contenteditable="true" data-cell="${i}" data-col="${esc(h)}"` : ''}>${esc(rows[i][h] ?? '')}</td>`; }).join('')}</tr>`).join('');
     $('#preview').innerHTML = `<thead><tr><th class="rn">#</th>${head}</tr></thead><tbody>${summary}${body || `<tr><td colspan="${headers.length + 1}" class="legend-note">No rows match.</td></tr>`}</tbody>`;
     const rn = tbl.querySelector('th.rn'); if (rn) tbl.style.setProperty('--rnw', rn.getBoundingClientRect().width + 'px');
+    // frozen rows: the header row (by default), none, or the header and the first 1–5 rows stay in view when scrolling down
+    const nR = g.freezeRows === undefined ? 0 : Math.max(-1, Math.min(5, +g.freezeRows || 0)); tbl.classList.toggle('nofreezehead', nR < 0);
+    if (nR > 0) { const hh = tbl.tHead ? tbl.tHead.getBoundingClientRect().height : 0, trs = [...tbl.tBodies[0].rows].slice(0, nR); let top = hh;
+      trs.forEach((tr, k) => { tr.classList.add('fzrow'); if (k === trs.length - 1) tr.classList.add('fzlast'); [...tr.cells].forEach(td => { td.style.top = top + 'px'; }); top += tr.getBoundingClientRect().height; }); }
     let left = rn ? rn.getBoundingClientRect().width : 40; for (let k = 0; k < nF; k++) { tbl.style.setProperty(`--fz${k}`, left + 'px'); const th = tbl.querySelector(`thead th.fz${k}`); left += th ? th.getBoundingClientRect().width : 0; }
     const notes = [Object.keys(g.cf).length ? `<span class="flt-chip chip warn">${Object.keys(g.cf).length} column filter${Object.keys(g.cf).length > 1 ? 's' : ''} <a href="#" data-cfclear="1">clear</a></span>` : '', g.rowsOnly ? `<span class="flt-chip chip warn">${esc(g.rowsOnly.label)} <a href="#" data-roclear="1">show all</a></span>` : ''].join(' ');
     $('#gridNotes').innerHTML = notes;
@@ -1007,6 +1011,7 @@
     else if (t.id === 'gridTypes') g.types = t.checked;
     else if (t.id === 'gridWrapText') g.wrap = t.checked;
     else if (t.id === 'gridFreeze') g.freeze = +t.value;
+    else if (t.id === 'gridFreezeRows') g.freezeRows = +t.value;
     else if (t.id === 'gridStripes') g.stripes = t.checked;
     else if (t.id === 'gridOut') g.outliers = t.checked;
     else if (t.dataset.gcol !== undefined) g.hidden = t.checked ? g.hidden.filter(h => h !== t.dataset.gcol) : [...g.hidden, t.dataset.gcol];
@@ -8229,6 +8234,45 @@ document.getElementById('out').textContent=L?(100/(1+Math.exp(-z))).toFixed(1)+'
   renderStepper();
   window.EasyStat = state; // for debugging
   // what the interface layer (ux.js) may use
+  // a second horizontal scrollbar above wide sheets (the data sheet, the Build preview): no need to scroll down to move sideways
+  function topScroll(wrap) {
+    let bar = wrap.previousElementSibling;
+    if (!bar || !bar.classList.contains('top-scroll')) {
+      bar = document.createElement('div'); bar.className = 'top-scroll'; bar.title = 'Scroll the sheet sideways'; bar.innerHTML = '<div></div>'; wrap.before(bar);
+      let lock = false; const sync = (a, b) => () => { if (lock) return; lock = true; b.scrollLeft = a.scrollLeft; requestAnimationFrame(() => { lock = false; }); };
+      bar.addEventListener('scroll', sync(bar, wrap)); wrap.addEventListener('scroll', sync(wrap, bar));
+      if (window.ResizeObserver) new ResizeObserver(() => topScroll(wrap)).observe(wrap);
+    }
+    bar.firstChild.style.width = wrap.scrollWidth + 'px'; bar.style.width = wrap.clientWidth + 'px';
+    bar.style.display = wrap.scrollWidth > wrap.clientWidth + 2 ? '' : 'none'; bar.scrollLeft = wrap.scrollLeft;
+  }
+  // a sheet without a scroll box of its own (every row shown, the page scrolls): the header row and the frozen rows follow the page
+  function followRows() {
+    const tbl = $('#preview'), wrap = tbl && tbl.parentElement; if (!wrap || !tbl.tHead) return;
+    const cells = [...tbl.tHead.querySelectorAll('th'), ...tbl.querySelectorAll('tr.fzrow td')];
+    const own = getComputedStyle(wrap).maxHeight !== 'none' || tbl.classList.contains('nofreezehead') && !tbl.querySelector('tr.fzrow');
+    let off = 0;
+    if (!own && tbl.offsetParent) {
+      const bar = wrap.previousElementSibling, top = topLine(); if (bar && bar.classList.contains('top-scroll')) bar.style.top = top + 'px';
+      const line = bar && bar.classList.contains('top-scroll') && bar.style.display !== 'none' ? Math.max(top, bar.getBoundingClientRect().bottom) : top;
+      const r = tbl.getBoundingClientRect(), last = cells[cells.length - 1], block = last ? last.getBoundingClientRect().bottom - (r.top + Math.max(0, tbl._fOff || 0)) : 0;
+      off = Math.max(0, Math.min(line - r.top, r.height - block - 4));
+    }
+    if (off === (tbl._fOff || 0)) return; tbl._fOff = off;
+    const head = tbl.classList.contains('nofreezehead') ? [] : [...tbl.tHead.querySelectorAll('th')];
+    [...head, ...tbl.querySelectorAll('tr.fzrow td')].forEach(c => { c.style.transform = off ? `translateY(${off}px)` : ''; });
+  }
+  // the bottom of what stays at the top of the window (menu bar, step bar…): frozen rows and the top scroll bar sit under it
+  let stuck = [], stuckAt = 0;
+  function topLine() {
+    if (Date.now() - stuckAt > 2000) { stuckAt = Date.now(); stuck = [...document.querySelectorAll('header, nav, .stepper, .ux-crumb, .mb-head, .u15-sbx, #varSelBar, [class*="bar"]')].filter(e => { const p = getComputedStyle(e).position; return (p === 'sticky' || p === 'fixed') && !e.closest('.tbl-wrap') && !e.classList.contains('top-scroll'); }); }
+    let y = 0; stuck.map(e => e.getBoundingClientRect()).sort((a, b) => a.top - b.top).forEach(r => { if (r.height && r.top <= y + 16 && r.top >= -2 && r.bottom < innerHeight / 2 && r.width > innerWidth / 3) y = Math.max(y, r.bottom); });
+    return Math.round(y);
+  }
+  window.addEventListener('scroll', () => requestAnimationFrame(followRows), { passive: true });
+  let tsQueued = false;
+  const tsAll = () => { tsQueued = false; const pv = $('#preview'); if (pv) { pv._fOff = -1; followRows(); } document.querySelectorAll('.tbl-wrap').forEach(w => { if (w.querySelector(':scope > table.dgrid, :scope > table.mb-prev')) topScroll(w); }); };
+  if (window.MutationObserver) new MutationObserver(() => { if (!tsQueued) { tsQueued = true; requestAnimationFrame(tsAll); } }).observe(document.documentElement, { childList: true, subtree: true });
   window.EasyUI = { advDefaults, loadFile, simResults, REPORT_STEP: 12, state, go, toast, busy, renderGrid, editSheet, activeGroups, readUiIntoCfg, defaultOptions, OPTION_FIELDS, renderReport, syncEdits, renderStepper, undoRedo, isActive,
     renderAdvanced, renderVariables, renderOptions, schedulePreview: () => schedulePreview(), chartStyle: o => chartStyle(o), chartPalette: o => chartPalette(o), renameColumn: (a, b) => renameColumn(a, b), projectObj, openAny, healthItems, abstractTable, reportBlob: () => reportBlob(), exportedFigures: () => exportedFigures(), resultsDeck: () => resultsDeck(), buildPptx: (f, t) => buildPptx(f, t), sharePack, glossary: () => GLOSSARY, exportModel: r => exportModel(r), wordOptions: () => wordOptions(), aRows: () => aRows(), aOuts: () => aOuts(), aEffect: (v, r, g) => aEffect(v, r, g), aVal: (v, r) => aVal(v, r), aLev: v => aLev(v), isBin: v => isBin(v), vLab: v => vLab(v), combos: () => (state.combos = state.combos || []), applySavedCfg: c => applySavedCfg(c), effOptions, report, flowWarnings, openProject, STEPS, esc, chartPalette, chartStyle, saveUrl, baseName, wordDiff, typing, accessCheck, logChange,
     addColumn, parseDate, isMissing, renderPrep, longSheet, runAnalysis, runKey, pdfFromJpegs, ADV_TYPES, DEFAULT_REPORT, FLOW_STYLE, renderFigureTable, renderConsortForm, explain: () => ADV_TYPES, showRows: (rows, label) => { state.grid.rowsOnly = { rows, label }; state.grid.page = 0; renderGrid(); } };

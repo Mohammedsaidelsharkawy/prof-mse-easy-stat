@@ -462,6 +462,9 @@ table.rt.xw td[contenteditable]:focus{outline:2px solid var(--purple);outline-of
 .colmenu img{width:100%;border:1px solid var(--line);border-radius:6px;background:#fff}
 .colmenu .vals{max-height:180px;overflow:auto;border:1px solid var(--line);border-radius:6px;padding:4px 6px;margin:6px 0}
 table.dgrid thead th{position:sticky;top:0;z-index:2}
+table.dgrid.nofreezehead thead th{position:static}table.dgrid.nofreezehead thead th.rn,table.dgrid.nofreezehead thead th.c1{position:sticky;top:auto}
+table.dgrid tr.fzrow td{position:sticky;z-index:1;background:var(--card)!important;box-shadow:inset 0 -1px 0 var(--line)}table.dgrid tr.fzrow td.rn,table.dgrid tr.fzrow td.c1{z-index:3}table.dgrid tr.fzrow.fzlast td{box-shadow:inset 0 -2px 0 var(--purple,#7B2FBE)}
+.top-scroll{overflow-x:auto;overflow-y:hidden;height:16px;margin-bottom:2px;position:sticky;top:var(--u15top,64px);z-index:6;background:var(--card)}.top-scroll>div{height:1px}
 table.dgrid th .cm{cursor:pointer;opacity:.6;margin-left:4px}table.dgrid th .cm:hover{opacity:1}
 table.dgrid th .rsz{position:absolute;right:0;top:0;bottom:0;width:6px;cursor:col-resize}
 table.dgrid th{position:sticky}
@@ -718,6 +721,7 @@ dialog#figDlg::backdrop{background:rgba(20,17,34,.45)}
             <label class="check" style="margin:0"><input type="checkbox" id="gridTypes" checked><span>Column types</span></label>
             <label class="check" style="margin:0"><input type="checkbox" id="gridWrapText"><span>Wrap long text</span></label>
             <label class="f" style="margin:0" title="These columns stay in view when you scroll sideways">Freeze</label><select id="gridFreeze" style="width:auto"><option value="0">No columns</option><option value="1">First column</option><option value="2">First 2 columns</option><option value="3">First 3 columns</option></select>
+            <select id="gridFreezeRows" style="width:auto" title="These rows stay in view when you scroll down"><option value="-1">No rows</option><option value="0" selected>Header row</option><option value="1">Header + first row</option><option value="2">Header + first 2 rows</option><option value="3">Header + first 3 rows</option><option value="5">Header + first 5 rows</option></select>
             <label class="check" style="margin:0"><input type="checkbox" id="gridStripes" checked><span>Striped rows</span></label>
             <label class="check" style="margin:0" title="Numeric values beyond 1.5 × IQR of their column"><input type="checkbox" id="gridOut"><span>Highlight outliers</span></label>
             <span class="spacer"></span>
@@ -1368,6 +1372,7 @@ dialog#figDlg::backdrop{background:rgba(20,17,34,.45)}
         <div><label class="f">Groups told apart by</label><select id="optSeriesStyle"><option value="colour" selected>Colour</option><option value="shapes">Colour, marker shapes and line patterns (greyscale print)</option></select></div>
         <div><label class="f">Line weight</label><select id="optLineWeight"><option value="thin">Thin</option><option value="normal" selected>Normal</option><option value="thick">Thick</option></select></div>
         <div><label class="f">Error bars</label><select id="optErrBars"><option value="both" selected>Both directions, with caps</option><option value="nocap">Both directions, no caps</option><option value="up">Upward only (from the mean)</option></select></div>
+        <div><label class="f" title="Line charts of two or more groups over time (repeated measures)">Error bars of groups over time</label><select id="optErrPos"><option value="side" selected>Side by side (points line up at each time)</option><option value="shift">Shift each group's points and bars</option></select></div>
         <div><label class="f">Error bar colour</label><select id="optErrColor"><option value="black" selected>Black</option><option value="group">Colour of the group</option></select></div>
         <div><label class="f">Gridline style</label><select id="optGridStyle"><option value="solid" selected>Solid, light</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option><option value="dark">Solid, darker</option></select></div>
         <div><label class="f">Axis ticks</label><select id="optYTicks"><option value="fewer">Fewer</option><option value="normal" selected>Normal</option><option value="more">More</option></select></div>

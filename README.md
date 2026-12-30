@@ -250,6 +250,11 @@ This writes `Prof_MSE_Easy_Stat.html` at the repository root.
 
 ## Newest additions
 
+- **Sheet and figure.**
+  - Data sheet: a new *Freeze rows* choice next to *Freeze columns*: the header row (default), no rows, or the header and the first 1, 2, 3 or 5 rows stay in view while scrolling. This also works when the sheet shows every row and the page scrolls.
+  - Data sheet and Build preview: a second horizontal scroll bar above the sheet, which stays under the top bars while scrolling.
+  - Line charts of two or more groups over time (repeated measures): the points line up at each time and the error bars stand side by side (new default). *Step 7 → Error bars of groups over time* can shift each group instead, as before.
+
 - **Report contents and exports from the account.** When signed in, new data files also take your (or your team's) choices for the report and its exports:
   - in the report: numbered subheadings, thesis chapter number, abbreviations as footnotes, method references and in-text citation style, CONSORT/STROBE checklist, line numbers, journal paper spacing, results text and figures, alternative text, report stamp;
   - appendices and exports: the master sheet (which columns, in the file or separate, Word or Excel), the codebook, the test plan and the forest plot of the outcomes.

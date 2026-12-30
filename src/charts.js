@@ -572,19 +572,21 @@ const Charts = (() => {
       }));
     } else if (spec.type === 'line') {
       // optional thin line for every patient (spaghetti plot), under the means
+      // groups over time: the points line up at each time and the error bars stand side by side (default), or each group is shifted
+      const sideErr = st.errPos !== 'shift' && ns >= 2 && !spec.noLine, eGap = Math.min(26, cw * 0.16 / Math.max(1, (ns - 1) / 1.5));
       if (spec.individual) spec.series.forEach((s, si) => {
-        const off = (si - (ns - 1) / 2) * Math.min(14, cw * 0.05);
+        const off = sideErr ? 0 : (si - (ns - 1) / 2) * Math.min(14, cw * 0.05);
         ctx.strokeStyle = pal[si % pal.length]; ctx.globalAlpha = 0.22; ctx.lineWidth = 2; ctx.setLineDash([]);
         (spec.individual[si] || []).forEach(p => { if (spec.dirColor) { const up = p[p.length - 1] > p[0]; ctx.strokeStyle = p[p.length - 1] === p[0] ? '#888' : up ? '#2E7D32' : '#C62828'; ctx.globalAlpha = 0.5; }
           ctx.beginPath(); p.forEach((v, ci) => { const x = xAt(ci) + off; ci ? ctx.lineTo(x, y(v)) : ctx.moveTo(x, y(v)); }); ctx.stroke(); });
         ctx.globalAlpha = 1;
       });
       spec.series.forEach((s, si) => {
-        const color = pal[si % pal.length], off = (si - (ns - 1) / 2) * Math.min(14, cw * 0.05);
+        const color = pal[si % pal.length], off = sideErr ? 0 : (si - (ns - 1) / 2) * Math.min(14, cw * 0.05), eOff = sideErr ? (si - (ns - 1) / 2) * eGap : 0;
         const xs = s.values.map((_, ci) => xAt(ci) + off);
         s.values.forEach((v, ci) => { if (v == null || !isFinite(v)) return;
-          if (s.err && s.err[ci] != null) errBar(xs[ci], v - s.err[ci], v + s.err[ci], 9, v, color);
-          else if (s.lo && s.hi) errBar(xs[ci], s.lo[ci], s.hi[ci], 9, v, color);
+          if (s.err && s.err[ci] != null) errBar(xs[ci] + eOff, v - s.err[ci], v + s.err[ci], 9, v, color);
+          else if (s.lo && s.hi) errBar(xs[ci] + eOff, s.lo[ci], s.hi[ci], 9, v, color);
         });
         // error plot (noLine): means and their error bars only, coloured by group when the categories are the groups
         if (!spec.noLine) {
