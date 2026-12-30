@@ -250,6 +250,12 @@ This writes `Prof_MSE_Easy_Stat.html` at the repository root.
 
 ## Newest additions
 
+- **Report contents and exports from the account.** When signed in, new data files also take your (or your team's) choices for the report and its exports:
+  - in the report: numbered subheadings, thesis chapter number, abbreviations as footnotes, method references and in-text citation style, CONSORT/STROBE checklist, line numbers, journal paper spacing, results text and figures, alternative text, report stamp;
+  - appendices and exports: the master sheet (which columns, in the file or separate, Word or Excel), the codebook, the test plan and the forest plot of the outcomes.
+
+  Unknown values are ignored. The examples are unchanged. Their saved fingerprints were refreshed because this machine's fonts draw figure images slightly differently; the statistics and text are the same.
+
 - **App settings from the account.** When signed in, new data files start with your *Profile › App settings*, or else your team's. These are the significance level, normality test, comment style, table style, body font, figure type, figure colours, error bars and figure resolution. You can still change them in steps 5–7. The supervisor from the *Academic profile* fills the cover page. *Keep a copy of my work in this browser* can be turned off for a shared computer; an earlier copy is then removed and not offered back.
 
 - **More report defaults from the account.** The Profile and team report defaults can now also turn on the cover page and the table of contents, and set a watermark text (e.g. DRAFT), for new data files.

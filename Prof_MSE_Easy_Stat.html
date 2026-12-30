@@ -35460,6 +35460,15 @@ if (typeof module !== 'undefined') module.exports = Sav;
     const app = d.app && typeof d.app === 'object' ? d.app : {};
     Object.keys(ALLOWED).forEach(k => { const v = app[k]; if (v === undefined || v === null || v === '' || !ALLOWED[k].includes(String(v))) return; o[k] = k === 'alpha' || k === 'chartRes' ? +v : String(v); });
     if (app.palette && typeof Charts !== 'undefined' && Charts.PALETTE_NAMES && Charts.PALETTE_NAMES[app.palette]) o.palette = app.palette;
+    // Profile / team → Report contents and exports: tri-state ticks ('1'/'0'), choices ('none' = the app's empty choice), the thesis chapter
+    const RX = { headNum: 1, lineNumbers: 1, abbrFoot: 1, refs: 1, altText: 1, stamp: 1, forestAll: 1, appCodebook: 1, appPlan: 1,
+      citeText: ['none', 'vancouver', 'apa'], checklist: ['none', 'consort', 'strobe'], appSheet: ['none', 'analysed', 'all'], appSheetOut: ['in', 'separate', 'both'],
+      appSheetFmt: ['docx', 'xlsx'], paperSpacing: ['2', '1.5', '1.15', '1', 'page'], maxFigs: ['0', '3', '99'], paperText: ['table', 'narrative'] };
+    const x = d.x && typeof d.x === 'object' ? d.x : {};
+    Object.keys(RX).forEach(k => { const v = x[k] === undefined || x[k] === null ? '' : String(x[k]); if (v === '') return;
+      if (RX[k] === 1) { if (v === '1' || v === '0') rp[k] = v === '1'; return; }
+      if (!RX[k].includes(v)) return; rp[k] = v === 'none' ? '' : k === 'maxFigs' ? +v : v; });
+    if (typeof x.chapter === 'string' && /^[0-9A-Za-z]{1,5}$/.test(x.chapter.trim())) rp.chapter = x.chapter.trim();
     // Profile → Academic profile → supervisor on the cover page
     if (typeof d.coverSupervisor === 'string' && !rp.coverSupervisor) rp.coverSupervisor = d.coverSupervisor.slice(0, 200);
     // Profile → Academic profile: the cover page (candidate, department) when it is still empty
