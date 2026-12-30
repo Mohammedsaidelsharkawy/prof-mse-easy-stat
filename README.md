@@ -250,6 +250,13 @@ This writes `Prof_MSE_Easy_Stat.html` at the repository root.
 
 ## Newest additions
 
+- **Easier to use (UI/UX round).** Nothing here changes an analysis or a default report.
+  - Header: the recent-changes clock and the Filter / Split badges sit in the 🧰 Tools menu (a dot shows when a filter or split is on); Ctrl K opens 🔍 Find; a coloured dot beside the save status; 🌐 EN / ع / both for the report labels; a "Continue where you left off" card; the tour offer is smaller, in a corner; the sheet layout (density, rows a page, frozen rows and columns, stripes, types, wrapping) is remembered; dark theme for the sheet and dialogs.
+  - Data sheet and steps: right-click a cell to sort, show only or hide a value, copy, fill down or empty it; 🔁 Find & replace (whole cells or parts, one column or all, undoable); a thin step bar after scrolling; a badge on step 12 with the number of tables changed by the last analysis; a page thumbnail with size, margins and text size in step 11.
+  - Report: ☰ Outline beside the report; 🖱 Tools on hover; 📝 notes beside tables (never in the Word file); 🟨 Changes marks numbers that changed since the report before; ★ Significant results lists every P at or under the level, with its sentence; 📖 Reading mode; a ▾ download menu beside ⬇ Word.
+  - 🧱 Build: drag a library variable onto the list or the preview; section colours down the preview columns; a red dot on columns with a problem; ▦ card view of the variables; ⧉ Same settings for… copies range, unit and categories to other variables; 🖼 template gallery; fewer fields in the editor with ▾ More settings; one ⬇ Download menu.
+  - 🎲 Generate: the first patients and the spread of a number after each draw; a comparison with the draw before; Clean / Realistic / Messy missing values; a slider for the split between two groups; the earlier seeds, to draw them again; a summary when the data go to Analyse.
+
 - **Analysis and tests from the account.** When signed in, new data files also take your (or your team's) choices for 55 analysis options:
   - tests: Welch, Fisher and Fisher-Freeman-Halton, exact Mann-Whitney, the n ≥ 30 rule, permutation tests, Dunn, categorical post hoc, adjustments, FDR, the hypothesis, complete cases, assumption table, P for trend;
   - effects and P values: effect estimates, effect sizes and their labels, CIs and their level, NNT, E-values, Bayesian estimates, power, P value digits, leading zero and wording;
