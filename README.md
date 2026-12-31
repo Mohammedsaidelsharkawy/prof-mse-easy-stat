@@ -250,6 +250,13 @@ This writes `Prof_MSE_Easy_Stat.html` at the repository root.
 
 ## Newest additions
 
+- **Risk-adjusted CUSUM learning curve** (in the CUSUM analysis of step 8). Give each case an expected outcome in one of two ways: a predicted-risk column (for example POSSUM %, as a percentage or 0–1), or tick risk factors so a model is fitted on the cases (logistic regression for yes/no, linear for a number).
+  - The curve then adds up (observed − expected), so a run of high-risk cases is not mistaken for poor results.
+  - The learning and mastery phases are compared after allowing for case risk: logistic regression with the logit of the expected risk (Firth's method when one phase has no events), or the observed − expected values for a number.
+  - Yes/no outcomes also get the Steiner risk-adjusted CUSUM: log-likelihood-ratio charts for worse than expected (odds ratio 2) and better than expected (0.5), with decision limit h = 4.5 by default. Both values can be changed. The report gives the case of the first signal.
+  - The footnote warns when the risk factors were fitted on the same cases.
+  - The cholecystectomy example now has a Predicted_risk_pct column and a risk-adjusted complication curve. Its surgeons take on more acute cases as they gain experience.
+
 - **New example: Learning curve — laparoscopic cholecystectomy (CUSUM).** The first 80 cases of two newly trained surgeons, in date order (simulated data). It opens with three CUSUM analyses ready: operative time with one curve per surgeon, operative time for all cases, and complications with a Bernoulli CUSUM (acceptable 8%, unacceptable 20%).
 
 - **CUSUM learning curve** (step 8 → Learning curves & quality). The outcome of each case can be a number (operative time) or a yes/no failure (a complication). Cases are ordered by case number, by date, or by their order in the sheet, and an optional operator column draws one curve each.
