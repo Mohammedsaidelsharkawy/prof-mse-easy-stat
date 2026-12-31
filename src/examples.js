@@ -407,6 +407,32 @@ const Examples = (() => {
             Albumin_g_dL: r1(R.n(f ? 3.8 : 4.2, 0.35)), Elastography_kPa: r1(Math.exp(R.n(Math.log(f ? 10.5 : 5.6), 0.3))), FIB4: Math.round(age * ast / (plt * Math.sqrt(alt)) * 100) / 100, APRI: Math.round((ast / 40) / plt * 100 * 100) / 100 }); }
         return out;
       }
+    },
+    {
+      id: 'lap-chole-learning-curve', name: 'Learning curve — laparoscopic cholecystectomy (CUSUM)', noGroups: true,
+      description: 'The first 80 laparoscopic cholecystectomies of two newly trained surgeons, in date order: operative time, conversion, complications and hospital stay. Good for CUSUM learning curves, the turning point that ends the learning phase, one curve per surgeon and a Bernoulli CUSUM against an acceptable complication rate.',
+      title: 'Learning curve of laparoscopic cholecystectomy for two newly trained surgeons: a cumulative sum (CUSUM) analysis',
+      options: { figNotes: true },
+      levels: { ASA_class: ['I', 'II', 'III'] },
+      advanced: [{ type: 'cusum', outcome: 'Operative_time_min', second: 'Case_no', by: 'Surgeon' },
+        { type: 'cusum', outcome: 'Operative_time_min', second: 'Case_no' },
+        { type: 'cusum', outcome: 'Complication', positive: 'Yes', second: 'Case_no', p0: '8', p1: '20' }],
+      rows() {
+        const R = rng(1212), out = [], seen = { A: 0, B: 0 };
+        let day = Date.UTC(2025, 0, 5);
+        for (let i = 0; i < 80; i++) {
+          const s = R.u() < 0.55 ? 'A' : 'B', k = ++seen[s], early = Math.exp(-k / (s === 'A' ? 11 : 9));
+          const acute = R.yes(0.25), bmi = r1(clamp(R.n(29, 4.5), 19, 44)), asa = R.pick(['I', 'II', 'III'], [45, 42, 13]);
+          const t = Math.round(clamp(72 + 55 * early + (acute === 'Yes' ? 14 : 0) + 0.8 * (bmi - 29) + R.n(0, 10), 35, 190));
+          const conv = R.yes(0.015 + 0.13 * early + (acute === 'Yes' ? 0.04 : 0)), comp = R.yes(0.03 + 0.4 * Math.exp(-k / 8));
+          day += 86400000 * R.int(1, 6);
+          out.push({ Case_no: i + 1, Op_date: new Date(day).toISOString().slice(0, 10), Surgeon: 'Surgeon ' + s, Age_years: Math.round(clamp(R.n(46, 13), 18, 82)),
+            Sex: R.pick(['Female', 'Male'], [68, 32]), BMI_kg_m2: bmi, ASA_class: asa, Acute_cholecystitis: acute, Operative_time_min: t,
+            Blood_loss_mL: Math.round(clamp(Math.exp(R.n(Math.log(30 + 60 * early + (acute === 'Yes' ? 20 : 0)), 0.45)), 5, 600)), Conversion_to_open: conv,
+            Complication: comp, Hospital_stay_days: Math.max(1, Math.round(R.n(1.4 + 2.5 * (conv === 'Yes') + 1.8 * (comp === 'Yes') + 0.8 * early, 0.6))) });
+        }
+        return out;
+      }
     }
   ];
 

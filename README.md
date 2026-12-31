@@ -250,6 +250,8 @@ This writes `Prof_MSE_Easy_Stat.html` at the repository root.
 
 ## Newest additions
 
+- **New example: Learning curve — laparoscopic cholecystectomy (CUSUM).** The first 80 cases of two newly trained surgeons, in date order (simulated data). It opens with three CUSUM analyses ready: operative time with one curve per surgeon, operative time for all cases, and complications with a Bernoulli CUSUM (acceptable 8%, unacceptable 20%).
+
 - **CUSUM learning curve** (step 8 → Learning curves & quality). The outcome of each case can be a number (operative time) or a yes/no failure (a complication). Cases are ordered by case number, by date, or by their order in the sheet, and an optional operator column draws one curve each.
   - The curve is the running sum of (value − mean). Its peak, the turning point, ends the learning phase. The cases before and after it are compared: Welch's t-test or Mann–Whitney for a number, chi-square or Fisher's exact test for yes/no.
   - With an acceptable (and an unacceptable) failure rate, a Bernoulli CUSUM (Bolsin & Colson; α = β = 0.10) adds decision limits. It reports the case at which the acceptable rate was reached and any signal of the unacceptable rate.
