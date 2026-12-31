@@ -26,7 +26,7 @@
   .u40-ctx .h{padding:4px 10px;color:var(--muted);font-size:11.5px;border-bottom:1px solid var(--line);margin-bottom:2px}
   #u40Toc{position:fixed;left:8px;top:calc(var(--u15top,72px) + 12px);bottom:16px;width:210px;overflow:auto;z-index:11;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px;font-size:12.5px;box-shadow:0 4px 16px rgba(0,0,0,.08)}
   #u40Toc a{display:block;padding:3px 6px;border-radius:6px;color:inherit;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#u40Toc a:hover{background:var(--soft)}#u40Toc a.on{background:var(--lav);font-weight:700}
-  #u40Toc a.t{padding-left:16px;color:var(--muted)}#u40Toc .h{display:flex;align-items:center;gap:6px;font-weight:700;margin:0 0 4px}#u40Toc .h button{margin-left:auto}
+  #u40Toc a.t{padding-left:16px;color:var(--muted)}#u40Toc .u40-mv{display:flex;align-items:center;border-radius:6px}#u40Toc .u40-mv a{flex:1;min-width:0}#u40Toc .u40-mv button{background:none;border:0;cursor:pointer;color:var(--muted);padding:0 3px;opacity:0;font-size:12px}#u40Toc .u40-mv:hover button{opacity:1}#u40Toc .u40-mv:hover{background:var(--soft)}#u40Toc .u40-mv.drop{box-shadow:inset 0 2px 0 #7B2FBE}#u40Toc .h{display:flex;align-items:center;gap:6px;font-weight:700;margin:0 0 4px}#u40Toc .h button{margin-left:auto}
   body:not(.u40-tocon) #u40Toc{display:none!important}body.u40-tocon main{margin-left:226px}body.u40-tocon #stepper.u40-thin{z-index:12}
   body.u40-hover #report .report-sec [data-copytbl],body.u40-hover #report .report-sec [data-wordtbl],body.u40-hover #report .report-sec .re-btn,body.u40-hover #report .report-sec [data-copycom],body.u40-hover #report .report-sec [data-explain],body.u40-hover #report .report-sec [data-sents]{opacity:0;transition:opacity .15s}
   body.u40-hover #report .report-sec:hover [data-copytbl],body.u40-hover #report .report-sec:hover [data-wordtbl],body.u40-hover #report .report-sec:hover .re-btn,body.u40-hover #report .report-sec:hover [data-copycom],body.u40-hover #report .report-sec:hover [data-explain],body.u40-hover #report .report-sec:hover [data-sents]{opacity:1}
@@ -187,13 +187,27 @@
     if (!t) { t = document.createElement('nav'); t.id = 'u40Toc'; t.setAttribute('aria-label', 'Report outline'); document.body.appendChild(t); } t.style.display = '';
     const items = []; rep.querySelectorAll(':scope > .report-sec').forEach((sec, i) => { const h = sec.querySelector('h3'), cap = sec.querySelector('.cap'), inp = cap && cap.querySelector('input.fcap');
       const label = h ? h.textContent.trim() : cap ? (cap.firstChild ? cap.firstChild.textContent.trim() : '') + ' ' + (inp ? inp.value : cap.textContent.trim()) : ''; if (!label.trim()) return; sec.dataset.u40 = i;
-      items.push(`<a href="#" data-u40go="${i}" class="${h ? '' : 't'}" title="${esc(label)}">${esc(label.replace(/\s+/g, ' ').slice(0, 60))}</a>`); });
-    const html = `<div class="h">☰ Outline <button class="btn ghost small" type="button" data-u40x="1" title="Close">✕</button></div>${items.join('')}`; if (t._h !== html) { t._h = html; t.innerHTML = html; }
+      const si = secIdx(sec);
+      items.push(si === null ? `<a href="#" data-u40go="${i}" class="${h ? '' : 't'}" title="${esc(label)}">${esc(label.replace(/\s+/g, ' ').slice(0, 60))}</a>`
+        : `<div class="u40-mv" draggable="true" data-u40si="${si}"><a href="#" data-u40go="${i}" class="t" title="${esc(label)} — drag to move it">${esc(label.replace(/\s+/g, ' ').slice(0, 60))}</a><button type="button" data-u40mv="${si}|-1" title="Move up">↑</button><button type="button" data-u40mv="${si}|1" title="Move down">↓</button></div>`); });
+    const ord = S().cfg && S().cfg.org && S().cfg.org.secOrder;
+    const html = `<div class="h">☰ Outline <button class="btn ghost small" type="button" data-u40x="1" title="Close">✕</button></div><div class="legend-note" style="margin:0 0 4px">Drag a table or use ↑ ↓ to change the order: the report, the Word file and the numbers follow.${ord && ord.length ? ' <a href="#" data-u40reset="1">↺ Analysis order</a>' : ''}</div>${items.join('')}`; if (t._h !== html) { t._h = html; t.innerHTML = html; }
     const mid = innerHeight * 0.3; let cur = null; rep.querySelectorAll(':scope > .report-sec[data-u40]').forEach(s => { if (s.getBoundingClientRect().top < mid) cur = s.dataset.u40; });
     t.querySelectorAll('a').forEach(a => a.classList.toggle('on', a.dataset.u40go === cur)); }
   document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('[data-u40go]'); if (a) { e.preventDefault(); const s = document.querySelector(`#report .report-sec[data-u40="${a.dataset.u40go}"]`); if (s) s.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     if (e.target.closest && e.target.closest('[data-u40x]')) { document.body.classList.remove('u40-tocon'); ls.set('toc', false); } });
   window.addEventListener('scroll', () => { if ($('#u40Toc')) toc(); }, { passive: true });
+  // the order of the report: the index of a report block in the result
+  function secIdx(sec) { const b = sec.querySelector('[data-locksec],[data-copytbl],[data-reopen],[data-comment]'); if (b) { const d = b.dataset, v = d.locksec ?? d.copytbl ?? d.reopen ?? d.comment; if (v !== undefined && /^\d+$/.test(v)) return +v; }
+    const f = sec.querySelector('[data-fnote],[data-fcap]'); if (f) { const v = (f.dataset.fnote || f.dataset.fcap || '').split(':')[0]; if (/^\d+$/.test(v)) return +v; } return null; }
+  function moveSec(from, to) { const r = S().result; if (!r || from === to || to < 0 || to >= r.sections.length) return; U().syncEdits();
+    const [x] = r.sections.splice(from, 1); r.sections.splice(to, 0, x); const cfg = S().cfg; cfg.org = cfg.org || {}; cfg.org.secOrder = r.sections.map(U().secKeyOf);
+    U().renderReport(); toc(); toast('Moved — the table and figure numbers follow the new order'); }
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-u40mv]'); if (b) { e.preventDefault(); const [i, d] = b.dataset.u40mv.split('|').map(Number); moveSec(i, i + d); return; }
+    if (e.target.closest && e.target.closest('[data-u40reset]')) { e.preventDefault(); delete S().cfg.org.secOrder; U().runAnalysis(); toast('Back to the order of the analysis'); } });
+  document.addEventListener('dragstart', e => { const m = e.target.closest && e.target.closest('[data-u40si]'); if (m) { e.dataTransfer.setData('text/u40sec', m.dataset.u40si); e.dataTransfer.effectAllowed = 'move'; } });
+  document.addEventListener('dragover', e => { const m = e.target.closest && e.target.closest('[data-u40si]'); if (m && [...e.dataTransfer.types].includes('text/u40sec')) { e.preventDefault(); $$('.u40-mv.drop').forEach(x => x.classList.remove('drop')); m.classList.add('drop'); } });
+  document.addEventListener('drop', e => { const m = e.target.closest && e.target.closest('[data-u40si]'); const v = e.dataTransfer.getData('text/u40sec'); $$('.u40-mv.drop').forEach(x => x.classList.remove('drop')); if (!m || v === '') return; e.preventDefault(); moveSec(+v, +m.dataset.u40si); });
   // what changed: numbers of the tables compared with the report before
   let showChg = false, prevCells = null, curCells = null, cellRes = null;
   function markChanges() { const r = S().result; if (!r) return;

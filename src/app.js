@@ -2133,8 +2133,22 @@
 
   // the report defaults of the signed-in account (Profile › Default report settings; a team's style when the account is in a team):
   // a new data file starts with them; the examples and saved projects keep their own
-  function applyAccountDefaults(cfg) {
-    const d = window.EasyCloud && window.EasyCloud.reportDefaults; if (!d || typeof d !== 'object') return;
+  // Team → 🔒 settings the team requires: kept on every analysis, their fields read-only (d.locks: 'app.alpha', 'report.format', 'x.headNum', 'fg.figures', 'an.welch' …)
+  function teamLocks() { const d = window.EasyCloud && window.EasyCloud.reportDefaults; return d && Array.isArray(d.locks) ? d.locks.filter(k => typeof k === 'string' && /^(report|app|x|fg|an)\.\w+$/.test(k)) : []; }
+  function enforceTeamLocks(cfg) { const L = teamLocks(); if (!L.length || !cfg) return; const d = window.EasyCloud.reportDefaults, sub = { app: {}, x: {}, fg: {}, an: {} };
+    L.forEach(k => { const [g, key] = k.split('.'); if (g === 'report') { if (d[key] !== undefined) sub[key] = d[key]; } else if (d[g] && d[g][key] !== undefined) sub[g][key] = d[g][key]; });
+    applyAccountDefaults(cfg, sub); }
+  function markTeamLocks() { const L = teamLocks(); document.querySelectorAll('[data-teamlock]').forEach(el => { el.disabled = false; el.removeAttribute('data-teamlock'); });
+    const box = document.getElementById('teamLockNote'); if (!L.length) { if (box) box.remove(); return; }
+    const names = []; L.forEach(k => { const key = k.split('.')[1], f = OPTION_FIELDS[key], el = f && document.getElementById(f[0]);
+      if (el) { el.disabled = true; el.dataset.teamlock = '1'; el.title = '🔒 Set by your team'; const lab = document.querySelector(`label[for="${el.id}"]`) || (el.previousElementSibling && el.previousElementSibling.tagName === 'LABEL' ? el.previousElementSibling : el.closest('label')); names.push(lab ? lab.textContent.replace(/[☆★]/g, '').trim().replace(/\s+/g, ' ').slice(0, 40) : key); }
+      else if (k === 'report.format') { document.querySelectorAll('#fmtBar [data-format]').forEach(b => { b.disabled = true; b.dataset.teamlock = '1'; b.title = '🔒 The report type is set by your team'; }); names.push('Report type'); }
+      else names.push(key); });
+    const host = document.getElementById('p11'); if (!host) return;
+    const html = `🔒 <b>${L.length} setting${L.length > 1 ? 's are' : ' is'} set by your team</b> and can't be changed here: ${esc(names.join(', '))}. Ask your team lead to change ${L.length > 1 ? 'them' : 'it'}.`;
+    let n = box; if (!n) { n = document.createElement('div'); n.id = 'teamLockNote'; n.className = 'legend-note'; n.style.cssText = 'background:#f5f0ff;border:1px solid #d9c8f5;border-radius:8px;padding:6px 10px;margin:6px 0'; host.prepend(n); } if (n.innerHTML !== html) n.innerHTML = html; }
+  function applyAccountDefaults(cfg, only) {
+    const d = only || (window.EasyCloud && window.EasyCloud.reportDefaults); if (!d || typeof d !== 'object') return;
     const rp = cfg.report = { ...DEFAULT_REPORT, ...(cfg.report || {}) }, o = cfg.options || (cfg.options = {});
     if (['thesis', 'paper', 'custom'].includes(d.format)) rp.format = d.format;
     if (['a4', 'b5'].includes(d.thesisPage)) rp.thesisPage = d.thesisPage;
@@ -2751,10 +2765,11 @@
     const gNames = state.data && !state.cfg.noGroups ? activeGroups().map(g => state.cfg.groupLabels[g] || g) : [];
     $('#customColors').innerHTML = o.customColors.map((col, i) => `<label class="cc"><input type="color" data-ccol="${i}" value="${esc(col)}" title="${esc(gNames[i] || `Colour ${i + 1}`)}"><span>${esc(gNames[i] || `Colour ${i + 1}`)}</span></label>`).join('');
     $('#customBox').style.display = o.palette === 'custom' ? '' : 'none';
+    markTeamLocks();
   }
 
   /* ---------- timepoints: time order and readable names ---------- */
-  const UNIT_H = { min: 1 / 60, mins: 1 / 60, h: 1, hr: 1, hrs: 1, hour: 1, hours: 1, d: 24, day: 24, days: 24, w: 168, wk: 168, wks: 168, week: 168, weeks: 168, m: 730, mo: 730, mon: 730, month: 730, months: 730, y: 8760, yr: 8760, yrs: 8760, year: 8760, years: 8760 };
+  const UNIT_H = { min: 1 / 60, mins: 1 / 60, h: 1, hr: 1, hrs: 1, hour: 1, hours: 1, d: 24, day: 24, days: 24, w: 168, wk: 168, wks: 168, week: 168, weeks: 168, m: 730, mo: 730, mon: 730, month: 730, months: 730, y: 8760, yr: 8760, yrs: 8760, year: 8760, years: 8760};
   function tpRank(t) {
     const s = String(t).toLowerCase().replace(/\s+/g, '');
     if (/^(baseline|base|bl|pre|preop|before|screening|t0|v0|day0|d0)$/.test(s)) return -1;
@@ -6518,6 +6533,7 @@ document.querySelectorAll('img').forEach(function(im){im.style.cursor='zoom-in';
   const runKey = () => state.cfg && state.data ? JSON.stringify([state.cfg, state.data.headers, state.data.rows]) : '';
   function runAnalysis() {
     try { state.prevSnap = state.result && state.data ? resultsSnapshot() : null; } catch (e) { state.prevSnap = null; } // kept to show what this run changes
+    if (teamLocks().length) { enforceTeamLocks(state.cfg); try { renderOptions(); } catch (e) { /* options not shown yet */ } }
     syncGroupFigs();
     busy(true); stage('Getting the data ready');
     renderFormatBar();
@@ -6632,6 +6648,7 @@ document.querySelectorAll('img').forEach(function(im){im.style.cursor='zoom-in';
         state.result = res; state.runKey = runKey();
         if (state.pendingEdits) { applyEdits(res, state.pendingEdits); state.pendingEdits = null; }
         if (cfg.options.resultsTable && window.EasyR19) try { EasyR19.summaryTable(res, cfg); } catch (e) { console.error(e); } // W1: every outcome in one table
+        applySecOrder(res); // the order chosen in ☰ Outline (none: the order of the analysis)
         stage('Drawing the report');
         renderReport();
         if (window.EasyAfterRun) try { EasyAfterRun(res, before); } catch (e) { console.error(e); }
@@ -6657,6 +6674,12 @@ document.querySelectorAll('img').forEach(function(im){im.style.cursor='zoom-in';
   const tbNameOfSec = s0 => { const t = String((s0 && (s0.key || s0.title)) || ''), names = [...new Set(state.cfg.variables.filter(v => v.include && v.kind !== 'repeated').map(v => v.table || ''))]; const hit = names.find(n => tbTitleRe(n).test(t)) ?? names.find(n => { const m = (state.cfg.tableMeta || {})[n]; return m && m.title && t.startsWith(m.title.trim().replace(/\.$/, '')); }); return hit === undefined ? null : hit; };
   const lockOf = s0 => !!(state.cfg && state.cfg.lockedSecs && state.cfg.lockedSecs[s0.key || s0.title]);
   const secCells = s0 => (s0.rows || []).map(r0 => r0.map(cellTxt).join('|')).join('\n');
+  // the report in the order the user chose (cfg.org.secOrder: section keys); sections not in the list keep their place after the one before them
+  const secKeyOf = s0 => s0.key || s0.title;
+  function applySecOrder(res) { const ord = state.cfg && state.cfg.org && state.cfg.org.secOrder; if (!Array.isArray(ord) || !ord.length || !res || !res.sections) return;
+    const at = new Map(ord.map((k, i) => [k, i])); let last = -1;
+    const rank = res.sections.map((s0, i) => { const r = at.has(secKeyOf(s0)) ? at.get(secKeyOf(s0)) : last + 0.001 * (i + 1) / (res.sections.length + 1); last = Math.floor(r) === r ? r : last; return [r, i, s0]; });
+    rank.sort((a, b) => a[0] - b[0] || a[1] - b[1]); res.sections = rank.map(x => x[2]); }
   function applyLocks(res) { const L = state.cfg.lockedSecs || {}; res.sections.forEach(s0 => { const l = L[s0.key || s0.title]; if (!l) return; s0.comment = l.comment; const now = secCells(s0); s0.lockWarn = now !== l.cells ? `The numbers of this table changed since it was locked (${l.at}); its comment was kept — check it.` : ''; }); }
   const testsIn = s0 => { const G = window.EasyToolsGuide || [], M = s0.meta || {}, used = [...(Array.isArray(M.res) ? M.res.map(x => x && (x.num || x.cat) && (x.num || x.cat).test) : []), ...(Array.isArray(M.results) ? M.results.map(x => x && x.test) : [])].filter(Boolean).map(String),
       txt = `${used.join(' ')} ${s0.footnote || ''} ${s0.comment || ''}`.toLowerCase(), keys = [[/mann|wilcoxon rank/, 'mann-whitney'], [/kruskal/, 'kruskal'], [/chi/, 'chi-square'], [/fisher/, 'fisher'], [/anova/, 'anova'], [/t-test|student|welch|\bt\b/, 't-test'], [/wilcoxon signed|signed-rank/, 'wilcoxon'], [/friedman/, 'friedman'], [/mcnemar/, 'mcnemar'], [/log-rank|logrank/, 'log-rank'], [/cox/, 'cox'], [/pearson/, 'pearson'], [/spearman/, 'spearman']].filter(([re]) => re.test(txt)).map(([, k]) => k);
@@ -8283,7 +8306,7 @@ document.getElementById('out').textContent=L?(100/(1+Math.exp(-z))).toFixed(1)+'
   const tsAll = () => { tsQueued = false; const pv = $('#preview'); if (pv) { pv._fOff = -1; followRows(); } document.querySelectorAll('.tbl-wrap').forEach(w => { if (w.querySelector(':scope > table.dgrid, :scope > table.mb-prev')) topScroll(w); }); };
   if (window.MutationObserver) new MutationObserver(() => { if (!tsQueued) { tsQueued = true; requestAnimationFrame(tsAll); } }).observe(document.documentElement, { childList: true, subtree: true });
   window.EasyUI = { advDefaults, loadFile, simResults, REPORT_STEP: 12, state, go, toast, busy, renderGrid, editSheet, activeGroups, readUiIntoCfg, defaultOptions, OPTION_FIELDS, renderReport, syncEdits, renderStepper, undoRedo, isActive,
-    renderAdvanced, renderVariables, renderOptions, schedulePreview: () => schedulePreview(), chartStyle: o => chartStyle(o), chartPalette: o => chartPalette(o), renameColumn: (a, b) => renameColumn(a, b), projectObj, openAny, healthItems, abstractTable, reportBlob: () => reportBlob(), exportedFigures: () => exportedFigures(), resultsDeck: () => resultsDeck(), buildPptx: (f, t) => buildPptx(f, t), sharePack, glossary: () => GLOSSARY, exportModel: r => exportModel(r), wordOptions: () => wordOptions(), aRows: () => aRows(), aOuts: () => aOuts(), aEffect: (v, r, g) => aEffect(v, r, g), aVal: (v, r) => aVal(v, r), aLev: v => aLev(v), isBin: v => isBin(v), vLab: v => vLab(v), combos: () => (state.combos = state.combos || []), applySavedCfg: c => applySavedCfg(c), effOptions, report, flowWarnings, openProject, STEPS, esc, chartPalette, chartStyle, saveUrl, baseName, wordDiff, typing, accessCheck, logChange,
+    applySecOrder, secKeyOf, renderAdvanced, renderVariables, renderOptions, schedulePreview: () => schedulePreview(), chartStyle: o => chartStyle(o), chartPalette: o => chartPalette(o), renameColumn: (a, b) => renameColumn(a, b), projectObj, openAny, healthItems, abstractTable, reportBlob: () => reportBlob(), exportedFigures: () => exportedFigures(), resultsDeck: () => resultsDeck(), buildPptx: (f, t) => buildPptx(f, t), sharePack, glossary: () => GLOSSARY, exportModel: r => exportModel(r), wordOptions: () => wordOptions(), aRows: () => aRows(), aOuts: () => aOuts(), aEffect: (v, r, g) => aEffect(v, r, g), aVal: (v, r) => aVal(v, r), aLev: v => aLev(v), isBin: v => isBin(v), vLab: v => vLab(v), combos: () => (state.combos = state.combos || []), applySavedCfg: c => applySavedCfg(c), effOptions, report, flowWarnings, openProject, STEPS, esc, chartPalette, chartStyle, saveUrl, baseName, wordDiff, typing, accessCheck, logChange,
     addColumn, parseDate, isMissing, renderPrep, longSheet, runAnalysis, runKey, pdfFromJpegs, ADV_TYPES, DEFAULT_REPORT, FLOW_STYLE, renderFigureTable, renderConsortForm, explain: () => ADV_TYPES, showRows: (rows, label) => { state.grid.rowsOnly = { rows, label }; state.grid.page = 0; renderGrid(); } };
   Object.assign(window.EasyUI, { renderTablesBoard, renderSimBanner, CHART_TYPES, chartKind, GLOSSARY, renderFilters, renderSubgroup, refreshGroups, subCands, subCols, columnInfo, valueLabel, afterFilter });
 })();

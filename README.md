@@ -250,6 +250,11 @@ This writes `Prof_MSE_Easy_Stat.html` at the repository root.
 
 ## Newest additions
 
+- **Report order and team rules.** With no order and no team rules set, reports are unchanged.
+  - ☰ Outline in the report: drag a table or figure, or use ↑ ↓, to change its place. The report, the Word file and the table and figure numbers follow the new order. The order is saved with the project and kept when the analysis runs again. "↺ Analysis order" goes back.
+  - Settings a team requires (🔒 on the website) are applied again before every analysis. Their fields in the app are read-only, and step 11 lists them.
+  - On the website, a save also sends a small picture of the report's first figure for the project cards. Password-locked projects never send one.
+
 - **Easier to use (UI/UX round).** Nothing here changes an analysis or a default report.
   - Header: the recent-changes clock and the Filter / Split badges sit in the 🧰 Tools menu (a dot shows when a filter or split is on); Ctrl K opens 🔍 Find; a coloured dot beside the save status; 🌐 EN / ع / both for the report labels; a "Continue where you left off" card; the tour offer is smaller, in a corner; the sheet layout (density, rows a page, frozen rows and columns, stripes, types, wrapping) is remembered; dark theme for the sheet and dialogs.
   - Data sheet and steps: right-click a cell to sort, show only or hide a value, copy, fill down or empty it; 🔁 Find & replace (whole cells or parts, one column or all, undoable); a thin step bar after scrolling; a badge on step 12 with the number of tables changed by the last analysis; a page thumbnail with size, margins and text size in step 11.
