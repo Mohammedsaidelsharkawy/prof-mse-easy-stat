@@ -2000,6 +2000,7 @@ const Analysis = (() => {
       if (m) { const B = m.terms.map(t => t.B); ex = rows.map(() => NaN); rs.forEach(([, i], k) => { const eta = B[0] + X[k].reduce((t, v, j) => t + v * B[j + 1], 0); ex[i] = bin ? Math.min(0.999, Math.max(0.001, 1 / (1 + Math.exp(-eta)))) : eta; });
         riskTxt = `expected ${bin ? 'risk' : 'value'} from a ${bin ? 'logistic' : 'linear'} regression of all the cases on ${listJoin(P.map(e => lowerFirst(plain(e.label))))}${bin ? ` (Nagelkerke R² = ${fmt(m.nagelkerke, 2)})` : ` (R² = ${fmt(m.r2, 2)})`}, fitted on the same cases, so part of the learning effect may be absorbed by the risk factors`; }
     }
+    const vladOn = bin && !!ex && a.vlad !== false;
     const RA = bin && ex ? (+a.orA > 1 ? +a.orA : 2) : NaN, hR = bin && ex ? (+a.hR > 0 ? +a.hR : 4.5) : NaN, W = (R0, q, y) => y * Math.log(R0) - Math.log(1 - q + R0 * q);
     const sets = new Map(); rows.forEach((r, i) => { const v = val(r); if (!isFinite(v) || (ex && !isFinite(ex[i]))) return; const k = a.by ? toCat(r[a.by]) : 'All cases'; if (k === null) return;
       if (!sets.has(k)) sets.set(k, []); sets.get(k).push({ v, e: ex ? ex[i] : NaN, o: a.second ? ord(r[a.second]) : i, i }); });
@@ -2007,9 +2008,9 @@ const Analysis = (() => {
     const P = bern ? Math.log(p1 / p0) + Math.log((1 - p0) / (1 - p1)) : NaN, sB = bern ? Math.log((1 - p0) / (1 - p1)) / P : NaN, h = bern ? Math.log(0.9 / 0.1) / P : NaN;
     const sum = v => bin ? npc(v.reduce((x, y) => x + y, 0), 100 * S.mean(v), v.length) : msd(S.mean(v), S.sd(v), d);
     const head = ['', 'Cases', 'Turning point (case)', ex ? 'Learning phase (expected)' : 'Learning phase', ex ? 'Mastery phase (expected)' : 'Mastery phase', ex ? 'Risk-adjusted P value' : 'P value', ...(bern ? ['Acceptable rate reached (case)', 'Unacceptable rate signalled (case)'] : []),
-      ...(bin && ex ? ['Worse than expected signalled (case)', 'Better than expected signalled (case)'] : [])];
+      ...(bin && ex ? ['Worse than expected signalled (case)', 'Better than expected signalled (case)'] : []), ...(vladOn ? [`VLAD at the last case (“${pos}” avoided)`] : [])];
     const eTxt = e => ex && e.length ? ` [${bin ? `${fmt(100 * S.mean(e), 1)}%` : fmt(S.mean(e), d)}]` : '';
-    const trows = [], series = [], sent = [], tests = new Set(); let vl = null, pi = 0, raSeries = null;
+    const trows = [], series = [], vladS = [], sent = [], tests = new Set(); let vl = null, pi = 0, raSeries = null;
     [...sets.entries()].sort((x, y) => (x[0] === 'All cases') - (y[0] === 'All cases') || String(x[0]).localeCompare(String(y[0]), undefined, { numeric: true })).forEach(([name, L]) => {
       if (L.length < 10) return;
       L.sort((x, y) => (isFinite(x.o) ? x.o : Infinity) - (isFinite(y.o) ? y.o : Infinity) || x.i - y.i);
@@ -2028,24 +2029,31 @@ const Analysis = (() => {
         if (bin) { const t = [[A.filter(x => x).length, A.filter(x => !x).length], [B.filter(x => x).length, B.filter(x => !x).length]], cq = S.chiSquare(t); p = cq.minE < 5 ? S.fisher2x2(t).p : cq.p; tests.add(cq.minE < 5 ? "Fisher's exact test" : 'Chi-square test'); }
         else { const norm = [A, B].every(g => g.length < 3 || (S.shapiroWilk(g) || { p: 1 }).p > 0.05); p = norm ? S.tTest(A, B, false).p : S.mannWhitney(A, B).p; tests.add(norm ? "Welch's t-test" : 'Mann–Whitney U test'); }
       }
+      // VLAD: the running total of expected − observed (above zero: fewer events than expected)
+      let vs = 0; const vlad = vladOn ? v.map((x, j) => (vs += e[j] - x)) : [], vg = vladOn ? vlad[vlad.length - 1] : NaN;
+      if (vladOn) vladS.push({ name: sets.size > 1 ? plain(String(name)) : 'VLAD', x: vlad.map((_, j) => j + 1), y: vlad, pi: vladS.length });
       let acc = null, unacc = null, worse = null, better2 = null;
       const up = [], lo = [];
       if (bin && ex) { let u = 0, l = 0; v.forEach((x, j) => { u = Math.max(0, u + W(RA, e[j], x)); l = Math.min(0, l - W(1 / RA, e[j], x)); up.push(u); lo.push(l); if (worse === null && u >= hR) worse = j + 1; if (better2 === null && l <= -hR) better2 = j + 1; }); }
       if (bern) { let b = 0; v.forEach((x, j) => { b += x ? 1 - sB : -sB; if (acc === null && b <= -h) acc = j + 1; if (unacc === null && b >= h) unacc = j + 1; }); }
       trows.push([{ t: [name], b: true }, { t: [String(n)] }, { t: [String(tp)] }, { t: [A.length ? sum(A) + eTxt(eA) : '—'] }, { t: [B.length ? sum(B) + eTxt(eB) : '—'] }, { t: [isFinite(p) ? fmtP(p, alpha) : '—'] },
         ...(bern ? [{ t: [acc === null ? 'Not reached' : String(acc)] }, { t: [unacc === null ? 'None' : String(unacc)] }] : []),
-        ...(bin && ex ? [{ t: [worse === null ? 'None' : String(worse)] }, { t: [better2 === null ? 'None' : String(better2)] }] : [])]);
+        ...(bin && ex ? [{ t: [worse === null ? 'None' : String(worse)] }, { t: [better2 === null ? 'None' : String(better2)] }] : []),
+        ...(vladOn ? [{ t: [Math.abs(vg) < 0.05 ? '0' : `${vg > 0 ? '+' : '−'}${fmt(Math.abs(vg), 1)}`] }] : [])]);
       if (bin && ex && sets.size === 1) raSeries = { up, lo };
       series.push({ name: sets.size > 1 ? plain(String(name)) : 'CUSUM', x: cs.map((_, j) => j + 1), y: cs, pi: pi++ });
       if (sets.size === 1) vl = tp;
       const better = B.length && (S.mean(B) < S.mean(A)) ? (bin ? 'a lower rate of' : 'lower') : (bin ? 'a higher rate of' : 'higher');
       sent.push(`${sets.size > 1 ? `For ${String(name).toLowerCase().startsWith(byLab.toLowerCase()) ? name : `${byLab.toLowerCase()} ${name}`}, the` : 'The'} ${ex ? 'risk-adjusted (observed − expected) ' : ''}CUSUM curve of ${lowerFirst(lab)}${bin ? ` (“${pos}”)` : ''} peaked at case ${tp} of ${n}, marking the end of the learning phase; ${B.length ? `the ${B.length} later cases had ${better} ${bin ? `“${pos}” (${fmt(100 * S.mean(B), 1)}% vs ${fmt(100 * S.mean(A), 1)}%${ex ? `; expected ${fmt(100 * S.mean(eB), 1)}% vs ${fmt(100 * S.mean(eA), 1)}%` : ''})` : `values (${fmt(S.mean(B), d)} vs ${fmt(S.mean(A), d)}${ex ? `; expected ${fmt(S.mean(eB), d)} vs ${fmt(S.mean(eA), d)}` : ''})`}${isFinite(p) ? `, a difference that was ${p <= alpha ? '' : 'not '}statistically significant${ex ? ' after allowing for case risk' : ''} (P value ${pTxt(p)})` : ''}.` : 'no later cases remained.'}`
+        + (vladOn ? ` By the last case, the VLAD showed ${Math.abs(vg) < 0.05 ? `as many “${pos}” as expected` : `${fmt(Math.abs(vg), 1)} ${vg > 0 ? 'fewer' : 'more'} “${pos}” than expected`} (${v.filter(x => x).length} observed, ${fmt(e.reduce((t, q) => t + q, 0), 1)} expected)${vlad.length ? `, its lowest point at case ${vlad.indexOf(Math.min(...vlad)) + 1}` : ''}.` : '')
         + (bin && ex ? ` The risk-adjusted CUSUM (Steiner) ${worse !== null ? `signalled worse-than-expected results at case ${worse}` : 'never signalled worse-than-expected results'}${better2 !== null ? ` and better-than-expected results from case ${better2}` : ''}.` : '')
         + (bern ? ` The Bernoulli CUSUM ${acc !== null ? `reached the acceptable rate of ${fmt(100 * p0, 1)}% at case ${acc}` : `did not reach the acceptable rate of ${fmt(100 * p0, 1)}%`}${unacc !== null ? ` and signalled the unacceptable rate of ${fmt(100 * p1, 1)}% at case ${unacc}` : ''}.` : ''));
     });
-    if (!trows.length) return null; used.add(ex ? 'racusum' : 'cusum');
+    if (!trows.length) return null; used.add(ex ? 'racusum' : 'cusum'); if (vladS.length) used.add('vlad');
     const RAt = ex ? 'Risk-adjusted CUSUM' : 'CUSUM', figs = [{ sig: true, caption: `${RAt} learning curve of ${lowerFirst(lab)}${bin ? ` (“${pos}”)` : ''}${sets.size > 1 ? ` by ${byLab.toLowerCase()}` : ''}`,
       spec: { type: 'xy', hline: 0, ...(vl ? { vline: vl } : {}), xLabel: 'Case number', yLabel: ex ? `Observed − expected ${bin ? `“${pos}”` : lowerFirst(lab)}` : bin ? `CUSUM of “${pos}”` : `CUSUM of ${lowerFirst(lab)}`, legend: sets.size > 1, series } }];
+    if (vladS.length) figs.push({ sig: true, caption: `Variable life-adjusted display (VLAD) of “${pos}”: cumulative expected − observed${sets.size > 1 ? ` by ${byLab.toLowerCase()}` : ''} (rising = fewer than expected)`,
+      spec: { type: 'xy', hline: 0, xLabel: 'Case number', yLabel: `“${pos}” avoided (expected − observed)`, legend: sets.size > 1, series: vladS } });
     if (raSeries) { const N = raSeries.up.length, xs = raSeries.up.map((_, j) => j + 1);
       figs.push({ sig: true, caption: `Risk-adjusted CUSUM (Steiner) of “${pos}”: worse than expected (odds ratio ${fmt(RA, 2)}) above zero, better than expected (odds ratio ${fmt(1 / RA, 2)}) below`,
         spec: { type: 'xy', hline: 0, ymin: -1.3 * hR, ymax: 1.3 * hR, xLabel: 'Case number', yLabel: 'Log-likelihood ratio CUSUM', series: [{ name: 'Worse than expected', x: xs, y: raSeries.up, color: '#C0392B' }, { name: 'Better than expected', x: xs, y: raSeries.lo, color: '#1E8449' },
@@ -2058,6 +2066,7 @@ const Analysis = (() => {
       footnote: [`Cases in ${a.second ? `order of ${lowerFirst(plain(columnLabel(cfg, a.second)))}` : 'the order of the sheet'}; CUSUM = cumulative sum of (x − ${ex ? 'expected' : 'mean of the cases'}), x = ${bin ? `1 for “${pos}” and 0 otherwise` : 'the value of each case'}${ex ? `; ${riskTxt}` : ''}`,
         'turning point: the case where the curve is furthest from zero, ending the learning phase', `phases: ${bin ? 'n (%)' : meanSdName()}${ex ? ' [expected]' : ''}${tests.size ? `, ${listJoin([...tests])}` : ''}`,
         bern ? `Bernoulli CUSUM: a failure adds ${fmt(1 - sB, 3)} and a success subtracts ${fmt(sB, 3)}; decision limits ±${fmt(h, 2)} (α = β = 0.10)` : '',
+        vladOn ? `VLAD: cumulative sum of (expected risk − x), positive values are “${pos}” avoided compared with the expected` : '',
         bin && ex ? `risk-adjusted CUSUM (Steiner): log-likelihood ratio for an odds ratio of ${fmt(RA, 2)} (worse) and ${fmt(1 / RA, 2)} (better) against the expected risk, decision limit h = ${fmt(hR, 2)}` : ''].filter(Boolean).join('; ') + '.',
       comment: sent.join(' '), figures: figs, meta: {} };
   }
@@ -4927,7 +4936,7 @@ const Analysis = (() => {
       finegray: 'Competing-risks regression used the Fine-Gray subdistribution hazards model.', rmst: 'Restricted mean survival times (the area under the Kaplan-Meier curve up to a fixed time) were compared between the groups; landmark analyses followed the patients still event-free at the landmark time.',
       phcheck: 'The proportional hazards assumption was checked with the Grambsch-Therneau test of scaled Schoenfeld residuals and log(−log) survival plots; discrimination with Harrell\'s C-index.', subgroups: 'Treatment effects in subgroups were compared with a test of interaction (Cochran Q) and I².',
       kalpha: "Inter-rater reliability was assessed with Krippendorff's alpha and Gwet's AC1, with bootstrap confidence intervals.", calib: 'Model performance was assessed by discrimination (C-statistic), the Brier score, calibration-in-the-large, the calibration slope and a calibration plot with a LOWESS smoother.',
-      multilevel: 'Clustering of patients was handled with multilevel (random-intercept) regression models.', racusum: 'Learning curves were analysed by the risk-adjusted cumulative sum method: the cumulative sum of observed minus expected outcomes over consecutive cases, with the expected outcome of each case from its risk factors; the turning point divided the learning and mastery phases, which were compared after allowing for case risk.', cusum: 'Learning curves were analysed by the cumulative sum (CUSUM) method over consecutive cases; the case at the peak of the curve (the turning point) divided the learning and mastery phases, which were compared.', its: 'Interrupted time series were analysed by segmented regression with Newey-West standard errors.', did: 'Differences-in-differences were estimated by regression with a group × period interaction.',
+      multilevel: 'Clustering of patients was handled with multilevel (random-intercept) regression models.', racusum: 'Learning curves were analysed by the risk-adjusted cumulative sum method: the cumulative sum of observed minus expected outcomes over consecutive cases, with the expected outcome of each case from its risk factors; the turning point divided the learning and mastery phases, which were compared after allowing for case risk.', vlad: 'Performance against the expected risk was shown as a variable life-adjusted display (VLAD), the cumulative sum of expected minus observed events.', cusum: 'Learning curves were analysed by the cumulative sum (CUSUM) method over consecutive cases; the case at the peak of the curve (the turning point) divided the learning and mastery phases, which were compared.', its: 'Interrupted time series were analysed by segmented regression with Newey-West standard errors.', did: 'Differences-in-differences were estimated by regression with a group × period interaction.',
       ipwsurv: 'Baseline differences in survival analyses were balanced by inverse probability of treatment weighting (stabilised weights from a propensity score), with weighted Kaplan-Meier curves and a weighted Cox model with robust standard errors.',
       iv: 'An instrumental variable analysis used two-stage least squares, with the first-stage F statistic for instrument strength and the Durbin-Wu-Hausman test for endogeneity.', lca: 'Latent class analysis of the binary items compared models with one to four classes by the Bayesian information criterion.',
       kmeans: 'Cluster analysis used k-means on standardised variables, with the number of clusters chosen by the silhouette width.', efa: 'Exploratory factor analysis used principal axis factoring, with the number of factors from parallel analysis, after checking the KMO measure and Bartlett\'s test.',

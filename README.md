@@ -250,6 +250,11 @@ This writes `Prof_MSE_Easy_Stat.html` at the repository root.
 
 ## Newest additions
 
+- **VLAD chart for the learning curve** (variable life-adjusted display, in the risk-adjusted CUSUM of step 8 for yes/no outcomes). It is the running total of (expected risk − outcome): the line rises when a case goes well and drops by about 1 at each complication, so its height is the number of complications avoided compared with expected.
+  - One line per operator when the curves are split (for example by surgeon).
+  - The table gives the VLAD at the last case. The comment gives observed against expected events and the case where the VLAD was lowest. The methods section gets a sentence on it.
+  - On by default whenever a predicted risk or risk factors are given; a checkbox turns it off.
+
 - **Risk-adjusted CUSUM learning curve** (in the CUSUM analysis of step 8). Give each case an expected outcome in one of two ways: a predicted-risk column (for example POSSUM %, as a percentage or 0–1), or tick risk factors so a model is fitted on the cases (logistic regression for yes/no, linear for a number).
   - The curve then adds up (observed − expected), so a run of high-risk cases is not mistaken for poor results.
   - The learning and mastery phases are compared after allowing for case risk: logistic regression with the logit of the expected risk (Firth's method when one phase has no events), or the observed − expected values for a number.
