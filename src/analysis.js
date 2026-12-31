@@ -1980,6 +1980,56 @@ const Analysis = (() => {
       comment: `At the intervention, ${lowerFirst(lab)} ${b2.B >= 0 ? 'rose' : 'fell'} by ${fmt(Math.abs(b2.B), d)} (95% CI ${fmt(b2.lo, d)} to ${fmt(b2.hi, d)}, P value ${pTxt(b2.p)}), and the trend changed by ${fmt(b3.B, d)} per unit of time (P value ${pTxt(b3.p)}); ${b2.p <= alpha || b3.p <= alpha ? 'the intervention was followed by a significant change' : 'neither change was significant'}.`,
       figures: [{ sig: b2.p <= alpha || b3.p <= alpha, caption: `Interrupted time series of ${lowerFirst(lab)}`, spec: { type: 'xy', vline: cut, xLabel: tl, yLabel: lab, series: [{ name: 'Observed', x: ts, y, points: true, size: 8 }, { name: 'Fitted', x: [...fitPre, NaN, ...fitPost], y: [...fitPre.map(f), NaN, ...fitPost.map(f)] }, { name: 'Without the intervention', x: fitPost, y: fitPost.map(t => b0.B + b1.B * t), dash: true }] } }], meta: { m } };
   }
+  // CUSUM learning curve: the cumulative sum of (value − mean) over consecutive cases; its peak (the turning point) ends the learning phase.
+  // With an acceptable and an unacceptable failure rate, a Bernoulli CUSUM (Bolsin & Colson) with decision limits is added (α = β = 0.10).
+  function cusumSection(a, cfg, rows, alpha, d, used) {
+    if (!a.outcome) return null;
+    const bin = columnKind(cfg, rows, a.outcome) !== 'numeric', pos = a.positive;
+    if (bin && !pos) return null;
+    const val = r => bin ? (toCat(r[a.outcome]) === null ? NaN : +(toCat(r[a.outcome]).toLowerCase() === String(pos).toLowerCase())) : toNum(r[a.outcome]);
+    const ord = v => { if (v instanceof Date) return +v; const n = toNum(v); if (isFinite(n)) return n; const t = Date.parse(String(v ?? '')); return isFinite(t) ? t : NaN; };
+    const lab = plain(columnLabel(cfg, a.outcome)), byLab = a.by ? plain(columnLabel(cfg, a.by)) : '';
+    const sets = new Map(); rows.forEach((r, i) => { const v = val(r); if (!isFinite(v)) return; const k = a.by ? toCat(r[a.by]) : 'All cases'; if (k === null) return;
+      if (!sets.has(k)) sets.set(k, []); sets.get(k).push({ v, o: a.second ? ord(r[a.second]) : i, i }); });
+    const p0 = parseFloat(a.p0) / 100, p1in = parseFloat(a.p1) / 100, bern = bin && p0 > 0 && p0 < 1, p1 = bern ? (p1in > p0 && p1in < 1 ? p1in : Math.min(0.99, 2 * p0)) : NaN;
+    const P = bern ? Math.log(p1 / p0) + Math.log((1 - p0) / (1 - p1)) : NaN, sB = bern ? Math.log((1 - p0) / (1 - p1)) / P : NaN, h = bern ? Math.log(0.9 / 0.1) / P : NaN;
+    const sum = v => bin ? npc(v.reduce((x, y) => x + y, 0), 100 * S.mean(v), v.length) : msd(S.mean(v), S.sd(v), d);
+    const head = ['', 'Cases', 'Turning point (case)', 'Learning phase', 'Mastery phase', 'P value', ...(bern ? ['Acceptable rate reached (case)', 'Unacceptable rate signalled (case)'] : [])];
+    const trows = [], series = [], sent = [], tests = new Set(); let vl = null, pi = 0;
+    [...sets.entries()].sort((x, y) => (x[0] === 'All cases') - (y[0] === 'All cases') || String(x[0]).localeCompare(String(y[0]), undefined, { numeric: true })).forEach(([name, L]) => {
+      if (L.length < 10) return;
+      L.sort((x, y) => (isFinite(x.o) ? x.o : Infinity) - (isFinite(y.o) ? y.o : Infinity) || x.i - y.i);
+      const v = L.map(c => c.v), n = v.length, m = S.mean(v); let c = 0; const cs = v.map(x => (c += x - m));
+      let k = 0; cs.forEach((x, j) => { if (Math.abs(x) > Math.abs(cs[k])) k = j; });
+      const tp = k + 1, A = v.slice(0, tp), B = v.slice(tp);
+      let p = NaN;
+      if (A.length >= 3 && B.length >= 3) {
+        if (bin) { const t = [[A.filter(x => x).length, A.filter(x => !x).length], [B.filter(x => x).length, B.filter(x => !x).length]], cq = S.chiSquare(t); p = cq.minE < 5 ? S.fisher2x2(t).p : cq.p; tests.add(cq.minE < 5 ? "Fisher's exact test" : 'Chi-square test'); }
+        else { const norm = [A, B].every(g => g.length < 3 || (S.shapiroWilk(g) || { p: 1 }).p > 0.05); p = norm ? S.tTest(A, B, false).p : S.mannWhitney(A, B).p; tests.add(norm ? "Welch's t-test" : 'Mann–Whitney U test'); }
+      }
+      let acc = null, unacc = null;
+      if (bern) { let b = 0; v.forEach((x, j) => { b += x ? 1 - sB : -sB; if (acc === null && b <= -h) acc = j + 1; if (unacc === null && b >= h) unacc = j + 1; }); }
+      trows.push([{ t: [name], b: true }, { t: [String(n)] }, { t: [String(tp)] }, { t: [A.length ? sum(A) : '—'] }, { t: [B.length ? sum(B) : '—'] }, { t: [isFinite(p) ? fmtP(p, alpha) : '—'] },
+        ...(bern ? [{ t: [acc === null ? 'Not reached' : String(acc)] }, { t: [unacc === null ? 'None' : String(unacc)] }] : [])]);
+      series.push({ name: sets.size > 1 ? plain(String(name)) : 'CUSUM', x: cs.map((_, j) => j + 1), y: cs, pi: pi++ });
+      if (sets.size === 1) vl = tp;
+      const better = B.length && (S.mean(B) < S.mean(A)) ? (bin ? 'a lower rate of' : 'lower') : (bin ? 'a higher rate of' : 'higher');
+      sent.push(`${sets.size > 1 ? `For ${byLab.toLowerCase()} ${name}, the` : 'The'} CUSUM curve of ${lowerFirst(lab)}${bin ? ` (“${pos}”)` : ''} peaked at case ${tp} of ${n}, marking the end of the learning phase; ${B.length ? `the ${B.length} later cases had ${better} ${bin ? `“${pos}” (${fmt(100 * S.mean(B), 1)}% vs ${fmt(100 * S.mean(A), 1)}%)` : `values (${fmt(S.mean(B), d)} vs ${fmt(S.mean(A), d)})`}${isFinite(p) ? `, a difference that was ${p <= alpha ? '' : 'not '}statistically significant (P value ${pTxt(p)})` : ''}.` : 'no later cases remained.'}`
+        + (bern ? ` The Bernoulli CUSUM ${acc !== null ? `reached the acceptable rate of ${fmt(100 * p0, 1)}% at case ${acc}` : `did not reach the acceptable rate of ${fmt(100 * p0, 1)}%`}${unacc !== null ? ` and signalled the unacceptable rate of ${fmt(100 * p1, 1)}% at case ${unacc}` : ''}.` : ''));
+    });
+    if (!trows.length) return null; used.add('cusum');
+    const what = bin ? `“${pos}”` : lowerFirst(lab), figs = [{ sig: true, caption: `CUSUM learning curve of ${lowerFirst(lab)}${bin ? ` (“${pos}”)` : ''}${sets.size > 1 ? ` by ${byLab.toLowerCase()}` : ''}`,
+      spec: { type: 'xy', hline: 0, ...(vl ? { vline: vl } : {}), xLabel: 'Case number', yLabel: bin ? `CUSUM of “${pos}”` : `CUSUM of ${lowerFirst(lab)}`, legend: sets.size > 1, series } }];
+    if (bern) { const N = Math.max(...series.map(x => x.x.length)); let b = 0; const big = [...sets.values()].length === 1 ? [...sets.values()][0].map(c => c.v) : null;
+      if (big) figs.push({ sig: true, caption: `Bernoulli CUSUM of “${pos}” with decision limits (acceptable ${fmt(100 * p0, 1)}%, unacceptable ${fmt(100 * p1, 1)}%)`,
+        spec: { type: 'xy', hline: 0, ymin: -1.5 * h, xLabel: 'Case number', yLabel: 'Bernoulli CUSUM', series: [{ name: 'CUSUM', x: big.map((_, j) => j + 1), y: big.map(x => (b += x ? 1 - sB : -sB)) },
+          { name: `Unacceptable limit (+${fmt(h, 2)})`, x: [1, N], y: [h, h], dash: true, color: '#C0392B' }, { name: `Acceptable limit (−${fmt(h, 2)})`, x: [1, N], y: [-h, -h], dash: true, color: '#1E8449' }] } }); }
+    return { kind: 'cusum', title: `CUSUM learning curve of ${lowerFirst(lab)}${bin ? ` (“${pos}”)` : ''}${a.by ? ` by ${byLab.toLowerCase()}` : ''}`, head, rows: trows,
+      footnote: [`Cases in ${a.second ? `order of ${lowerFirst(plain(columnLabel(cfg, a.second)))}` : 'the order of the sheet'}; CUSUM = cumulative sum of (x − mean of the cases), x = ${bin ? `1 for “${pos}” and 0 otherwise` : 'the value of each case'}`,
+        'turning point: the case where the curve is furthest from zero, ending the learning phase', `phases: ${bin ? 'n (%)' : meanSdName()}${tests.size ? `, ${listJoin([...tests])}` : ''}`,
+        bern ? `Bernoulli CUSUM: a failure adds ${fmt(1 - sB, 3)} and a success subtracts ${fmt(sB, 3)}; decision limits ±${fmt(h, 2)} (α = β = 0.10)` : ''].filter(Boolean).join('; ') + '.',
+      comment: sent.join(' '), figures: figs, meta: {} };
+  }
   // difference-in-differences: two study groups before and after, regression with the group × period interaction
   function didSection(a, cfg, rows, alpha, d, used, G) {
     const { gl, groups } = G; if (gl.length !== 2 || !a.second || !a.preVal) return null;
@@ -4144,7 +4194,7 @@ const Analysis = (() => {
         cif: () => a.event && a.positive && a.competing, tdroc: () => a.event && a.positive && (a.predictors || []).length, quantreg: () => (a.predictors || []).length, fleiss: () => (a.predictors || []).length >= 2,
         rmcorr: () => a.second && a.idcol, crossover: () => a.second && a.seqCol, upset: () => (a.predictors || []).length >= 2, alluvial: () => a.rvar, weighted: () => a.wcol && (a.predictors || []).length, kendallw: () => (a.predictors || []).length >= 2, noninf: () => a.margin !== undefined && a.margin !== '', gee: () => a.rvar, firth: () => a.positive && (a.predictors || []).length, mi: () => (a.predictors || []).length,
         finegray: () => a.event && a.positive && a.competing && (a.predictors || []).length, rmst: () => a.event && a.positive, phcheck: () => a.event && a.positive && (a.predictors || []).length, subgroups: () => (a.predictors || []).length,
-        kalpha: () => (a.predictors || []).length >= 2, calib: () => a.positive && (a.probCol || (a.predictors || []).length), multilevel: () => a.idcol, its: () => a.second && a.cut !== undefined && a.cut !== '', did: () => a.second && a.preVal,
+        kalpha: () => (a.predictors || []).length >= 2, calib: () => a.positive && (a.probCol || (a.predictors || []).length), multilevel: () => a.idcol, cusum: () => true, its: () => a.second && a.cut !== undefined && a.cut !== '', did: () => a.second && a.preVal,
         ipwsurv: () => a.event && a.positive && (a.predictors || []).length, iv: () => a.xvar && a.second, lca: () => (a.predictors || []).length >= 3, kmeans: () => (a.predictors || []).length >= 2, efa: () => (a.predictors || []).length >= 4,
         rasch: () => (a.predictors || []).length >= 3, ssize: () => true, icer: () => a.second, bayeslogit: () => a.positive && (a.predictors || []).length, lasso: () => (a.predictors || []).length >= 2, cfa: () => (a.predictors || []).length >= 3, sem: () => String(a.model || '').includes('~'), invariance: () => (a.predictors || []).length >= 3, gam: () => (a.predictors || []).length, joint: () => a.idcol && a.second && a.stime && a.event,
         mixedapa: () => a.rvar, winratio: () => a.k1, nricat: () => a.cuts, bayesanova: () => true
@@ -4155,7 +4205,7 @@ const Analysis = (() => {
       const make = { roc: rocSection, ancova: ancovaSection, survival: survivalSection, cox: coxSection, mcnemar: mcnemarSection, kappa: kappaSection,
         agreement: agreementSection, diagnostic: diagnosticSection, cronbach: cronbachSection, cochran: cochranSection, count: countSection, ordinal: ordinalSection, multinom: ordinalSection, methodcomp: methodSection, pca: pcaSection, partial: partialSection, anova2: anova2Section, mediation: mediationSection, psm: psmSection, lmm: lmmSection, tost: tostSection, mh: mhSection, clogit: clogitSection, linear: regressionSection, logistic: regressionSection, correlation: advCorrelationSection, paired: pairedSection,
         cif: cifSection, tdroc: tdrocSection, quantreg: quantregSection, fleiss: fleissSection, rmcorr: rmcorrSection, crossover: crossoverSection, upset: upsetSection, alluvial: alluvialSection, weighted: weightedSection, kendallw: kendallWSection, noninf: noninfSection, gee: geeSection, firth: firthSection, mi: miSection,
-        finegray: finegraySection, rmst: rmstSection, phcheck: phcheckSection, subgroups: subgroupsSection, kalpha: kalphaSection, calib: calibSection, multilevel: multilevelSection, its: itsSection, did: didSection, ipwsurv: ipwsurvSection, iv: ivSection, lca: lcaSection, kmeans: kmeansSection, efa: efaSection, rasch: raschSection, ssize: ssizeSection, icer: icerSection, bayeslogit: bayeslogitSection, lasso: lassoSection, cfa: cfaSection, sem: semSection, invariance: invarianceSection, gam: gamSection, joint: jointSection, mixedapa: mixedApaSection, winratio: winRatioSection, nricat: nriCatSection, bayesanova: bayesAnovaSection }[a.type];
+        finegray: finegraySection, rmst: rmstSection, phcheck: phcheckSection, subgroups: subgroupsSection, kalpha: kalphaSection, calib: calibSection, multilevel: multilevelSection, its: itsSection, cusum: cusumSection, did: didSection, ipwsurv: ipwsurvSection, iv: ivSection, lca: lcaSection, kmeans: kmeansSection, efa: efaSection, rasch: raschSection, ssize: ssizeSection, icer: icerSection, bayeslogit: bayeslogitSection, lasso: lassoSection, cfa: cfaSection, sem: semSection, invariance: invarianceSection, gam: gamSection, joint: jointSection, mixedapa: mixedApaSection, winratio: winRatioSection, nricat: nriCatSection, bayesanova: bayesAnovaSection }[a.type];
       // patients: all, each study group separately, or one group (not for analyses that compare the groups)
       const compares = ['invariance', 'mixedapa', 'winratio', 'bayesanova', 'joint', 'subgroups', 'rmst', 'did', 'ipwsurv', 'icer', 'ssize', 'ancova', 'survival', 'cif', 'noninf', 'gee', 'weighted', 'mcnemar', 'cochran', 'tost', 'mh', 'anova2', 'psm', 'lmm'].includes(a.type);
       const subsets = compares || !a.subset || a.subset === 'all' ? [{ g: null, rows }]
@@ -4846,7 +4896,7 @@ const Analysis = (() => {
       finegray: 'Competing-risks regression used the Fine-Gray subdistribution hazards model.', rmst: 'Restricted mean survival times (the area under the Kaplan-Meier curve up to a fixed time) were compared between the groups; landmark analyses followed the patients still event-free at the landmark time.',
       phcheck: 'The proportional hazards assumption was checked with the Grambsch-Therneau test of scaled Schoenfeld residuals and log(−log) survival plots; discrimination with Harrell\'s C-index.', subgroups: 'Treatment effects in subgroups were compared with a test of interaction (Cochran Q) and I².',
       kalpha: "Inter-rater reliability was assessed with Krippendorff's alpha and Gwet's AC1, with bootstrap confidence intervals.", calib: 'Model performance was assessed by discrimination (C-statistic), the Brier score, calibration-in-the-large, the calibration slope and a calibration plot with a LOWESS smoother.',
-      multilevel: 'Clustering of patients was handled with multilevel (random-intercept) regression models.', its: 'Interrupted time series were analysed by segmented regression with Newey-West standard errors.', did: 'Differences-in-differences were estimated by regression with a group × period interaction.',
+      multilevel: 'Clustering of patients was handled with multilevel (random-intercept) regression models.', cusum: 'Learning curves were analysed by the cumulative sum (CUSUM) method over consecutive cases; the case at the peak of the curve (the turning point) divided the learning and mastery phases, which were compared.', its: 'Interrupted time series were analysed by segmented regression with Newey-West standard errors.', did: 'Differences-in-differences were estimated by regression with a group × period interaction.',
       ipwsurv: 'Baseline differences in survival analyses were balanced by inverse probability of treatment weighting (stabilised weights from a propensity score), with weighted Kaplan-Meier curves and a weighted Cox model with robust standard errors.',
       iv: 'An instrumental variable analysis used two-stage least squares, with the first-stage F statistic for instrument strength and the Durbin-Wu-Hausman test for endogeneity.', lca: 'Latent class analysis of the binary items compared models with one to four classes by the Bayesian information criterion.',
       kmeans: 'Cluster analysis used k-means on standardised variables, with the number of clusters chosen by the silhouette width.', efa: 'Exploratory factor analysis used principal axis factoring, with the number of factors from parallel analysis, after checking the KMO measure and Bartlett\'s test.',

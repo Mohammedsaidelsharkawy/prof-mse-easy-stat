@@ -250,6 +250,11 @@ This writes `Prof_MSE_Easy_Stat.html` at the repository root.
 
 ## Newest additions
 
+- **CUSUM learning curve** (step 8 → Learning curves & quality). The outcome of each case can be a number (operative time) or a yes/no failure (a complication). Cases are ordered by case number, by date, or by their order in the sheet, and an optional operator column draws one curve each.
+  - The curve is the running sum of (value − mean). Its peak, the turning point, ends the learning phase. The cases before and after it are compared: Welch's t-test or Mann–Whitney for a number, chi-square or Fisher's exact test for yes/no.
+  - With an acceptable (and an unacceptable) failure rate, a Bernoulli CUSUM (Bolsin & Colson; α = β = 0.10) adds decision limits. It reports the case at which the acceptable rate was reached and any signal of the unacceptable rate.
+  - Output: a table, a comment, a methods sentence and the CUSUM figures.
+
 - **Report order and team rules.** With no order and no team rules set, reports are unchanged.
   - ☰ Outline in the report: drag a table or figure, or use ↑ ↓, to change its place. The report, the Word file and the table and figure numbers follow the new order. The order is saved with the project and kept when the analysis runs again. "↺ Analysis order" goes back.
   - Settings a team requires (🔒 on the website) are applied again before every analysis. Their fields in the app are read-only, and step 11 lists them.
