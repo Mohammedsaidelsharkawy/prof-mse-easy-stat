@@ -250,6 +250,11 @@ This writes `Prof_MSE_Easy_Stat.html` at the repository root.
 
 ## Newest additions
 
+- **EWMA chart for length of stay per hospital** (CUSUM → a numeric outcome → **EWMA chart: λ**, optional **limits L**, default 3 SD). An exponentially weighted moving average of observed − expected (or of the value against the target or the overall mean), with exact time-varying limits ±L·σ·√(λ/(2−λ)·(1−(1−λ)^2t)). It signals both ways, with the case and date of the first crossing.
+  - On the log scale it reads as a running **observed / expected stay ratio** (1.20 = 20% longer than expected), or as a geometric mean when there is no risk adjustment.
+  - With more than six hospitals, those that never cross a limit are grey.
+  - In the 12-hospital example (λ = 0.05, L = 3.5), Hospital 05's ratio jumps from about 1.0 to about 1.4 and crosses on 10 August 2023. Hospital 08 stays near 0.85.
+
 - **VLAD chart for length of stay per hospital** (CUSUM → a numeric outcome with risk adjustment → **VLAD chart**). The running total of expected − observed, in the outcome's own units: for hospital stay, **bed-days saved** (rising = shorter stays than expected).
   - On the log scale, each patient's expected stay is converted back to an expected mean in days, exp(expected log + σ²/2), so the totals balance.
   - The table gives each hospital's VLAD at the last case. With more than six hospitals, those the tabular CUSUM flags keep a colour and the others are grey.

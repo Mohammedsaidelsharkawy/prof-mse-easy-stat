@@ -4195,6 +4195,7 @@
           + inp('cut', 'End the learning phase at case (optional: instead of the turning point)', 'turning point', a.cut, 'number')
           + inp('ma', 'Moving-average chart: window of cases (optional)', 'e.g. 10', a.ma, 'number')
           + (isC && (a.riskCol || (a.predictors || []).length) ? inp('ewma', 'Risk-adjusted EWMA chart: λ (optional, e.g. 0.02)', 'none', a.ewma, 'number') : '')
+          + (oc && !isC ? inp('ewma', `${a.riskCol || (a.predictors || []).length ? 'Risk-adjusted ' : ''}EWMA chart: λ (optional, e.g. 0.05)`, 'none', a.ewma, 'number') + (a.ewma ? inp('ewL', 'EWMA limits: L (SD units)', '3', a.ewL, 'number') : '') : '')
           + (oc && !isC ? `<div><label class="check" style="margin-top:22px"><input type="checkbox" data-af="log" ${a.log ? 'checked' : ''}><span>Log scale: skewed values such as length of stay (geometric means)</span></label></div>`
             + inp('wins', 'Cap extreme values at percentile (optional, e.g. 99)', 'none', a.wins, 'number')
             + (!a.riskCol && !(a.predictors || []).length ? inp('target', 'Target value (optional: tabular CUSUM reference instead of the overall mean)', 'overall mean', a.target, 'number') : '')
