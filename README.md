@@ -250,6 +250,9 @@ This writes `Prof_MSE_Easy_Stat.html` at the repository root.
 
 ## Newest additions
 
+- **EWMA chart for ICU admission per hospital** in the 12-hospital cardiac example (risk-adjusted, λ = 0.02). Hospital 11 rises above its limit from case 66 (Sep 2022) and stays about 20 percentage points above expected. Hospitals 02 and 10 fall below.
+  - The yes/no EWMA is now **two-sided**: it signals fewer than expected as well as more. A new table column, "EWMA above / below the limits from (case)", shows the date when dates are on. With more than six units, those that never cross either limit are grey.
+
 - **CUSUM chart for ICU admission per hospital** in the 12-hospital cardiac example: a risk-adjusted (Steiner) monitoring CUSUM fitted from age, LVEF, urgency, redo and diabetes, restarting after each signal, with dates and a VLAD of ICU admissions avoided.
   - Hospital 11 signals **6 times** (every 40 or so cases from May 2022): its ICU policy really differs.
   - Hospitals 04 (higher) and 02, 05, 10 (lower) give one or two signals each: the smaller policy differences that the overdispersion funnel treats as normal variation.
