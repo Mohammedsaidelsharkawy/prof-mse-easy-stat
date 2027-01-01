@@ -417,6 +417,7 @@ const Examples = (() => {
       advanced: [{ type: 'cusum', outcome: 'Operative_time_min', second: 'Case_no', by: 'Surgeon' },
         { type: 'cusum', outcome: 'Operative_time_min', second: 'Case_no' },
         { type: 'cusum', outcome: 'Complication', positive: 'Yes', second: 'Case_no', p0: '8', p1: '20' },
+        { type: 'cusum', outcome: 'Complication', positive: 'Yes', second: 'Case_no', by: 'Surgeon', p0: '8', p1: '20' },
         { type: 'cusum', outcome: 'Complication', positive: 'Yes', second: 'Case_no', riskCol: 'Predicted_risk_pct' },
         { type: 'cusum', outcome: 'Complication', positive: 'Yes', second: 'Case_no', by: 'Surgeon', riskCol: 'Predicted_risk_pct', hR: '2' }],
       rows() {
@@ -445,6 +446,7 @@ const Examples = (() => {
       advanced: [{ type: 'funnel', outcome: 'Complication', positive: 'Yes', by: 'Surgeon' },
         { type: 'funnel', outcome: 'Complication', positive: 'Yes', by: 'Surgeon', riskCol: 'Predicted_risk_pct' },
         { type: 'funnel', outcome: 'Hospital_stay_days', by: 'Surgeon', predictors: ['Age_years', 'ASA_class', 'Emergency'] },
+        { type: 'cusum', outcome: 'Complication', positive: 'Yes', second: 'Patient_ID', by: 'Surgeon', p0: '10', p1: '20' },
         { type: 'cusum', outcome: 'Complication', positive: 'Yes', second: 'Patient_ID', by: 'Surgeon', riskCol: 'Predicted_risk_pct', vlad: false }],
       rows() {
         const R = rng(1414), out = [];

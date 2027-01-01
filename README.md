@@ -250,6 +250,12 @@ This writes `Prof_MSE_Easy_Stat.html` at the repository root.
 
 ## Newest additions
 
+- **Bernoulli CUSUM chart per surgeon.** When a CUSUM with acceptable / unacceptable failure rates is split by operator, all surgeons' Bernoulli CUSUMs are drawn on one chart:
+  - each surgeon in one colour, with the red unacceptable and green acceptable limits;
+  - a dot where each surgeon reached the acceptable rate or signalled the unacceptable rate;
+  - with more than six surgeons, only those with an unacceptable signal are coloured.
+  - Both CUSUM examples show it. In the 14-surgeon audit, the unadjusted Bernoulli chart flags Surgeons 07 and 12; the risk-adjusted chart below it flags only 07, because Surgeon 12 takes most of the emergencies.
+
 - **Risk-adjusted CUSUM chart per surgeon.** When the risk-adjusted CUSUM is split by operator, the Steiner chart is now drawn for all surgeons together:
   - each surgeon keeps one colour, with worse than expected above zero and better than expected below, and the ±h decision limits;
   - a dot marks each surgeon's first signal;

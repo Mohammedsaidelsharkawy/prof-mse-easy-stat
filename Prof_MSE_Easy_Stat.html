@@ -26411,7 +26411,7 @@ const Analysis = (() => {
     const head = ['', 'Cases', 'Turning point (case)', ex ? 'Learning phase (expected)' : 'Learning phase', ex ? 'Mastery phase (expected)' : 'Mastery phase', ex ? 'Risk-adjusted P value' : 'P value', ...(bern ? ['Acceptable rate reached (case)', 'Unacceptable rate signalled (case)'] : []),
       ...(bin && ex ? ['Worse than expected signalled (case)', 'Better than expected signalled (case)'] : []), ...(vladOn ? [`VLAD at the last case (“${pos}” avoided)`] : [])];
     const eTxt = e => ex && e.length ? ` [${bin ? `${fmt(100 * S.mean(e), 1)}%` : fmt(S.mean(e), d)}]` : '';
-    const trows = [], series = [], vladS = [], sent = [], tests = new Set(); let vl = null, pi = 0, raSeries = null; const raAll = [];
+    const trows = [], series = [], vladS = [], sent = [], tests = new Set(); let vl = null, pi = 0, raSeries = null; const raAll = [], bAll = [];
     [...sets.entries()].sort((x, y) => (x[0] === 'All cases') - (y[0] === 'All cases') || String(x[0]).localeCompare(String(y[0]), undefined, { numeric: true })).forEach(([name, L]) => {
       if (L.length < 10) return;
       L.sort((x, y) => (isFinite(x.o) ? x.o : Infinity) - (isFinite(y.o) ? y.o : Infinity) || x.i - y.i);
@@ -26436,7 +26436,7 @@ const Analysis = (() => {
       let acc = null, unacc = null, worse = null, better2 = null;
       const up = [], lo = [];
       if (bin && ex) { let u = 0, l = 0; v.forEach((x, j) => { u = Math.max(0, u + W(RA, e[j], x)); l = Math.min(0, l - W(1 / RA, e[j], x)); up.push(u); lo.push(l); if (worse === null && u >= hR) worse = j + 1; if (better2 === null && l <= -hR) better2 = j + 1; }); }
-      if (bern) { let b = 0; v.forEach((x, j) => { b += x ? 1 - sB : -sB; if (acc === null && b <= -h) acc = j + 1; if (unacc === null && b >= h) unacc = j + 1; }); }
+      const bl = []; if (bern) { let b = 0; v.forEach((x, j) => { b += x ? 1 - sB : -sB; bl.push(b); if (acc === null && b <= -h) acc = j + 1; if (unacc === null && b >= h) unacc = j + 1; }); bAll.push({ name: plain(String(name)), bl, acc, unacc }); }
       trows.push([{ t: [name], b: true }, { t: [String(n)] }, { t: [String(tp)] }, { t: [A.length ? sum(A) + eTxt(eA) : '—'] }, { t: [B.length ? sum(B) + eTxt(eB) : '—'] }, { t: [isFinite(p) ? fmtP(p, alpha) : '—'] },
         ...(bern ? [{ t: [acc === null ? 'Not reached' : String(acc)] }, { t: [unacc === null ? 'None' : String(unacc)] }] : []),
         ...(bin && ex ? [{ t: [worse === null ? 'None' : String(worse)] }, { t: [better2 === null ? 'None' : String(better2)] }] : []),
@@ -26472,6 +26472,16 @@ const Analysis = (() => {
       figs.push({ sig: true, caption: `Risk-adjusted CUSUM (Steiner) of “${pos}”: worse than expected (odds ratio ${fmt(RA, 2)}) above zero, better than expected (odds ratio ${fmt(1 / RA, 2)}) below`,
         spec: { type: 'xy', hline: 0, ymin: -1.3 * hR, ymax: 1.3 * hR, xLabel: 'Case number', yLabel: 'Log-likelihood ratio CUSUM', series: [{ name: 'Worse than expected', x: xs, y: raSeries.up, color: '#C0392B' }, { name: 'Better than expected', x: xs, y: raSeries.lo, color: '#1E8449' },
           { name: `Decision limit (±${fmt(hR, 2)})`, x: [1, N], y: [hR, hR], dash: true, color: '#555' }, { x: [1, N], y: [-hR, -hR], dash: true, color: '#555' }] } }); }
+    // Bernoulli CUSUM of every surgeon on one chart: a dot where the acceptable rate is reached (below) or the unacceptable rate signalled (above)
+    if (bern && bAll.length > 1) { const N = Math.max(...bAll.map(r => r.bl.length)), many = bAll.length > 6, ser = []; let ci = 0, greyNamed = false;
+      [...bAll.filter(r => many && r.unacc === null), ...bAll.filter(r => !many || r.unacc !== null)].forEach(r => { const grey = many && r.unacc === null, look = grey ? { color: '#C3C8D1', width: 3 } : { pi: ci++, width: 4 };
+        const name = grey ? (greyNamed ? '' : `Other ${byLab.toLowerCase()}s (no unacceptable signal)`) : r.name; if (grey) greyNamed = true;
+        ser.push({ name, x: r.bl.map((_, j) => j + 1), y: r.bl, ...look });
+        [r.acc, r.unacc].forEach(c => { if (c !== null) ser.push({ x: [c], y: [r.bl[c - 1]], points: true, size: 10, ...look }); }); });
+      const lo = Math.min(-1.5 * h, ...bAll.flatMap(r => r.bl)), hi = Math.max(1.3 * h, ...bAll.flatMap(r => r.bl));
+      ser.push({ name: `Unacceptable limit (+${fmt(h, 2)})`, x: [1, N], y: [h, h], dash: true, color: '#C0392B' }, { name: `Acceptable limit (−${fmt(h, 2)})`, x: [1, N], y: [-h, -h], dash: true, color: '#1E8449' });
+      figs.push({ sig: true, caption: `Bernoulli CUSUM of “${pos}” by ${byLab.toLowerCase()} (acceptable ${fmt(100 * p0, 1)}%, unacceptable ${fmt(100 * p1, 1)}%); a dot marks where each reached the acceptable rate or signalled the unacceptable rate`,
+        spec: { type: 'xy', hline: 0, ymin: lo, ymax: hi, xLabel: `Case number (of each ${byLab.toLowerCase()})`, yLabel: 'Bernoulli CUSUM', legend: true, series: ser } }); }
     if (bern) { const N = Math.max(...series.map(x => x.x.length)); let b = 0; const big = [...sets.values()].length === 1 ? [...sets.values()][0].map(c => c.v) : null;
       if (big) figs.push({ sig: true, caption: `Bernoulli CUSUM of “${pos}” with decision limits (acceptable ${fmt(100 * p0, 1)}%, unacceptable ${fmt(100 * p1, 1)}%)`,
         spec: { type: 'xy', hline: 0, ymin: -1.5 * h, xLabel: 'Case number', yLabel: 'Bernoulli CUSUM', series: [{ name: 'CUSUM', x: big.map((_, j) => j + 1), y: big.map(x => (b += x ? 1 - sB : -sB)) },
@@ -33120,6 +33130,7 @@ const Examples = (() => {
       advanced: [{ type: 'cusum', outcome: 'Operative_time_min', second: 'Case_no', by: 'Surgeon' },
         { type: 'cusum', outcome: 'Operative_time_min', second: 'Case_no' },
         { type: 'cusum', outcome: 'Complication', positive: 'Yes', second: 'Case_no', p0: '8', p1: '20' },
+        { type: 'cusum', outcome: 'Complication', positive: 'Yes', second: 'Case_no', by: 'Surgeon', p0: '8', p1: '20' },
         { type: 'cusum', outcome: 'Complication', positive: 'Yes', second: 'Case_no', riskCol: 'Predicted_risk_pct' },
         { type: 'cusum', outcome: 'Complication', positive: 'Yes', second: 'Case_no', by: 'Surgeon', riskCol: 'Predicted_risk_pct', hR: '2' }],
       rows() {
@@ -33148,6 +33159,7 @@ const Examples = (() => {
       advanced: [{ type: 'funnel', outcome: 'Complication', positive: 'Yes', by: 'Surgeon' },
         { type: 'funnel', outcome: 'Complication', positive: 'Yes', by: 'Surgeon', riskCol: 'Predicted_risk_pct' },
         { type: 'funnel', outcome: 'Hospital_stay_days', by: 'Surgeon', predictors: ['Age_years', 'ASA_class', 'Emergency'] },
+        { type: 'cusum', outcome: 'Complication', positive: 'Yes', second: 'Patient_ID', by: 'Surgeon', p0: '10', p1: '20' },
         { type: 'cusum', outcome: 'Complication', positive: 'Yes', second: 'Patient_ID', by: 'Surgeon', riskCol: 'Predicted_risk_pct', vlad: false }],
       rows() {
         const R = rng(1414), out = [];
