@@ -473,7 +473,8 @@ const Examples = (() => {
       levels: { ASA_class: ['I–II', 'III', 'IV', 'V'], Urgency: ['Urgent', 'Emergency', 'Immediate'] },
       advanced: [{ type: 'cusum', outcome: 'Postoperative_death', positive: 'Yes', second: 'Case_no', riskCol: 'Predicted_mortality_pct', reset: true, mode: 'monitor', ma: '60' },
         { type: 'cusum', outcome: 'Postoperative_death', positive: 'Yes', second: 'Case_no', by: 'Consultant', riskCol: 'Predicted_mortality_pct', reset: true, mode: 'monitor' },
-        { type: 'funnel', outcome: 'Postoperative_death', positive: 'Yes', by: 'Consultant', riskCol: 'Predicted_mortality_pct' }],
+        { type: 'funnel', outcome: 'Postoperative_death', positive: 'Yes', by: 'Consultant', riskCol: 'Predicted_mortality_pct' },
+        { type: 'funnel', outcome: 'Postoperative_death', positive: 'Yes', by: 'Consultant', riskCol: 'Predicted_mortality_pct', limits: 'bernoulli' }],
       rows() {
         const R = rng(4406), out = [];
         let day = Date.UTC(2023, 0, 3);
