@@ -2005,22 +2005,30 @@ const Analysis = (() => {
     const lab = plain(columnLabel(cfg, a.outcome)), byLab = a.by ? plain(columnLabel(cfg, a.by)) : '';
     const { ex, riskTxt } = expectedOutcome(a, cfg, rows, bin, val, [a.by, a.second]);
     const vladOn = bin && !!ex && a.vlad !== false;
+    // options: minimum cases per operator, a fixed case that ends the learning phase, a moving-average chart, Steiner restart after a signal, which charts to draw
+    const minN = Math.max(3, parseInt(a.minN, 10) || 10), cutIn = parseInt(a.cut, 10), maW = parseInt(a.ma, 10) >= 2 ? parseInt(a.ma, 10) : 0, reset = !!a.reset && bin && !!ex;
+    const curveOn = a.curveFig !== false, bernOn = a.bernFig !== false, steinOn = a.steinFig !== false;
     const RA = bin && ex ? (+a.orA > 1 ? +a.orA : 2) : NaN, hR = bin && ex ? (+a.hR > 0 ? +a.hR : 4.5) : NaN, W = (R0, q, y) => y * Math.log(R0) - Math.log(1 - q + R0 * q);
     const sets = new Map(); rows.forEach((r, i) => { const v = val(r); if (!isFinite(v) || (ex && !isFinite(ex[i]))) return; const k = a.by ? toCat(r[a.by]) : 'All cases'; if (k === null) return;
       if (!sets.has(k)) sets.set(k, []); sets.get(k).push({ v, e: ex ? ex[i] : NaN, o: a.second ? ord(r[a.second]) : i, i }); });
     const p0 = parseFloat(a.p0) / 100, p1in = parseFloat(a.p1) / 100, bern = bin && p0 > 0 && p0 < 1, p1 = bern ? (p1in > p0 && p1in < 1 ? p1in : Math.min(0.99, 2 * p0)) : NaN;
-    const P = bern ? Math.log(p1 / p0) + Math.log((1 - p0) / (1 - p1)) : NaN, sB = bern ? Math.log((1 - p0) / (1 - p1)) / P : NaN, h = bern ? Math.log(0.9 / 0.1) / P : NaN;
+    const bA = parseFloat(a.bA) > 0 && parseFloat(a.bA) < 0.5 ? parseFloat(a.bA) : 0.1, bB = parseFloat(a.bB) > 0 && parseFloat(a.bB) < 0.5 ? parseFloat(a.bB) : 0.1;
+    const P = bern ? Math.log(p1 / p0) + Math.log((1 - p0) / (1 - p1)) : NaN, sB = bern ? Math.log((1 - p0) / (1 - p1)) / P : NaN;
+    // decision limits from the error rates (Wald): upper ln((1 − β)/α), lower ln((1 − α)/β); α = β = 0.10 gives ±ln 9
+    const hU = bern ? Math.log((1 - bB) / bA) / P : NaN, hL = bern ? Math.log((1 - bA) / bB) / P : NaN, h = hU;
     const sum = v => bin ? npc(v.reduce((x, y) => x + y, 0), 100 * S.mean(v), v.length) : msd(S.mean(v), S.sd(v), d);
     const head = ['', 'Cases', 'Turning point (case)', ex ? 'Learning phase (expected)' : 'Learning phase', ex ? 'Mastery phase (expected)' : 'Mastery phase', ex ? 'Risk-adjusted P value' : 'P value', ...(bern ? ['Acceptable rate reached (case)', 'Unacceptable rate signalled (case)'] : []),
       ...(bin && ex ? ['Worse than expected signalled (case)', 'Better than expected signalled (case)'] : []), ...(vladOn ? [`VLAD at the last case (“${pos}” avoided)`] : [])];
     const eTxt = e => ex && e.length ? ` [${bin ? `${fmt(100 * S.mean(e), 1)}%` : fmt(S.mean(e), d)}]` : '';
-    const trows = [], series = [], vladS = [], sent = [], tests = new Set(); let vl = null, pi = 0, raSeries = null; const raAll = [], bAll = [];
+    const trows = [], series = [], vladS = [], sent = [], tests = new Set(); let vl = null, pi = 0, raSeries = null; const raAll = [], bAll = [], maAll = [], vladSig = new Map();
     [...sets.entries()].sort((x, y) => (x[0] === 'All cases') - (y[0] === 'All cases') || String(x[0]).localeCompare(String(y[0]), undefined, { numeric: true })).forEach(([name, L]) => {
-      if (L.length < 10) return;
+      if (L.length < minN) return;
       L.sort((x, y) => (isFinite(x.o) ? x.o : Infinity) - (isFinite(y.o) ? y.o : Infinity) || x.i - y.i);
       const v = L.map(c => c.v), e = L.map(c => c.e), n = v.length, m = S.mean(v); let c = 0; const cs = v.map((x, j) => (c += x - (ex ? e[j] : m)));
       let k = 0; cs.forEach((x, j) => { if (ex ? x > cs[k] : Math.abs(x) > Math.abs(cs[k])) k = j; }); // observed − expected does not return to zero: its highest point ends the excess
-      const tp = k + 1, A = v.slice(0, tp), B = v.slice(tp), eA = e.slice(0, tp), eB = e.slice(tp);
+      // a risk-adjusted curve that never climbs above expected (its top is at the first cases) shows no learning phase
+      const noLearn = ex && !(cutIn >= 1 && cutIn < n) && (cs[k] <= 0 || k < 2);
+      const tp = cutIn >= 1 && cutIn < n ? cutIn : noLearn ? 0 : k + 1, A = v.slice(0, tp), B = v.slice(tp), eA = e.slice(0, tp), eB = e.slice(tp);
       let p = NaN;
       if (A.length >= 3 && B.length >= 3 && ex) {
         // compared after allowing for each case's expected outcome
@@ -2038,64 +2046,86 @@ const Analysis = (() => {
       if (vladOn) vladS.push({ name: sets.size > 1 ? plain(String(name)) : 'VLAD', x: vlad.map((_, j) => j + 1), y: vlad, pi: vladS.length });
       let acc = null, unacc = null, worse = null, better2 = null;
       const up = [], lo = [];
-      if (bin && ex) { let u = 0, l = 0; v.forEach((x, j) => { u = Math.max(0, u + W(RA, e[j], x)); l = Math.min(0, l - W(1 / RA, e[j], x)); up.push(u); lo.push(l); if (worse === null && u >= hR) worse = j + 1; if (better2 === null && l <= -hR) better2 = j + 1; }); }
-      const bl = []; if (bern) { let b = 0; v.forEach((x, j) => { b += x ? 1 - sB : -sB; bl.push(b); if (acc === null && b <= -h) acc = j + 1; if (unacc === null && b >= h) unacc = j + 1; }); bAll.push({ name: plain(String(name)), bl, acc, unacc }); }
-      trows.push([{ t: [name], b: true }, { t: [String(n)] }, { t: [String(tp)] }, { t: [A.length ? sum(A) + eTxt(eA) : '—'] }, { t: [B.length ? sum(B) + eTxt(eB) : '—'] }, { t: [isFinite(p) ? fmtP(p, alpha) : '—'] },
+      let nW = 0, nB = 0; const sigW = [], sigB = [];
+      if (bin && ex) { let u = 0, l = 0; v.forEach((x, j) => { u = Math.max(0, u + W(RA, e[j], x)); l = Math.min(0, l - W(1 / RA, e[j], x)); up.push(u); lo.push(l);
+        if (u >= hR) { if (worse === null) worse = j + 1; if (!sigW.length || reset) { nW++; sigW.push(j + 1); } if (reset) u = 0; }
+        if (l <= -hR) { if (better2 === null) better2 = j + 1; if (!sigB.length || reset) { nB++; sigB.push(j + 1); } if (reset) l = 0; } }); }
+      const bl = []; if (bern) { let b = 0; v.forEach((x, j) => { b += x ? 1 - sB : -sB; bl.push(b); if (acc === null && b <= -hL) acc = j + 1; if (unacc === null && b >= hU) unacc = j + 1; }); bAll.push({ name: plain(String(name)), bl, acc, unacc }); }
+      if (maW) { const y = v.map((_, j) => j + 1 < maW ? NaN : (bin ? 100 : 1) * S.mean(v.slice(j + 1 - maW, j + 1))); maAll.push({ name: plain(String(name)), v, y }); }
+      trows.push([{ t: [name], b: true }, { t: [String(n)] }, { t: [noLearn ? 'None' : String(tp)] }, { t: [A.length ? sum(A) + eTxt(eA) : '—'] }, { t: [B.length ? sum(B) + eTxt(eB) : '—'] }, { t: [isFinite(p) ? fmtP(p, alpha) : '—'] },
         ...(bern ? [{ t: [acc === null ? 'Not reached' : String(acc)] }, { t: [unacc === null ? 'None' : String(unacc)] }] : []),
-        ...(bin && ex ? [{ t: [worse === null ? 'None' : String(worse)] }, { t: [better2 === null ? 'None' : String(better2)] }] : []),
+        ...(bin && ex ? [{ t: [worse === null ? 'None' : String(worse) + (reset && nW > 1 ? ` (${nW} signals)` : '')] }, { t: [better2 === null ? 'None' : String(better2) + (reset && nB > 1 ? ` (${nB} signals)` : '')] }] : []),
         ...(vladOn ? [{ t: [Math.abs(vg) < 0.05 ? '0' : `${vg > 0 ? '+' : '−'}${fmt(Math.abs(vg), 1)}`] }] : [])]);
       if (bin && ex && sets.size === 1) raSeries = { up, lo };
-      if (bin && ex) raAll.push({ name: plain(String(name)), up, lo, worse, better2 });
+      if (bin && ex) raAll.push({ name: plain(String(name)), up, lo, worse, better2, sigW, sigB });
+      if (vladOn) vladSig.set(vladS[vladS.length - 1], worse !== null || better2 !== null);
       series.push({ name: sets.size > 1 ? plain(String(name)) : 'CUSUM', x: cs.map((_, j) => j + 1), y: cs, pi: pi++ });
       if (sets.size === 1) vl = tp;
       const better = B.length && (S.mean(B) < S.mean(A)) ? (bin ? 'a lower rate of' : 'lower') : (bin ? 'a higher rate of' : 'higher');
-      sent.push(`${sets.size > 1 ? `For ${String(name).toLowerCase().startsWith(byLab.toLowerCase()) ? name : `${byLab.toLowerCase()} ${name}`}, the` : 'The'} ${ex ? 'risk-adjusted (observed − expected) ' : ''}CUSUM curve of ${lowerFirst(lab)}${bin ? ` (“${pos}”)` : ''} peaked at case ${tp} of ${n}, marking the end of the learning phase; ${B.length ? `the ${B.length} later cases had ${better} ${bin ? `“${pos}” (${fmt(100 * S.mean(B), 1)}% vs ${fmt(100 * S.mean(A), 1)}%${ex ? `; expected ${fmt(100 * S.mean(eB), 1)}% vs ${fmt(100 * S.mean(eA), 1)}%` : ''})` : `values (${fmt(S.mean(B), d)} vs ${fmt(S.mean(A), d)}${ex ? `; expected ${fmt(S.mean(eB), d)} vs ${fmt(S.mean(eA), d)}` : ''})`}${isFinite(p) ? `, a difference that was ${p <= alpha ? '' : 'not '}statistically significant${ex ? ' after allowing for case risk' : ''} (P value ${pTxt(p)})` : ''}.` : 'no later cases remained.'}`
-        + (vladOn ? ` By the last case, the VLAD showed ${Math.abs(vg) < 0.05 ? `as many “${pos}” as expected` : `${fmt(Math.abs(vg), 1)} ${vg > 0 ? 'fewer' : 'more'} “${pos}” than expected`} (${v.filter(x => x).length} observed, ${fmt(e.reduce((t, q) => t + q, 0), 1)} expected)${vlad.length ? `, its lowest point at case ${vlad.indexOf(Math.min(...vlad)) + 1}` : ''}.` : '')
-        + (bin && ex ? ` The risk-adjusted CUSUM (Steiner) ${worse !== null ? `signalled worse-than-expected results at case ${worse}` : 'never signalled worse-than-expected results'}${better2 !== null ? ` and better-than-expected results from case ${better2}` : ''}.` : '')
+      sent.push(`${sets.size > 1 ? `For ${String(name).toLowerCase().startsWith(byLab.toLowerCase()) ? name : `${byLab.toLowerCase()} ${name}`}, the` : 'The'} ${ex ? 'risk-adjusted (observed − expected) ' : ''}CUSUM curve of ${lowerFirst(lab)}${bin ? ` (“${pos}”)` : ''} ${noLearn ? `stayed at or below the expected from the start, so no learning phase was seen (${n} cases, ${bin ? `${fmt(100 * S.mean(v), 1)}% observed vs ${fmt(100 * S.mean(e), 1)}% expected` : `${fmt(S.mean(v), d)} observed vs ${fmt(S.mean(e), d)} expected`})` : cutIn >= 1 && cutIn < n ? `was split at case ${tp} of ${n}, the chosen end of the learning phase` : `peaked at case ${tp} of ${n}, marking the end of the learning phase`}${noLearn ? '.' : '; '}${noLearn ? '' : B.length ? `the ${B.length} later cases had ${better} ${bin ? `“${pos}” (${fmt(100 * S.mean(B), 1)}% vs ${fmt(100 * S.mean(A), 1)}%${ex ? `; expected ${fmt(100 * S.mean(eB), 1)}% vs ${fmt(100 * S.mean(eA), 1)}%` : ''})` : `values (${fmt(S.mean(B), d)} vs ${fmt(S.mean(A), d)}${ex ? `; expected ${fmt(S.mean(eB), d)} vs ${fmt(S.mean(eA), d)}` : ''})`}${isFinite(p) ? `, a difference that was ${p <= alpha ? '' : 'not '}statistically significant${ex ? ' after allowing for case risk' : ''} (P value ${pTxt(p)})` : ''}.` : 'no later cases remained.'}`
+        + (vladOn ? ` By the last case, the VLAD showed ${Math.abs(vg) < 0.05 ? `as many “${pos}” as expected` : `${fmt(Math.abs(vg), 1)} ${vg > 0 ? 'fewer' : 'more'} “${pos}” than expected`} (${v.filter(x => x).length} observed, ${fmt(e.reduce((t, q) => t + q, 0), 1)} expected)${vlad.indexOf(Math.min(...vlad)) > 0 ? `, its lowest point at case ${vlad.indexOf(Math.min(...vlad)) + 1}` : ''}.` : '')
+        + (bin && ex ? ` The risk-adjusted CUSUM (Steiner) ${worse !== null ? `signalled worse-than-expected results at case ${worse}${reset && nW > 1 ? ` (${nW} signals in all, restarting after each: cases ${listJoin(sigW.map(String))})` : ''}` : 'never signalled worse-than-expected results'}${better2 !== null ? ` and better-than-expected results from case ${better2}` : ''}.` : '')
         + (bern ? ` The Bernoulli CUSUM ${acc !== null ? `reached the acceptable rate of ${fmt(100 * p0, 1)}% at case ${acc}` : `did not reach the acceptable rate of ${fmt(100 * p0, 1)}%`}${unacc !== null ? ` and signalled the unacceptable rate of ${fmt(100 * p1, 1)}% at case ${unacc}` : ''}.` : ''));
     });
     if (!trows.length) return null; used.add(ex ? 'racusum' : 'cusum'); if (vladS.length) used.add('vlad');
-    const RAt = ex ? 'Risk-adjusted CUSUM' : 'CUSUM', figs = [{ sig: true, caption: `${RAt} learning curve of ${lowerFirst(lab)}${bin ? ` (“${pos}”)` : ''}${sets.size > 1 ? ` by ${byLab.toLowerCase()}` : ''}`,
+    const RAt = ex ? 'Risk-adjusted CUSUM' : 'CUSUM', figs = [!curveOn ? null : { sig: true, caption: `${RAt} learning curve of ${lowerFirst(lab)}${bin ? ` (“${pos}”)` : ''}${sets.size > 1 ? ` by ${byLab.toLowerCase()}` : ''}`,
       spec: { type: 'xy', hline: 0, ...(vl ? { vline: vl } : {}), xLabel: 'Case number', yLabel: ex ? `Observed − expected ${bin ? `“${pos}”` : lowerFirst(lab)}` : bin ? `CUSUM of “${pos}”` : `CUSUM of ${lowerFirst(lab)}`, legend: sets.size > 1, series } }];
     // one Steiner chart for all the surgeons: each keeps one colour, worse than expected above zero and better below, a dot at the first signal
-    if (raAll.length > 1) { const N = Math.max(...raAll.map(r => r.up.length)), ser = [];
+    if (raAll.length > 1 && steinOn) { const N = Math.max(...raAll.map(r => r.up.length)), ser = [];
       // more than six surgeons: only those who signal keep a colour, the others are drawn in grey behind them
       const many = raAll.length > 6, sig = r => r.worse !== null || r.better2 !== null; let ci = 0, greyNamed = false;
       [...raAll.filter(r => many && !sig(r)), ...raAll.filter(r => !many || sig(r))].forEach(r => { const xs = r.up.map((_, j) => j + 1), grey = many && !sig(r), k = grey ? 0 : ci++;
         const look = grey ? { color: '#C3C8D1', width: 3 } : { pi: k, width: 4 }, name = grey ? (greyNamed ? '' : `Other ${byLab.toLowerCase()}s (no signal)`) : r.name; if (grey) greyNamed = true;
         ser.push({ name, x: xs, y: r.up, ...look }, { x: xs, y: r.lo, ...look });
-        if (r.worse !== null) ser.push({ x: [r.worse], y: [r.up[r.worse - 1]], points: true, size: 10, ...look });
-        if (r.better2 !== null) ser.push({ x: [r.better2], y: [r.lo[r.better2 - 1]], points: true, size: 10, ...look }); });
+        r.sigW.forEach(c => ser.push({ x: [c], y: [r.up[c - 1]], points: true, size: 10, ...look }));
+        r.sigB.forEach(c => ser.push({ x: [c], y: [r.lo[c - 1]], points: true, size: 10, ...look })); });
       ser.push({ name: `Decision limits (±${fmt(hR, 2)})`, x: [1, N], y: [hR, hR], dash: true, color: '#555' }, { x: [1, N], y: [-hR, -hR], dash: true, color: '#555' });
       figs.push({ sig: true, caption: `Risk-adjusted CUSUM (Steiner) of “${pos}” by ${byLab.toLowerCase()}: above zero, worse than expected (odds ratio ${fmt(RA, 2)}); below zero, better than expected (odds ratio ${fmt(1 / RA, 2)}); a dot marks the first signal`,
         spec: { type: 'xy', hline: 0, ymin: -1.3 * hR, ymax: 1.3 * hR, xLabel: `Case number (of each ${byLab.toLowerCase()})`, yLabel: 'Log-likelihood ratio CUSUM', legend: true, series: ser } }); }
-    if (vladS.length) figs.push({ sig: true, caption: `Variable life-adjusted display (VLAD) of “${pos}”: cumulative expected − observed${sets.size > 1 ? ` by ${byLab.toLowerCase()}` : ''} (rising = fewer than expected)`,
-      spec: { type: 'xy', hline: 0, xLabel: 'Case number', yLabel: `“${pos}” avoided (expected − observed)`, legend: sets.size > 1, series: vladS } });
-    if (raSeries) { const N = raSeries.up.length, xs = raSeries.up.map((_, j) => j + 1);
+    if (vladS.length === 1) figs.push({ sig: true, caption: `Variable life-adjusted display (VLAD) of “${pos}”: cumulative expected − observed (rising = fewer than expected)`,
+      spec: { type: 'xy', hline: 0, xLabel: 'Case number', yLabel: `“${pos}” avoided (expected − observed)`, legend: false, series: vladS } });
+    // VLAD of every surgeon: each line labelled at its end with a dot at its lowest point; with more than six, only the surgeons the Steiner chart flagged
+    // (or, if none, the lowest and highest at the end) keep a colour
+    if (vladS.length > 1) { const many = vladS.length > 6, last = r => r.y[r.y.length - 1];
+      let hl = new Set(vladS.filter(r => vladSig.get(r))); if (many && !hl.size) { const srt = [...vladS].sort((x, y) => last(x) - last(y)); hl = new Set([srt[0], srt[srt.length - 1]]); }
+      const ser = []; let ci = 0, greyNamed = false;
+      [...vladS.filter(r => many && !hl.has(r)), ...vladS.filter(r => !many || hl.has(r))].forEach(r => { const grey = many && !hl.has(r), look = grey ? { color: '#C3C8D1', width: 3 } : { pi: ci++, width: 4 };
+        const name = grey ? (greyNamed ? '' : `Other ${byLab.toLowerCase()}s`) : r.name; if (grey) greyNamed = true; const j = r.y.indexOf(Math.min(...r.y));
+        ser.push({ name, x: r.x, y: r.y, ...look, ...(grey ? {} : { label: r.name.replace(new RegExp('^' + byLab.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*', 'i'), '') }) });
+        if (!grey) ser.push({ x: [j + 1], y: [r.y[j]], points: true, size: 9, ...look }); });
+      figs.push({ sig: true, caption: `Variable life-adjusted display (VLAD) of “${pos}” by ${byLab.toLowerCase()}: cumulative expected − observed (rising = fewer than expected); a dot marks each ${byLab.toLowerCase()}'s lowest point`,
+        spec: { type: 'xy', hline: 0, xLabel: `Case number (of each ${byLab.toLowerCase()})`, yLabel: `“${pos}” avoided (expected − observed)`, legend: true, series: ser } }); }
+    if (raSeries && steinOn) { const N = raSeries.up.length, xs = raSeries.up.map((_, j) => j + 1);
       figs.push({ sig: true, caption: `Risk-adjusted CUSUM (Steiner) of “${pos}”: worse than expected (odds ratio ${fmt(RA, 2)}) above zero, better than expected (odds ratio ${fmt(1 / RA, 2)}) below`,
         spec: { type: 'xy', hline: 0, ymin: -1.3 * hR, ymax: 1.3 * hR, xLabel: 'Case number', yLabel: 'Log-likelihood ratio CUSUM', series: [{ name: 'Worse than expected', x: xs, y: raSeries.up, color: '#C0392B' }, { name: 'Better than expected', x: xs, y: raSeries.lo, color: '#1E8449' },
           { name: `Decision limit (±${fmt(hR, 2)})`, x: [1, N], y: [hR, hR], dash: true, color: '#555' }, { x: [1, N], y: [-hR, -hR], dash: true, color: '#555' }] } }); }
     // Bernoulli CUSUM of every surgeon on one chart: a dot where the acceptable rate is reached (below) or the unacceptable rate signalled (above)
-    if (bern && bAll.length > 1) { const N = Math.max(...bAll.map(r => r.bl.length)), many = bAll.length > 6, ser = []; let ci = 0, greyNamed = false;
+    if (bern && bernOn && bAll.length > 1) { const N = Math.max(...bAll.map(r => r.bl.length)), many = bAll.length > 6, ser = []; let ci = 0, greyNamed = false;
       [...bAll.filter(r => many && r.unacc === null), ...bAll.filter(r => !many || r.unacc !== null)].forEach(r => { const grey = many && r.unacc === null, look = grey ? { color: '#C3C8D1', width: 3 } : { pi: ci++, width: 4 };
         const name = grey ? (greyNamed ? '' : `Other ${byLab.toLowerCase()}s (no unacceptable signal)`) : r.name; if (grey) greyNamed = true;
         ser.push({ name, x: r.bl.map((_, j) => j + 1), y: r.bl, ...look });
         [r.acc, r.unacc].forEach(c => { if (c !== null) ser.push({ x: [c], y: [r.bl[c - 1]], points: true, size: 10, ...look }); }); });
-      const lo = Math.min(-1.5 * h, ...bAll.flatMap(r => r.bl)), hi = Math.max(1.3 * h, ...bAll.flatMap(r => r.bl));
-      ser.push({ name: `Unacceptable limit (+${fmt(h, 2)})`, x: [1, N], y: [h, h], dash: true, color: '#C0392B' }, { name: `Acceptable limit (−${fmt(h, 2)})`, x: [1, N], y: [-h, -h], dash: true, color: '#1E8449' });
+      const lo = Math.min(-1.5 * hL, ...bAll.flatMap(r => r.bl)), hi = Math.max(1.3 * hU, ...bAll.flatMap(r => r.bl));
+      ser.push({ name: `Unacceptable limit (+${fmt(hU, 2)})`, x: [1, N], y: [hU, hU], dash: true, color: '#C0392B' }, { name: `Acceptable limit (−${fmt(hL, 2)})`, x: [1, N], y: [-hL, -hL], dash: true, color: '#1E8449' });
       figs.push({ sig: true, caption: `Bernoulli CUSUM of “${pos}” by ${byLab.toLowerCase()} (acceptable ${fmt(100 * p0, 1)}%, unacceptable ${fmt(100 * p1, 1)}%); a dot marks where each reached the acceptable rate or signalled the unacceptable rate`,
         spec: { type: 'xy', hline: 0, ymin: lo, ymax: hi, xLabel: `Case number (of each ${byLab.toLowerCase()})`, yLabel: 'Bernoulli CUSUM', legend: true, series: ser } }); }
-    if (bern) { const N = Math.max(...series.map(x => x.x.length)); let b = 0; const big = [...sets.values()].length === 1 ? [...sets.values()][0].map(c => c.v) : null;
+    if (bern && bernOn) { const N = Math.max(...series.map(x => x.x.length)); let b = 0; const big = [...sets.values()].length === 1 ? [...sets.values()][0].map(c => c.v) : null;
       if (big) figs.push({ sig: true, caption: `Bernoulli CUSUM of “${pos}” with decision limits (acceptable ${fmt(100 * p0, 1)}%, unacceptable ${fmt(100 * p1, 1)}%)`,
-        spec: { type: 'xy', hline: 0, ymin: -1.5 * h, xLabel: 'Case number', yLabel: 'Bernoulli CUSUM', series: [{ name: 'CUSUM', x: big.map((_, j) => j + 1), y: big.map(x => (b += x ? 1 - sB : -sB)) },
-          { name: `Unacceptable limit (+${fmt(h, 2)})`, x: [1, N], y: [h, h], dash: true, color: '#C0392B' }, { name: `Acceptable limit (−${fmt(h, 2)})`, x: [1, N], y: [-h, -h], dash: true, color: '#1E8449' }] } }); }
+        spec: { type: 'xy', hline: 0, ymin: -1.5 * hL, xLabel: 'Case number', yLabel: 'Bernoulli CUSUM', series: [{ name: 'CUSUM', x: big.map((_, j) => j + 1), y: big.map(x => (b += x ? 1 - sB : -sB)) },
+          { name: `Unacceptable limit (+${fmt(hU, 2)})`, x: [1, N], y: [hU, hU], dash: true, color: '#C0392B' }, { name: `Acceptable limit (−${fmt(hL, 2)})`, x: [1, N], y: [-hL, -hL], dash: true, color: '#1E8449' }] } }); }
+    // moving average of the outcome over the last k cases, the classic learning-curve plot
+    if (maAll.length) { const one = maAll.length === 1, r0 = maAll[0];
+      figs.push({ sig: true, caption: `Moving average of ${lowerFirst(lab)}${bin ? ` (rate of “${pos}”, %)` : ''} over the last ${maW} cases${one ? '' : ` by ${byLab.toLowerCase()}`}`,
+        spec: { type: 'xy', ...(one && vl ? { vline: vl } : {}), xLabel: 'Case number', yLabel: bin ? `Rate of “${pos}” (%), last ${maW} cases` : `${lab}, mean of the last ${maW} cases`, legend: !one,
+          series: [...(one && !bin ? [{ name: 'Each case', x: r0.v.map((_, j) => j + 1), y: r0.v, points: true, line: false, size: 5, alpha: 0.35, color: '#8A94A6' }] : []),
+            ...maAll.map((r, k) => ({ name: one ? `Moving average (${maW} cases)` : r.name, x: r.y.map((_, j) => j + 1), y: r.y, pi: k, width: 4 }))] } }); }
     return { kind: 'cusum', title: `${RAt} learning curve of ${lowerFirst(lab)}${bin ? ` (“${pos}”)` : ''}${a.by ? ` by ${byLab.toLowerCase()}` : ''}`, head, rows: trows,
       footnote: [`Cases in ${a.second ? `order of ${lowerFirst(plain(columnLabel(cfg, a.second)))}` : 'the order of the sheet'}; CUSUM = cumulative sum of (x − ${ex ? 'expected' : 'mean of the cases'}), x = ${bin ? `1 for “${pos}” and 0 otherwise` : 'the value of each case'}${ex ? `; ${riskTxt}` : ''}`,
-        `turning point: the case where the curve is ${ex ? 'highest (the excess over expected stops growing)' : 'furthest from zero'}, ending the learning phase`, `phases: ${bin ? 'n (%)' : meanSdName()}${ex ? ' [expected]' : ''}${tests.size ? `, ${listJoin([...tests])}` : ''}`,
-        bern ? `Bernoulli CUSUM: a failure adds ${fmt(1 - sB, 3)} and a success subtracts ${fmt(sB, 3)}; decision limits ±${fmt(h, 2)} (α = β = 0.10)` : '',
+        cutIn >= 1 ? `learning phase: the first ${cutIn} cases, as chosen` : `turning point: the case where the curve is ${ex ? 'highest (the excess over expected stops growing)' : 'furthest from zero'}, ending the learning phase`, `phases: ${bin ? 'n (%)' : meanSdName()}${ex ? ' [expected]' : ''}${tests.size ? `, ${listJoin([...tests])}` : ''}`,
+        bern ? `Bernoulli CUSUM: a failure adds ${fmt(1 - sB, 3)} and a success subtracts ${fmt(sB, 3)}; decision limits ${Math.abs(hU - hL) < 1e-9 ? `±${fmt(hU, 2)}` : `+${fmt(hU, 2)} and −${fmt(hL, 2)}`} (${bA === bB ? `α = β = ${bA.toFixed(2)}` : `α = ${bA.toFixed(2)}, β = ${bB.toFixed(2)}`})` : '',
         vladOn ? `VLAD: cumulative sum of (expected risk − x), positive values are “${pos}” avoided compared with the expected` : '',
-        bin && ex ? `risk-adjusted CUSUM (Steiner): log-likelihood ratio for an odds ratio of ${fmt(RA, 2)} (worse) and ${fmt(1 / RA, 2)} (better) against the expected risk, decision limit h = ${fmt(hR, 2)}` : ''].filter(Boolean).join('; ') + '.',
-      comment: sent.join(' '), figures: figs, meta: {} };
+        bin && ex ? `risk-adjusted CUSUM (Steiner): log-likelihood ratio for an odds ratio of ${fmt(RA, 2)} (worse) and ${fmt(1 / RA, 2)} (better) against the expected risk, decision limit h = ${fmt(hR, 2)}${reset ? ', restarted at zero after each signal' : ''}` : '', minN !== 10 && a.by ? `${byLab.toLowerCase()}s with fewer than ${minN} cases left out` : ''].filter(Boolean).join('; ') + '.',
+      comment: sent.join(' '), figures: figs.filter(Boolean), meta: {} };
   }
   // funnel plot: each unit's (risk-adjusted) rate or mean against its number of cases, with 95% and 99.8% control limits around the overall value
   function funnelSection(a, cfg, rows, alpha, d, used) {

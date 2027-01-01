@@ -250,6 +250,16 @@ This writes `Prof_MSE_Easy_Stat.html` at the repository root.
 
 ## Newest additions
 
+- **VLAD chart per surgeon, improved.** Each surgeon's line is labelled at its end, with a dot at its lowest point. With more than six surgeons, only those the Steiner chart flagged keep a colour (or, if none was flagged, the lowest and highest); the rest are grey.
+- **More CUSUM options** (step 8 → CUSUM → More options). All of them default to the previous behaviour:
+  - minimum cases per operator (was fixed at 10);
+  - end the learning phase at a chosen case instead of the turning point;
+  - a moving-average chart over the last k cases: the classic learning-curve plot, one line per surgeon, with each case as a faint dot for a number;
+  - Bernoulli CUSUM α (false alarm) and β (missed signal), giving asymmetric decision limits;
+  - Steiner chart: restart at zero after each signal and count repeated signals;
+  - switches to show or hide the CUSUM curve, Bernoulli and Steiner charts (VLAD already had one).
+- Fix: a risk-adjusted curve that never rises above the expected now reports "no learning phase was seen", instead of a turning point at case 1.
+
 - **Bernoulli CUSUM chart per surgeon.** When a CUSUM with acceptable / unacceptable failure rates is split by operator, all surgeons' Bernoulli CUSUMs are drawn on one chart:
   - each surgeon in one colour, with the red unacceptable and green acceptable limits;
   - a dot where each surgeon reached the acceptable rate or signalled the unacceptable rate;

@@ -4188,6 +4188,15 @@
           + select('riskCol', isC ? 'Predicted risk of each case (e.g. POSSUM %; or tick risk factors below)' : 'Expected value of each case (or tick risk factors below)', num.filter(c => c.col !== a.outcome), a.riskCol)
           + (isC && (a.riskCol || (a.predictors || []).length) ? inp('orA', 'Steiner CUSUM: odds ratio to detect', '2', a.orA, 'number') + inp('hR', 'Decision limit h', '4.5', a.hR, 'number')
             + `<div><label class="check" style="margin-top:22px"><input type="checkbox" data-af="vlad" ${a.vlad !== false ? 'checked' : ''}><span>VLAD chart (cumulative expected − observed)</span></label></div>` : '')
+          + `<div class="adv-sep" style="grid-column:1/-1;margin:10px 0 0">More options</div>`
+          + inp('minN', 'Minimum cases per operator', '10', a.minN, 'number')
+          + inp('cut', 'End the learning phase at case (optional: instead of the turning point)', 'turning point', a.cut, 'number')
+          + inp('ma', 'Moving-average chart: window of cases (optional)', 'e.g. 10', a.ma, 'number')
+          + (isC && a.p0 ? inp('bA', 'Bernoulli CUSUM: α (false alarm rate)', '0.10', a.bA, 'number') + inp('bB', 'Bernoulli CUSUM: β (missed signal rate)', '0.10', a.bB, 'number') : '')
+          + (isC && (a.riskCol || (a.predictors || []).length) ? `<div><label class="check" style="margin-top:22px"><input type="checkbox" data-af="reset" ${a.reset ? 'checked' : ''}><span>Steiner CUSUM: restart at zero after each signal (count repeated signals)</span></label></div>` : '')
+          + `<div><label class="check" style="margin-top:22px"><input type="checkbox" data-af="curveFig" ${a.curveFig !== false ? 'checked' : ''}><span>CUSUM curve chart</span></label></div>`
+          + (isC && a.p0 ? `<div><label class="check" style="margin-top:22px"><input type="checkbox" data-af="bernFig" ${a.bernFig !== false ? 'checked' : ''}><span>Bernoulli CUSUM chart</span></label></div>` : '')
+          + (isC && (a.riskCol || (a.predictors || []).length) ? `<div><label class="check" style="margin-top:22px"><input type="checkbox" data-af="steinFig" ${a.steinFig !== false ? 'checked' : ''}><span>Steiner (risk-adjusted) chart</span></label></div>` : '')
           + '<p class="legend-note" style="margin:22px 0 0;grid-column:1/-1">The curve adds up (value − mean) case by case: it rises while results are worse than average and falls once they are better. Its peak, the turning point, ends the learning phase; the cases before and after it are compared. With a predicted risk or risk factors, the curve adds up (observed − expected), so a run of high-risk cases is not mistaken for poor results.</p>';
         predLabel = 'Risk factors (optional: the expected outcome of each case is fitted from them)'; preds = cols.filter(c => c.col !== a.outcome && c.col !== a.by && c.col !== a.second && (c.kind === 'numeric' || isCat(c))); }
       if (t === 'funnel') { const oc = cols.find(c => c.col === a.outcome), isC = oc && oc.kind !== 'numeric';

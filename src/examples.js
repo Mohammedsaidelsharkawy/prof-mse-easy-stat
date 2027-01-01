@@ -414,7 +414,7 @@ const Examples = (() => {
       title: 'Learning curve of laparoscopic cholecystectomy for two newly trained surgeons: a cumulative sum (CUSUM) analysis',
       options: { figNotes: true },
       levels: { ASA_class: ['I', 'II', 'III'] },
-      advanced: [{ type: 'cusum', outcome: 'Operative_time_min', second: 'Case_no', by: 'Surgeon' },
+      advanced: [{ type: 'cusum', outcome: 'Operative_time_min', second: 'Case_no', by: 'Surgeon', ma: '10' },
         { type: 'cusum', outcome: 'Operative_time_min', second: 'Case_no' },
         { type: 'cusum', outcome: 'Complication', positive: 'Yes', second: 'Case_no', p0: '8', p1: '20' },
         { type: 'cusum', outcome: 'Complication', positive: 'Yes', second: 'Case_no', by: 'Surgeon', p0: '8', p1: '20' },
@@ -447,7 +447,7 @@ const Examples = (() => {
         { type: 'funnel', outcome: 'Complication', positive: 'Yes', by: 'Surgeon', riskCol: 'Predicted_risk_pct' },
         { type: 'funnel', outcome: 'Hospital_stay_days', by: 'Surgeon', predictors: ['Age_years', 'ASA_class', 'Emergency'] },
         { type: 'cusum', outcome: 'Complication', positive: 'Yes', second: 'Patient_ID', by: 'Surgeon', p0: '10', p1: '20' },
-        { type: 'cusum', outcome: 'Complication', positive: 'Yes', second: 'Patient_ID', by: 'Surgeon', riskCol: 'Predicted_risk_pct', vlad: false }],
+        { type: 'cusum', outcome: 'Complication', positive: 'Yes', second: 'Patient_ID', by: 'Surgeon', riskCol: 'Predicted_risk_pct' }],
       rows() {
         const R = rng(1414), out = [];
         // volume, share of emergencies and the surgeon's own effect on the odds of a complication
