@@ -250,6 +250,12 @@ This writes `Prof_MSE_Easy_Stat.html` at the repository root.
 
 ## Newest additions
 
+- **Report language in the account menu.** When you're signed in on the website, the 🌐 language picker (English, Arabic, or both, for the labels of tables and figures) is a row in the account (avatar) menu instead of a header button. Offline, or when not signed in, it stays in the header.
+- **Funnel plot with Bernoulli limits** (funnel → Control limits → Bernoulli). Each patient is counted as a Bernoulli trial with their own predicted risk. The plot shows observed / expected against expected events, with centre line 1.
+  - Each consultant's 95% and 99.8% limits come from the exact distribution of events given their own patients' risks (Poisson-binomial), so the limits reflect case mix as well as volume. They are tighter than binomial limits when risks vary.
+  - The funnel lines are drawn for a unit of average risk, and a vertical bar shows each consultant's own 95% limits.
+  - Shown in the emergency laparotomy example.
+
 - **New example: Outcome monitoring — emergency laparotomy (repeated CUSUM signals).** 720 consecutive emergency laparotomies with a predicted 30-day mortality for each patient. A spell of poorer care in cases 261–520 raises the odds of death.
   - With restarts after each signal, the risk-adjusted (Steiner) CUSUM signals worse-than-expected results five times, at cases 303, 329, 396, 455 and 518, all inside the bad spell. It settles afterwards.
   - Also a VLAD, a 60-case moving average, CUSUMs per consultant (Consultant B signals twice) and a risk-adjusted funnel plot.

@@ -73,7 +73,14 @@
   if (acts && !$('#u40Lang')) {
     const b = document.createElement('select'); b.id = 'u40Lang'; b.className = 'btn light small'; b.title = 'Language of the labels in the report (tables, figures)'; b.style.width = 'auto';
     b.innerHTML = '<option value="en">🌐 EN</option><option value="ar">🌐 ع</option><option value="both">🌐 EN + ع</option>';
-    const th = $('#btnTheme'); th ? th.after(b) : acts.appendChild(b);
+    // signed in on the website: the picker lives in the account (avatar) menu, as a row under the name; otherwise in the header
+    const inMenu = () => { const m = document.querySelector('.cloud-user .cloud-menu'); if (!m || b.closest('.cloud-menu')) return !!m;
+      const row = document.createElement('label'); row.className = 'u40-lang-row'; row.title = b.title;
+      row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;margin:2px 0;font-weight:600;cursor:default';
+      row.innerHTML = '<span style="white-space:nowrap">🌐 Language</span>'; b.className = 'u40-lang-menu'; b.style.cssText = 'width:auto;max-width:170px;padding:4px 8px;border-radius:8px;border:1px solid #cfd3e0;font:inherit;font-size:13px;background:#fff;color:#222';
+      [...b.options].forEach(o => { o.textContent = { en: 'English', ar: 'العربية', both: 'English + العربية' }[o.value]; });
+      row.appendChild(b); const who = m.querySelector('.cloud-who'); who ? who.after(row) : m.prepend(row); return true; };
+    if (!inMenu()) { const th = $('#btnTheme'); th ? th.after(b) : acts.appendChild(b); const t = setInterval(() => { if (inMenu()) clearInterval(t); }, 1000); setTimeout(() => clearInterval(t), 15000); }
     b.onchange = () => { const o = document.getElementById('optLabelLang'); if (o) { o.value = b.value; o.dispatchEvent(new Event('change', { bubbles: true })); } if (S().cfg && S().cfg.options) S().cfg.options.labelLang = b.value; toast(b.value === 'en' ? 'Report labels in English' : b.value === 'ar' ? 'Report labels in Arabic' : 'Report labels in English and Arabic'); };
     setInterval(() => { const o = S().cfg && S().cfg.options; if (o && o.labelLang && b.value !== o.labelLang && document.activeElement !== b) b.value = o.labelLang; }, 1500);
   }
