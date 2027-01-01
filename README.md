@@ -250,6 +250,15 @@ This writes `Prof_MSE_Easy_Stat.html` at the repository root.
 
 ## Newest additions
 
+- **CUSUM chart for length of stay per hospital**, plus new CUSUM options for numeric outcomes:
+  - **Log scale:** for skewed values such as hospital stay. The table shows geometric observed [expected] and an observed / expected ratio, and the by-period chart shows the geometric ratio.
+  - **Cap extreme values at a percentile** (winsorising, for example 99). The caps and the number of values capped are reported.
+  - **Tabular (Page) CUSUM:** two-sided and standardised, with k (half the shift to detect, default 0.5 SD) and a decision interval h (default 5). It signals sustained rises *and* falls, restarts after each signal, and lists every signal. The footnote gives the expected number of cases between false alarms (Siegmund's approximation), so h can be chosen knowingly. With more than six units, those that never signal are greyed.
+  - **Fast initial response:** the sums start, and restart after a signal, at h/2.
+  - **Target value:** the reference for an unadjusted chart, instead of the overall mean.
+  - **Date of each signal** (any CUSUM ordered by a date), for example "196 (2023-07-19)", in the table and the comments.
+  - In the 12-hospital example, Hospital 05 starts keeping patients longer in July 2023. The risk-adjusted tabular CUSUM of log stay flags it from 19 July 2023, and flags Hospital 08's shorter stays.
+
 - **Funnel plot for length of stay per hospital** (funnel → a numeric outcome → **Log scale**). Skewed values such as hospital stay are compared on the log scale and shown as geometric means, with the limits back-transformed. A **Ratio to overall** column gives, for example, 1.22 = 22% longer than the overall stay. It can be risk-adjusted by ticking risk factors (a regression on log stay) or with an expected-stay column, and it works with the caterpillar plot.
   - Added to the 12-hospital cardiac example. Unadjusted, Hospitals 05 and 12 both have long stays. After adjusting for age, LVEF, urgency, redo and diabetes, only 05 stays above the limits (ratio 1.22): Hospital 12's long stays are explained by its emergencies. Hospital 08 discharges sooner (0.86).
 

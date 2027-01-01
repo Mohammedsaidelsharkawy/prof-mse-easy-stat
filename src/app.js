@@ -4194,6 +4194,12 @@
           + inp('cut', 'End the learning phase at case (optional: instead of the turning point)', 'turning point', a.cut, 'number')
           + inp('ma', 'Moving-average chart: window of cases (optional)', 'e.g. 10', a.ma, 'number')
           + (isC && (a.riskCol || (a.predictors || []).length) ? inp('ewma', 'Risk-adjusted EWMA chart: λ (optional, e.g. 0.02)', 'none', a.ewma, 'number') : '')
+          + (oc && !isC ? `<div><label class="check" style="margin-top:22px"><input type="checkbox" data-af="log" ${a.log ? 'checked' : ''}><span>Log scale: skewed values such as length of stay (geometric means)</span></label></div>`
+            + inp('wins', 'Cap extreme values at percentile (optional, e.g. 99)', 'none', a.wins, 'number')
+            + (!a.riskCol && !(a.predictors || []).length ? inp('target', 'Target value (optional: tabular CUSUM reference instead of the overall mean)', 'overall mean', a.target, 'number') : '')
+            + `<div><label class="check" style="margin-top:22px"><input type="checkbox" data-af="tab" ${a.tab ? 'checked' : ''}><span>Tabular CUSUM: signal sustained shifts up or down (standardised, decision interval h)</span></label></div>`
+            + (a.tab ? inp('kN', 'Tabular CUSUM: k, shift to detect / 2 (SD units)', '0.5', a.kN, 'number') + inp('hN', 'Tabular CUSUM: decision interval h (SD units)', '5', a.hN, 'number') + `<div><label class="check" style="margin-top:22px"><input type="checkbox" data-af="fir" ${a.fir ? 'checked' : ''}><span>Fast initial response: start and restart at h / 2</span></label></div>` : '') : '')
+          + (a.second ? `<div><label class="check" style="margin-top:22px"><input type="checkbox" data-af="dates" ${a.dates ? 'checked' : ''}><span>Show the date of each signal</span></label></div>` : '')
           + (a.second ? `<div><label class="f">Observed vs expected by period (dates only)</label><select data-af="period"><option value="">No</option>${['month', 'quarter', 'year'].map(k => `<option value="${k}" ${a.period === k ? 'selected' : ''}>By ${k}</option>`).join('')}</select></div>` : '')
           + (isC && a.p0 ? inp('bA', 'Bernoulli CUSUM: α (false alarm rate)', '0.10', a.bA, 'number') + inp('bB', 'Bernoulli CUSUM: β (missed signal rate)', '0.10', a.bB, 'number') : '')
           + (isC && (a.riskCol || (a.predictors || []).length) ? `<div><label class="check" style="margin-top:22px"><input type="checkbox" data-af="reset" ${a.reset ? 'checked' : ''}><span>Steiner CUSUM: restart at zero after each signal (count repeated signals)</span></label></div>` : '')
