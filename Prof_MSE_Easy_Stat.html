@@ -26571,12 +26571,15 @@ const Analysis = (() => {
     if (!a.outcome || !a.by) return null;
     const bin = columnKind(cfg, rows, a.outcome) !== 'numeric', pos = a.positive;
     if (bin && !pos) return null;
-    const val = r => bin ? (toCat(r[a.outcome]) === null ? NaN : +(toCat(r[a.outcome]).toLowerCase() === String(pos).toLowerCase())) : toNum(r[a.outcome]);
-    const { ex, riskTxt } = expectedOutcome(a, cfg, rows, bin, val, [a.by]);
+    // log scale for a skewed outcome such as length of stay: the units are compared on log values, shown back-transformed as geometric means
+    const lg = !bin && !!a.log, val = r => bin ? (toCat(r[a.outcome]) === null ? NaN : +(toCat(r[a.outcome]).toLowerCase() === String(pos).toLowerCase())) : lg ? (toNum(r[a.outcome]) > 0 ? Math.log(toNum(r[a.outcome])) : NaN) : toNum(r[a.outcome]);
+    let { ex, riskTxt } = expectedOutcome(a, cfg, rows, bin, val, [a.by]);
+    if (lg && ex && a.riskCol) ex = ex.map(v => v > 0 ? Math.log(v) : NaN);
+    if (lg) d = Math.max(d, 1);
     const lab = plain(columnLabel(cfg, a.outcome)), byLab = plain(columnLabel(cfg, a.by)), units = new Map(); let all = [];
     rows.forEach((r, i) => { const v = val(r), k = toCat(r[a.by]); if (!isFinite(v) || k === null || (ex && !isFinite(ex[i]))) return; const c = { v, e: ex ? ex[i] : NaN }; all.push(c); if (!units.has(k)) units.set(k, []); units.get(k).push(c); });
     if (units.size < 3 || all.length < 20) return null;
-    const N = all.length, c0 = S.mean(all.map(c => c.v)), sc = bin ? 100 : 1;
+    const N = all.length, c0 = S.mean(all.map(c => c.v)), sc = bin ? 100 : 1, T = x => lg ? Math.exp(x) : sc * x;
     // the predicted risks are recalibrated to this department (expected total = observed total), so the adjusted rates centre on the overall rate
     const cal = ex && bin ? all.reduce((t, c) => t + c.v, 0) / all.reduce((t, c) => t + c.e, 0) : 1;
     // numeric: spread of the case values (or of observed − expected) within the units
@@ -26658,38 +26661,39 @@ const Analysis = (() => {
       const where = y > u3 ? 3 : y > u2 ? 2 : y < l3 ? -3 : y < l2 ? -2 : 0; return { name, n, O, E, y, L, where };
     }).sort((x, y) => String(x.name).localeCompare(String(y.name), undefined, { numeric: true }));
     const posTxt = { 3: 'Above 99.8% limit', 2: 'Above 95% limit', 0: 'Within limits', '-2': 'Below 95% limit', '-3': 'Below 99.8% limit' };
-    const head = [byLab, 'Cases', bin ? `Observed “${pos}”, n (%)` : `Observed, ${meanSdName()}`, ...(ex ? [bin ? 'Expected, n (%)' : 'Expected, mean', bin ? 'Risk-adjusted rate (%)' : 'Risk-adjusted mean'] : []), ...(ex && bin ? ['Observed / expected'] : []), '95% limits', ...(a.od ? ['z', 'P value'] : []), 'Position'];
+    const head = [byLab, 'Cases', bin ? `Observed “${pos}”, n (%)` : lg ? 'Observed, geometric mean' : `Observed, ${meanSdName()}`, ...(ex ? [bin ? 'Expected, n (%)' : lg ? 'Expected, geometric mean' : 'Expected, mean', bin ? 'Risk-adjusted rate (%)' : lg ? 'Risk-adjusted geometric mean' : 'Risk-adjusted mean'] : []), ...(ex && bin ? ['Observed / expected'] : []), ...(lg ? ['Ratio to overall'] : []), '95% limits', ...(a.od ? ['z', 'P value'] : []), 'Position'];
     const rowsT = out.map(u => { const [l3, l2, u2, u3] = Ps.map(P => lim(u.n, P));
-      return [{ t: [String(u.name)], b: true }, { t: [String(u.n)] }, { t: [bin ? npc(u.O, 100 * u.O / u.n, u.n) : msd(S.mean(u.L.map(c => c.v)), S.sd(u.L.map(c => c.v)), d)] },
-        ...(ex ? [{ t: [bin ? `${fmt(u.E, 1)} (${fmt(100 * u.E / u.n, 1)}%)` : fmt(u.E / u.n, d)] }, { t: [fmt(sc * u.y, bin ? 1 : d)] }] : []), ...(ex && bin ? [{ t: [u.E > 0 ? fmt(u.O / u.E, 2) : '—'] }] : []),
-        { t: [`${fmt(sc * l2, bin ? 1 : d)} to ${fmt(sc * u2, bin ? 1 : d)}`] }, ...(a.od ? (z => [{ t: [fmt(z, 2)] }, { t: [fmtP(pz(z), alpha)] }])((u.y - c0) / Math.sqrt(s2f(u.n) + tau2)) : []), { t: [posTxt[u.where]], b: u.where !== 0 }]; });
+      return [{ t: [String(u.name)], b: true }, { t: [String(u.n)] }, { t: [bin ? npc(u.O, 100 * u.O / u.n, u.n) : lg ? fmt(Math.exp(S.mean(u.L.map(c => c.v))), d) : msd(S.mean(u.L.map(c => c.v)), S.sd(u.L.map(c => c.v)), d)] },
+        ...(ex ? [{ t: [bin ? `${fmt(u.E, 1)} (${fmt(100 * u.E / u.n, 1)}%)` : fmt(lg ? Math.exp(u.E / u.n) : u.E / u.n, d)] }, { t: [fmt(T(u.y), bin ? 1 : d)] }] : []), ...(ex && bin ? [{ t: [u.E > 0 ? fmt(u.O / u.E, 2) : '—'] }] : []), ...(lg ? [{ t: [fmt(Math.exp(u.y - c0), 2)] }] : []),
+        { t: [`${fmt(T(l2), bin ? 1 : d)} to ${fmt(T(u2), bin ? 1 : d)}`] }, ...(a.od ? (z => [{ t: [fmt(z, 2)] }, { t: [fmtP(pz(z), alpha)] }])((u.y - c0) / Math.sqrt(s2f(u.n) + tau2)) : []), { t: [posTxt[u.where]], b: u.where !== 0 }]; });
     // the funnel: limits over a grid of case numbers, one labelled point per unit
     const nMax = Math.max(...out.map(u => u.n)) * 1.08, nMin = Math.max(1, Math.min(...out.map(u => u.n)) * 0.8), grid = [];
     for (let k = 0; k <= 80; k++) grid.push(Math.max(1, Math.round(nMin * Math.pow(nMax / nMin, k / 80)))); const gx = [...new Set(grid)];
-    const curve = (P, name, color, dash) => ({ name, x: gx, y: gx.map(n => sc * lim(n, P)), color, dash, width: 3 });
-    const series = [{ name: `Overall (${fmt(sc * c0, bin ? 1 : d)}${bin ? '%' : ''})`, x: [gx[0], gx[gx.length - 1]], y: [sc * c0, sc * c0], color: '#555', width: 3 },
+    const curve = (P, name, color, dash) => ({ name, x: gx, y: gx.map(n => T(lim(n, P))), color, dash, width: 3 });
+    const series = [{ name: `Overall (${fmt(T(c0), bin ? 1 : d)}${bin ? '%' : ''})`, x: [gx[0], gx[gx.length - 1]], y: [T(c0), T(c0)], color: '#555', width: 3 },
       curve(0.975, '95% limits', '#E67E22', true), curve(0.025, '', '#E67E22', true), curve(0.999, '99.8% limits', '#C0392B', true), curve(0.001, '', '#C0392B', true),
-      ...out.map(u => ({ x: [u.n], y: [sc * u.y], points: true, line: true, size: 9, color: u.where > 0 ? '#C0392B' : u.where < 0 ? '#1E8449' : '#2E4A7D', label: labelOf(u) }))];
-    const yLo = Math.min(...out.map(u => sc * u.y), sc * lim(Math.round(nMin), 0.001)), yHi = Math.max(...out.map(u => sc * u.y), sc * lim(Math.round(nMin), 0.999));
-    const what = bin ? `${ex ? 'risk-adjusted ' : ''}rate of ${lowerFirst(lab)} (“${pos}”)` : `${ex ? 'risk-adjusted ' : ''}${lowerFirst(lab)}`;
-    const grp = w => out.filter(u => w(u.where)).map(u => `${u.name} (${fmt(sc * u.y, bin ? 1 : d)}${bin ? '%' : ''}, ${u.n} cases)`);
+      ...out.map(u => ({ x: [u.n], y: [T(u.y)], points: true, line: true, size: 9, color: u.where > 0 ? '#C0392B' : u.where < 0 ? '#1E8449' : '#2E4A7D', label: labelOf(u) }))];
+    const yLo = Math.min(...out.map(u => T(u.y)), T(lim(Math.round(nMin), 0.001))), yHi = Math.max(...out.map(u => T(u.y)), T(lim(Math.round(nMin), 0.999)));
+    const what = bin ? `${ex ? 'risk-adjusted ' : ''}rate of ${lowerFirst(lab)} (“${pos}”)` : `${ex ? 'risk-adjusted ' : ''}${lg ? 'geometric mean ' : ''}${lowerFirst(lab)}`;
+    const grp = w => out.filter(u => w(u.where)).map(u => `${u.name} (${fmt(T(u.y), bin ? 1 : d)}${bin ? '%' : ''}, ${u.n} cases)`);
     const hi3 = grp(w => w === 3), hi2 = grp(w => w === 2), lo = grp(w => w < 0);
-    const comment = `The funnel plot compared the ${what} of ${out.length} ${byLab.toLowerCase()}s (${N} cases; overall ${fmt(sc * c0, bin ? 1 : d)}${bin ? '%' : ''}). `
+    const comment = `The funnel plot compared the ${what} of ${out.length} ${byLab.toLowerCase()}s (${N} cases; overall ${fmt(T(c0), bin ? 1 : d)}${bin ? '%' : ''}). `
       + (!hi3.length && !hi2.length && !lo.length ? `All of them lay within the 95% control limits, so the differences between them are compatible with chance.`
         : [hi3.length ? `${listJoin(hi3)} lay above the 99.8% limit${bin ? ', an alarm that calls for review' : ''}.` : '', hi2.length ? `${listJoin(hi2)} lay above the 95% limit only${bin ? ' (an alert)' : ''}.` : '',
           lo.length ? `${listJoin(lo)} lay below the lower limit${bin ? `, with fewer events than ${ex ? 'expected' : 'the overall rate'}` : ''}.` : '', `The other ${out.length - hi3.length - hi2.length - lo.length} lay within the 95% limits.`].filter(Boolean).join(' '))
       + (ex ? ` ${bin ? 'Rates' : 'Values'} were adjusted for case mix, so a surgeon who operates on higher-risk patients is not penalised for it.` : '');
     used.add('funnel');
     return { kind: 'funnel', title: `Funnel plot of the ${what} by ${byLab.toLowerCase()}`, head, rows: rowsT,
-      footnote: [`Centre line: the overall ${bin ? 'rate' : 'mean'} of all ${N} cases; control limits at about 2 (95%) and 3 (99.8%) standard deviations, ${bin ? 'exact binomial with interpolation (Spiegelhalter)' : 'overall mean ± z × within-unit SD / √cases'}`,
+      footnote: [`Centre line: the overall ${bin ? 'rate' : lg ? 'geometric mean' : 'mean'} of all ${N} cases; control limits at about 2 (95%) and 3 (99.8%) standard deviations, ${bin ? 'exact binomial with interpolation (Spiegelhalter)' : 'overall mean ± z × within-unit SD / √cases'}`,
+        lg ? `analysed on the log scale because ${lowerFirst(lab)} is skewed: means, limits and the risk adjustment were worked out on log values and shown back-transformed (geometric means); ratio to overall = geometric mean of the ${byLab.toLowerCase()} / overall geometric mean (e.g. 1.20 = 20% longer)` : '',
         ex ? `${riskTxt}; ${bin ? `risk-adjusted rate = observed / expected × overall rate (indirect standardisation), with the expected counts recalibrated to this series (overall observed / expected = ${fmt(cal, 2)}); the observed / expected column is against the uncalibrated risks` : 'risk-adjusted mean = overall mean + mean of (observed − expected)'}` : 'not adjusted for case mix',
         'a point outside the limits is unlikely to be chance alone; it is a signal to look at the cases, not a verdict', odTxt(phi, tau2), a.cater ? `caterpillar plot: 95% CI ${bin ? (ex ? 'exact Poisson on the observed count' : 'Wilson') : 'mean ± 1.96 SD / √cases'}` : ''].filter(Boolean).join('; ') + '.',
       comment, figures: [{ sig: true, caption: `Funnel plot of the ${what} by ${byLab.toLowerCase()}, with 95% and 99.8% control limits`,
-        spec: { type: 'xy', xLabel: `Number of cases (per ${byLab.toLowerCase()})`, yLabel: bin ? `${ex ? 'Risk-adjusted rate' : 'Rate'} of ${lowerFirst(lab)} (%)` : `${ex ? 'Risk-adjusted ' : ''}${lowerFirst(lab)}`,
+        spec: { type: 'xy', xLabel: `Number of cases (per ${byLab.toLowerCase()})`, yLabel: bin ? `${ex ? 'Risk-adjusted rate' : 'Rate'} of ${lowerFirst(lab)} (%)` : lg ? `${ex ? 'Risk-adjusted g' : 'G'}eometric mean ${lowerFirst(lab)}` : `${ex ? 'Risk-adjusted ' : ''}${lowerFirst(lab)}`,
           xmin: 0, ymin: Math.max(bin ? 0 : -Infinity, yLo - 0.05 * (yHi - yLo)), ymax: yHi + 0.05 * (yHi - yLo), legend: true, series } },
         ...(a.cater ? [caterFig(out.map(u => { let lo, hi; if (bin && !ex) [lo, hi] = wilson(u.O, u.n); else if (bin) [lo, hi] = poisCI(u.O).map(o => Math.min(1, o / (u.E * cal) * c0));
           else { const sd = S.sd(u.L.map(resid)) || 0; lo = u.y - 1.959964 * sd / Math.sqrt(u.n); hi = u.y + 1.959964 * sd / Math.sqrt(u.n); }
-          return { name: u.name, y: sc * u.y, lo: sc * lo, hi: sc * hi, where: u.where }; }), sc * c0, `Overall (${fmt(sc * c0, bin ? 1 : d)}${bin ? '%' : ''})`, bin ? `${ex ? 'Risk-adjusted rate' : 'Rate'} of ${lowerFirst(lab)} (%, 95% CI)` : `${lab} (95% CI)`, what)] : [])], meta: {} };
+          return { name: u.name, y: T(u.y), lo: T(lo), hi: T(hi), where: u.where }; }), T(c0), `Overall (${fmt(T(c0), bin ? 1 : d)}${bin ? '%' : ''})`, bin ? `${ex ? 'Risk-adjusted rate' : 'Rate'} of ${lowerFirst(lab)} (%, 95% CI)` : lg ? `${ex ? 'Risk-adjusted g' : 'G'}eometric mean ${lowerFirst(lab)} (95% CI)` : `${ex ? 'Risk-adjusted ' : ''}${lowerFirst(lab)} (95% CI)`, what)] : [])], meta: {} };
   }
   // difference-in-differences: two study groups before and after, regression with the group × period interaction
   function didSection(a, cfg, rows, alpha, d, used, G) {
@@ -33350,19 +33354,23 @@ const Examples = (() => {
     },
     {
       id: 'cardiac-multicentre-funnel', name: 'Multicentre audit — cardiac surgery in 12 hospitals (funnel outliers)', noGroups: true,
-      description: 'Three years of adult cardiac surgery in 12 hospitals (3,810 operations), each patient with a predicted in-hospital mortality. One hospital is truly worse than expected, one is borderline, one is better, and one looks bad on crude rates only because it takes most of the emergencies. Good for funnel plots with Bernoulli limits, a caterpillar plot, overdispersion, and risk-adjusted CUSUM and EWMA monitoring per hospital.',
+      description: 'Three years of adult cardiac surgery in 12 hospitals (3,810 operations), each patient with a predicted in-hospital mortality. One hospital is truly worse than expected, one is borderline, one is better, and one looks bad on crude rates only because it takes most of the emergencies. Hospital stay also differs: one hospital keeps patients longer and one discharges sooner. Good for funnel plots with Bernoulli limits, a length-of-stay funnel on the log scale, a caterpillar plot, overdispersion, and risk-adjusted CUSUM and EWMA monitoring per hospital.',
       title: 'Risk-adjusted comparison of in-hospital mortality after cardiac surgery across 12 hospitals: funnel plots and CUSUM monitoring',
       options: { figNotes: true },
       levels: { LVEF: ['Good', 'Moderate', 'Poor'], Urgency: ['Elective', 'Urgent', 'Emergency'] },
       advanced: [{ type: 'funnel', outcome: 'Postoperative_death', positive: 'Yes', by: 'Hospital' },
         { type: 'funnel', outcome: 'Postoperative_death', positive: 'Yes', by: 'Hospital', riskCol: 'Predicted_mortality_pct', limits: 'bernoulli', cater: true },
         { type: 'funnel', outcome: 'Postoperative_death', positive: 'Yes', by: 'Hospital', riskCol: 'Predicted_mortality_pct', limits: 'bernoulli', od: true, labels: 'outliers' },
+        { type: 'funnel', outcome: 'Hospital_stay_days', by: 'Hospital', log: true },
+        { type: 'funnel', outcome: 'Hospital_stay_days', by: 'Hospital', log: true, predictors: ['Age_years', 'LVEF', 'Urgency', 'Redo_surgery', 'Diabetes'], cater: true },
         { type: 'cusum', outcome: 'Postoperative_death', positive: 'Yes', second: 'Op_date', by: 'Hospital', riskCol: 'Predicted_mortality_pct', mode: 'monitor', reset: true, ewma: '0.01', vlad: false },
         { type: 'cusum', outcome: 'Postoperative_death', positive: 'Yes', second: 'Op_date', riskCol: 'Predicted_mortality_pct', mode: 'monitor', period: 'quarter', curveFig: false, steinFig: false, vlad: false }],
       rows() {
         const R = rng(5159), out = [];
         // volume, share of emergencies and the hospital's own effect on the odds of death (07 worse, 03 borderline, 10 better, 12 takes the emergencies)
         const H = [[320, 0.1, 0.05], [280, 0.1, -0.1], [420, 0.1, 0.5], [260, 0.1, 0.1], [350, 0.1, -0.05], [180, 0.1, 0.15], [460, 0.1, 0.85], [300, 0.1, -0.15], [390, 0.1, 0], [410, 0.1, -0.7], [240, 0.1, 0.1], [200, 0.5, 0]];
+        // length of stay: Hospital 05 keeps patients longer, Hospital 08 discharges sooner (12 is long only because of its emergencies)
+        const LOSF = [1, 1, 1, 1, 1.22, 1, 1, 0.86, 1, 1, 1, 1];
         const t0 = Date.UTC(2022, 0, 1), span = 3 * 365 * 86400000;
         H.forEach(([n, em, eff], hi) => { for (let k = 0; k < n; k++) {
           const urg = R.u() < em ? 'Emergency' : R.pick(['Elective', 'Urgent'], [70, 30]), age = Math.round(clamp(R.n(66, 10), 25, 90)), lv = R.pick(['Good', 'Moderate', 'Poor'], [65, 27, 8]);
@@ -33370,7 +33378,7 @@ const Examples = (() => {
           const dead = R.yes(1 / (1 + Math.exp(-(risk + eff))));
           out.push({ t: t0 + Math.floor(R.u() * span), Hospital: 'Hospital ' + String(hi + 1).padStart(2, '0'), Age_years: age, Sex: R.pick(['Male', 'Female'], [72, 28]), LVEF: lv, Urgency: urg,
             Redo_surgery: redo, Diabetes: dm, Predicted_mortality_pct: r1(100 / (1 + Math.exp(-risk))), Postoperative_death: dead, Stroke: R.yes(0.015 + 0.02 * (urg === 'Emergency') + (dead === 'Yes' ? 0.06 : 0)),
-            Hospital_stay_days: Math.max(3, Math.round(Math.exp(R.n(Math.log(7 + 0.06 * (age - 66) + 4 * (urg === 'Emergency') + 2 * (lv === 'Poor')), 0.35)))) });
+            Hospital_stay_days: Math.max(3, Math.round(Math.exp(R.n(Math.log((7 + 0.06 * (age - 66) + 4 * (urg === 'Emergency') + 2 * (lv === 'Poor')) * LOSF[hi]), 0.35)))) });
         } });
         out.sort((x, y) => x.t - y.t);
         return out.map((r, i) => { const { t, ...rest } = r; return { Patient_ID: i + 1, Op_date: new Date(t).toISOString().slice(0, 10), ...rest }; });
@@ -37957,6 +37965,7 @@ if (typeof module !== 'undefined') module.exports = Sav;
           + select('by', 'Surgeon / unit to compare', cat.filter(c => c.col !== a.outcome), a.by)
           + select('riskCol', isC ? 'Predicted risk of each case (optional: risk-adjusted; or tick risk factors below)' : 'Expected value of each case (optional: risk-adjusted)', num.filter(c => c.col !== a.outcome), a.riskCol)
           + (isC && (a.riskCol || (a.predictors || []).length) ? `<div><label class="f">Control limits</label><select data-af="limits"><option value="">Binomial around the overall rate (rate against cases)</option><option value="bernoulli" ${a.limits === 'bernoulli' ? 'selected' : ''}>Bernoulli: each patient's own risk (observed / expected against expected)</option></select></div>` : '')
+          + (oc && !isC ? `<div><label class="check" style="margin-top:22px"><input type="checkbox" data-af="log" ${a.log ? 'checked' : ''}><span>Log scale: skewed values such as length of stay (geometric means and ratios)</span></label></div>` : '')
           + `<div><label class="check" style="margin-top:22px"><input type="checkbox" data-af="od" ${a.od ? 'checked' : ''}><span>Allow for overdispersion (many units: random-effects limits)</span></label></div>`
           + `<div><label class="check" style="margin-top:22px"><input type="checkbox" data-af="cater" ${a.cater ? 'checked' : ''}><span>Caterpillar plot (ranked, with 95% CIs)</span></label></div>`
           + `<div><label class="f">Point labels</label><select data-af="labels"><option value="">All units</option><option value="outliers" ${a.labels === 'outliers' ? 'selected' : ''}>Outliers only</option><option value="none" ${a.labels === 'none' ? 'selected' : ''}>None</option></select></div>`

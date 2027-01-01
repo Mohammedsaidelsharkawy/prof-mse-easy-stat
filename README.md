@@ -250,6 +250,9 @@ This writes `Prof_MSE_Easy_Stat.html` at the repository root.
 
 ## Newest additions
 
+- **Funnel plot for length of stay per hospital** (funnel → a numeric outcome → **Log scale**). Skewed values such as hospital stay are compared on the log scale and shown as geometric means, with the limits back-transformed. A **Ratio to overall** column gives, for example, 1.22 = 22% longer than the overall stay. It can be risk-adjusted by ticking risk factors (a regression on log stay) or with an expected-stay column, and it works with the caterpillar plot.
+  - Added to the 12-hospital cardiac example. Unadjusted, Hospitals 05 and 12 both have long stays. After adjusting for age, LVEF, urgency, redo and diabetes, only 05 stays above the limits (ratio 1.22): Hospital 12's long stays are explained by its emergencies. Hospital 08 discharges sooner (0.86).
+
 - **New example: Multicentre audit, cardiac surgery in 12 hospitals.** 3,810 operations over three years, each with a predicted mortality. On crude rates the emergency centre (Hospital 12) looks like an outlier. Once each patient's own risk is counted it is within limits, while Hospital 07 alarms (above 99.8%), Hospital 03 alerts and Hospital 10 is better than expected. The risk-adjusted CUSUM and EWMA per hospital flag the same two hospitals.
 - **Funnel plot: new options.**
   - **Overdispersion** (Spiegelhalter random-effects limits): with many units, the limits widen by the between-unit variance τ² when the z-scores spread more than chance allows. φ and τ are reported.
