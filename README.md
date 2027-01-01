@@ -250,6 +250,13 @@ This writes `Prof_MSE_Easy_Stat.html` at the repository root.
 
 ## Newest additions
 
+- **Risk-adjusted CUSUM chart per surgeon.** When the risk-adjusted CUSUM is split by operator, the Steiner chart is now drawn for all surgeons together:
+  - each surgeon keeps one colour, with worse than expected above zero and better than expected below, and the ±h decision limits;
+  - a dot marks each surgeon's first signal;
+  - with more than six surgeons, only those who signal are coloured and the rest are drawn in grey under "Other surgeons (no signal)".
+  - Fix: the turning point of a risk-adjusted (observed − expected) curve is now its highest point, where the excess over expected stops growing. Before, it was the point furthest from zero, which for a surgeon doing better than expected throughout was simply the last case.
+  - Both CUSUM examples show it: the cholecystectomy example by surgeon, and the 14-surgeon audit, where Surgeon 07 crosses the limit at case 79.
+
 - **Funnel plot to compare surgeons or units** (step 8 → Learning curves & quality). Each surgeon is a point: their rate (or mean) against their number of cases. The centre line is the overall value, with funnel-shaped 95% and 99.8% control limits (exact binomial with interpolation, Spiegelhalter), so low-volume surgeons are not flagged by chance.
   - Works for yes/no outcomes (complications) and numbers (hospital stay).
   - Optional risk adjustment, the same as in the CUSUM: a predicted-risk column or ticked risk factors.

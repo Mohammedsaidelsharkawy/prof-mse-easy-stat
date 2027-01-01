@@ -417,7 +417,8 @@ const Examples = (() => {
       advanced: [{ type: 'cusum', outcome: 'Operative_time_min', second: 'Case_no', by: 'Surgeon' },
         { type: 'cusum', outcome: 'Operative_time_min', second: 'Case_no' },
         { type: 'cusum', outcome: 'Complication', positive: 'Yes', second: 'Case_no', p0: '8', p1: '20' },
-        { type: 'cusum', outcome: 'Complication', positive: 'Yes', second: 'Case_no', riskCol: 'Predicted_risk_pct' }],
+        { type: 'cusum', outcome: 'Complication', positive: 'Yes', second: 'Case_no', riskCol: 'Predicted_risk_pct' },
+        { type: 'cusum', outcome: 'Complication', positive: 'Yes', second: 'Case_no', by: 'Surgeon', riskCol: 'Predicted_risk_pct', hR: '2' }],
       rows() {
         const R = rng(1212), out = [], seen = { A: 0, B: 0 };
         let day = Date.UTC(2025, 0, 5);
@@ -437,13 +438,14 @@ const Examples = (() => {
     },
     {
       id: 'surgeon-audit-funnel', name: 'Surgeon outcomes audit — 14 surgeons (funnel plot)', noGroups: true,
-      description: 'One year of general-surgery operations by 14 consultant surgeons with very different volumes and case mix: complications, readmission and hospital stay, with a predicted risk for each patient. Good for funnel plots, crude and risk-adjusted, and seeing why a surgeon who takes the emergencies should not be judged on crude rates.',
+      description: 'One year of general-surgery operations by 14 consultant surgeons with very different volumes and case mix: complications, readmission and hospital stay, with a predicted risk for each patient. Good for funnel plots, crude and risk-adjusted, and seeing why a surgeon who takes the emergencies should not be judged on crude rates; a risk-adjusted CUSUM per surgeon shows when the outlier crossed the decision limit.',
       title: 'Comparing surgeon outcomes with funnel plots: a one-year departmental audit of complications and hospital stay',
       options: { figNotes: true },
       levels: { ASA_class: ['I', 'II', 'III', 'IV'] },
       advanced: [{ type: 'funnel', outcome: 'Complication', positive: 'Yes', by: 'Surgeon' },
         { type: 'funnel', outcome: 'Complication', positive: 'Yes', by: 'Surgeon', riskCol: 'Predicted_risk_pct' },
-        { type: 'funnel', outcome: 'Hospital_stay_days', by: 'Surgeon', predictors: ['Age_years', 'ASA_class', 'Emergency'] }],
+        { type: 'funnel', outcome: 'Hospital_stay_days', by: 'Surgeon', predictors: ['Age_years', 'ASA_class', 'Emergency'] },
+        { type: 'cusum', outcome: 'Complication', positive: 'Yes', second: 'Patient_ID', by: 'Surgeon', riskCol: 'Predicted_risk_pct', vlad: false }],
       rows() {
         const R = rng(1414), out = [];
         // volume, share of emergencies and the surgeon's own effect on the odds of a complication
