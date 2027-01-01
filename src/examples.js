@@ -464,6 +464,34 @@ const Examples = (() => {
         } });
         return out;
       }
+    },
+    {
+      id: 'laparotomy-monitoring', name: 'Outcome monitoring — emergency laparotomy (repeated CUSUM signals)', noGroups: true,
+      description: '720 consecutive emergency laparotomies over about two and a half years, with a predicted 30-day mortality for each patient (Postoperative_death = death within 30 days). In the middle of the series a spell of poorer care (after a change in the on-call rota) raises the risk of death. Good for a risk-adjusted CUSUM that restarts after each signal and signals repeatedly during the bad spell, a VLAD, a moving average and surgeon comparisons.',
+      title: 'Monitoring 30-day mortality after emergency laparotomy with a risk-adjusted CUSUM: repeated signals during a period of poorer care',
+      options: { figNotes: true },
+      levels: { ASA_class: ['I–II', 'III', 'IV', 'V'], Urgency: ['Urgent', 'Emergency', 'Immediate'] },
+      advanced: [{ type: 'cusum', outcome: 'Postoperative_death', positive: 'Yes', second: 'Case_no', riskCol: 'Predicted_mortality_pct', reset: true, mode: 'monitor', ma: '60' },
+        { type: 'cusum', outcome: 'Postoperative_death', positive: 'Yes', second: 'Case_no', by: 'Consultant', riskCol: 'Predicted_mortality_pct', reset: true, mode: 'monitor' },
+        { type: 'funnel', outcome: 'Postoperative_death', positive: 'Yes', by: 'Consultant', riskCol: 'Predicted_mortality_pct' }],
+      rows() {
+        const R = rng(4406), out = [];
+        let day = Date.UTC(2023, 0, 3);
+        for (let i = 0; i < 720; i++) {
+          const age = Math.round(clamp(R.n(66, 15), 18, 97)), asa = R.pick(['I–II', 'III', 'IV', 'V'], [30, 40, 25, 5]), urg = R.pick(['Urgent', 'Emergency', 'Immediate'], [35, 50, 15]);
+          const lact = r1(clamp(Math.exp(R.n(Math.log(1.8), 0.55)), 0.5, 12)), malig = R.yes(0.2);
+          const risk = -4.2 + 0.045 * (age - 66) + [0, 0.8, 1.7, 2.8][['I–II', 'III', 'IV', 'V'].indexOf(asa)] + [0, 0.4, 1.0][['Urgent', 'Emergency', 'Immediate'].indexOf(urg)] + 0.25 * (lact - 1.8) + 0.5 * (malig === 'Yes');
+          // the bad spell: cases 260 to 520 have higher odds of death than their risk predicts
+          const spell = i >= 260 && i < 520 ? 1.1 : 0, dead = R.yes(1 / (1 + Math.exp(-(risk + spell))));
+          day += 86400000 * R.int(0, 2);
+          out.push({ Case_no: i + 1, Op_date: new Date(day).toISOString().slice(0, 10), Consultant: 'Consultant ' + R.pick(['A', 'B', 'C', 'D'], [30, 28, 24, 18]), Age_years: age,
+            Sex: R.pick(['Female', 'Male'], [50, 50]), ASA_class: asa, Urgency: urg, Lactate_mmol_L: lact, Malignancy: malig,
+            Predicted_mortality_pct: r1(100 / (1 + Math.exp(-risk))), Postoperative_death: dead,
+            ICU_admission: R.yes(clamp(0.2 + 0.08 * ['I–II', 'III', 'IV', 'V'].indexOf(asa) + (dead === 'Yes' ? 0.3 : 0), 0, 0.95)),
+            Hospital_stay_days: Math.max(1, Math.round(Math.exp(R.n(Math.log(8 + 0.08 * (age - 66) + 3 * ['I–II', 'III', 'IV', 'V'].indexOf(asa)), 0.5)))) });
+        }
+        return out;
+      }
     }
   ];
 

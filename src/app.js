@@ -4189,6 +4189,7 @@
           + (isC && (a.riskCol || (a.predictors || []).length) ? inp('orA', 'Steiner CUSUM: odds ratio to detect', '2', a.orA, 'number') + inp('hR', 'Decision limit h', '4.5', a.hR, 'number')
             + `<div><label class="check" style="margin-top:22px"><input type="checkbox" data-af="vlad" ${a.vlad !== false ? 'checked' : ''}><span>VLAD chart (cumulative expected − observed)</span></label></div>` : '')
           + `<div class="adv-sep" style="grid-column:1/-1;margin:10px 0 0">More options</div>`
+          + `<div><label class="f">Purpose</label><select data-af="mode"><option value="">Learning curve (turning point, learning vs mastery phase)</option><option value="monitor" ${a.mode === 'monitor' ? 'selected' : ''}>Ongoing monitoring (observed vs expected, every signal)</option></select></div>`
           + inp('minN', 'Minimum cases per operator', '10', a.minN, 'number')
           + inp('cut', 'End the learning phase at case (optional: instead of the turning point)', 'turning point', a.cut, 'number')
           + inp('ma', 'Moving-average chart: window of cases (optional)', 'e.g. 10', a.ma, 'number')

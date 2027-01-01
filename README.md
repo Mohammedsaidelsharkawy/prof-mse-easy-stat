@@ -250,6 +250,12 @@ This writes `Prof_MSE_Easy_Stat.html` at the repository root.
 
 ## Newest additions
 
+- **New example: Outcome monitoring — emergency laparotomy (repeated CUSUM signals).** 720 consecutive emergency laparotomies with a predicted 30-day mortality for each patient. A spell of poorer care in cases 261–520 raises the odds of death.
+  - With restarts after each signal, the risk-adjusted (Steiner) CUSUM signals worse-than-expected results five times, at cases 303, 329, 396, 455 and 518, all inside the bad spell. It settles afterwards.
+  - Also a VLAD, a 60-case moving average, CUSUMs per consultant (Consultant B signals twice) and a risk-adjusted funnel plot.
+- **CUSUM purpose option: learning curve or ongoing monitoring.** Monitoring leaves out the turning point and the learning/mastery phases. It reports observed against expected with the observed/expected ratio, and lists every signal case in the table.
+- The single Steiner chart marks each signal with a dot when it restarts after signals.
+
 - **VLAD chart per surgeon, improved.** Each surgeon's line is labelled at its end, with a dot at its lowest point. With more than six surgeons, only those the Steiner chart flagged keep a colour (or, if none was flagged, the lowest and highest); the rest are grey.
 - **More CUSUM options** (step 8 → CUSUM → More options). All of them default to the previous behaviour:
   - minimum cases per operator (was fixed at 10);
