@@ -26408,7 +26408,8 @@ const Analysis = (() => {
     const lab = plain(columnLabel(cfg, a.outcome)), byLab = a.by ? plain(columnLabel(cfg, a.by)) : '';
     let { ex, riskTxt } = expectedOutcome(a, cfg, rows, bin, val, [a.by, a.second]);
     if (lg && ex && a.riskCol) ex = ex.map(v => v > 0 ? Math.log(v) : NaN);
-    const vladOn = bin && !!ex && a.vlad !== false;
+    // VLAD: on by default for a yes/no outcome; for a number (e.g. length of stay) when asked, as cumulative expected − observed (e.g. bed-days saved)
+    const vladOn = !!ex && (bin ? a.vlad !== false : a.vlad === true);
     // options: minimum cases per operator, a fixed case that ends the learning phase, a moving-average chart, Steiner restart after a signal, which charts to draw
     const minN = Math.max(3, parseInt(a.minN, 10) || 10), cutIn = parseInt(a.cut, 10), maW = parseInt(a.ma, 10) >= 2 ? parseInt(a.ma, 10) : 0, reset = !!a.reset && bin && !!ex;
     // ongoing monitoring: no turning point or phases, just observed against expected and every signal
@@ -26421,6 +26422,7 @@ const Analysis = (() => {
     const tabOn = !bin && !!a.tab, kN = +a.kN > 0 ? +a.kN : 0.5, hN = +a.hN > 0 ? +a.hN : 5, fir = tabOn && !!a.fir, tg = toNum(a.target);
     const mu0 = !bin && !ex ? (isFinite(tg) ? (lg ? (tg > 0 ? Math.log(tg) : NaN) : tg) : S.mean([...sets.values()].flat().map(c => c.v))) : 0;
     const sigN = tabOn ? (() => { let ss = 0, df = 0; sets.forEach(L => { const r = L.map(c => c.v - (ex ? c.e : 0)), m = S.mean(r); ss += r.reduce((t, x) => t + (x - m) ** 2, 0); df += r.length - 1; }); return Math.sqrt(ss / Math.max(1, df)); })() : NaN;
+    const s2V = vladOn && lg ? (() => { let ss = 0, df = 0; sets.forEach(L => { const r = L.map(c => c.v - c.e), m = S.mean(r); ss += r.reduce((t, x) => t + (x - m) ** 2, 0); df += r.length - 1; }); return ss / Math.max(1, df); })() : 0;
     const tabAll = [], isDate = a.second && [...sets.values()].flat().some(c => isFinite(c.o) && c.o > 1e11), dOf = (L, j) => a.dates && isDate && isFinite(L[j - 1].o) ? new Date(L[j - 1].o).toISOString().slice(0, 10) : '';
     const caseTxt = (L, j) => { const dt = dOf(L, j); return dt ? `${j} (${dt})` : String(j); };
     const p0 = parseFloat(a.p0) / 100, p1in = parseFloat(a.p1) / 100, bern = bin && p0 > 0 && p0 < 1, p1 = bern ? (p1in > p0 && p1in < 1 ? p1in : Math.min(0.99, 2 * p0)) : NaN;
@@ -26429,10 +26431,11 @@ const Analysis = (() => {
     // decision limits from the error rates (Wald): upper ln((1 − β)/α), lower ln((1 − α)/β); α = β = 0.10 gives ±ln 9
     const hU = bern ? Math.log((1 - bB) / bA) / P : NaN, hL = bern ? Math.log((1 - bA) / bB) / P : NaN, h = hU;
     const sum = v => bin ? npc(v.reduce((x, y) => x + y, 0), 100 * S.mean(v), v.length) : lg ? fmt(Math.exp(S.mean(v)), d) : msd(S.mean(v), S.sd(v), d);
+    const unitW = /stay|los\b|day/i.test(lab + ' ' + a.outcome) ? 'bed-days' : `${lowerFirst(lab)} units`;
     const hiW = ex ? 'than expected' : isFinite(tg) ? 'than the target' : 'than the overall mean';
     const head = ['', 'Cases', ...(monitor ? [ex ? `Observed${bin ? ', n (%)' : ''} [expected]` : `Observed${bin ? ', n (%)' : ''}`, ...(ex && bin ? ['Observed / expected'] : []), ...(ex && lg ? ['Observed / expected (geometric)'] : [])]
       : ['Turning point (case)', ex ? 'Learning phase (expected)' : 'Learning phase', ex ? 'Mastery phase (expected)' : 'Mastery phase', ex ? 'Risk-adjusted P value' : 'P value']), ...(bern ? ['Acceptable rate reached (case)', 'Unacceptable rate signalled (case)'] : []),
-      ...(bin && ex ? ['Worse than expected signalled (case)', 'Better than expected signalled (case)'] : []), ...(vladOn ? [`VLAD at the last case (“${pos}” avoided)`] : []), ...(tabOn ? [`Higher ${hiW} signalled (case)`, `Lower ${hiW} signalled (case)`] : [])];
+      ...(bin && ex ? ['Worse than expected signalled (case)', 'Better than expected signalled (case)'] : []), ...(vladOn ? [bin ? `VLAD at the last case (“${pos}” avoided)` : `VLAD at the last case (${unitW} saved)`] : []), ...(tabOn ? [`Higher ${hiW} signalled (case)`, `Lower ${hiW} signalled (case)`] : [])];
     const eTxt = e => ex && e.length ? ` [${bin ? `${fmt(100 * S.mean(e), 1)}%` : fmt(lg ? Math.exp(S.mean(e)) : S.mean(e), d)}]` : '';
     const trows = [], series = [], vladS = [], sent = [], tests = new Set(); let vl = null, pi = 0, raSeries = null; const raAll = [], bAll = [], maAll = [], vladSig = new Map(), ewAll = [];
     [...sets.entries()].sort((x, y) => (x[0] === 'All cases') - (y[0] === 'All cases') || String(x[0]).localeCompare(String(y[0]), undefined, { numeric: true })).forEach(([name, L]) => {
@@ -26456,7 +26459,9 @@ const Analysis = (() => {
         else { const norm = [A, B].every(g => g.length < 3 || (S.shapiroWilk(g) || { p: 1 }).p > 0.05); p = norm ? S.tTest(A, B, false).p : S.mannWhitney(A, B).p; tests.add(norm ? "Welch's t-test" : 'Mann–Whitney U test'); }
       }
       // VLAD: the running total of expected − observed (above zero: fewer events than expected)
-      let vs = 0; const vlad = vladOn ? v.map((x, j) => (vs += e[j] - x)) : [], vg = vladOn ? vlad[vlad.length - 1] : NaN;
+      // a number on the log scale goes back to its own units: observed value, and expected mean exp(e + σ²/2) (the log-scale expected is a median)
+      const oD = x => lg ? Math.exp(x) : x, eD = q => bin ? q : lg ? Math.exp(q + s2V / 2) : q;
+      let vs = 0; const vlad = vladOn ? v.map((x, j) => (vs += eD(e[j]) - (bin ? x : oD(x)))) : [], vg = vladOn ? vlad[vlad.length - 1] : NaN;
       if (vladOn) vladS.push({ name: sets.size > 1 ? plain(String(name)) : 'VLAD', x: vlad.map((_, j) => j + 1), y: vlad, pi: vladS.length });
       let acc = null, unacc = null, worse = null, better2 = null;
       const up = [], lo = [];
@@ -26484,15 +26489,16 @@ const Analysis = (() => {
         : [{ t: [noLearn ? 'None' : String(tp)] }, { t: [A.length ? sum(A) + eTxt(eA) : '—'] }, { t: [B.length ? sum(B) + eTxt(eB) : '—'] }, { t: [isFinite(p) ? fmtP(p, alpha) : '—'] }]),
         ...(bern ? [{ t: [acc === null ? 'Not reached' : String(acc)] }, { t: [unacc === null ? 'None' : String(unacc)] }] : []),
         ...(bin && ex ? [{ t: [sigCell(worse, sigW)] }, { t: [sigCell(better2, sigB)] }] : []),
-        ...(vladOn ? [{ t: [Math.abs(vg) < 0.05 ? '0' : `${vg > 0 ? '+' : '−'}${fmt(Math.abs(vg), 1)}`] }] : []), ...(tabOn ? [{ t: [tabCell(tsU)], b: tsU.length > 0 }, { t: [tabCell(tsL)] }] : [])]);
+        ...(vladOn ? [{ t: [Math.abs(vg) < (bin ? 0.05 : 0.5) ? '0' : `${vg > 0 ? '+' : '−'}${fmt(Math.abs(vg), bin ? 1 : 0)}`] }] : []), ...(tabOn ? [{ t: [tabCell(tsU)], b: tsU.length > 0 }, { t: [tabCell(tsL)] }] : [])]);
       if (bin && ex && sets.size === 1) raSeries = { up, lo, sigW, sigB };
       if (bin && ex) raAll.push({ name: plain(String(name)), up, lo, worse, better2, sigW, sigB });
-      if (vladOn) vladSig.set(vladS[vladS.length - 1], worse !== null || better2 !== null);
+      if (vladOn) vladSig.set(vladS[vladS.length - 1], bin ? worse !== null || better2 !== null : tsU.length + tsL.length > 0);
       series.push({ name: sets.size > 1 ? plain(String(name)) : 'CUSUM', x: cs.map((_, j) => j + 1), y: cs, pi: pi++ });
       if (sets.size === 1 && !monitor) vl = tp;
       const better = B.length && (S.mean(B) < S.mean(A)) ? (bin ? 'a lower rate of' : 'lower') : (bin ? 'a higher rate of' : 'higher');
       sent.push(`${sets.size > 1 ? `For ${String(name).toLowerCase().startsWith(byLab.toLowerCase()) ? name : `${byLab.toLowerCase()} ${name}`}, the` : 'The'} ${ex ? 'risk-adjusted (observed − expected) ' : ''}${monitor ? 'monitoring CUSUM' : 'CUSUM curve'} of ${lowerFirst(lab)}${bin ? ` (“${pos}”)` : ''} ${monitor ? `covered ${n} cases, with ${bin ? `${v.filter(x => x).length} “${pos}” observed (${fmt(100 * S.mean(v), 1)}%)` : `a${lg ? ' geometric' : ''} mean of ${fmt(lg ? Math.exp(S.mean(v)) : S.mean(v), d)}`}${ex ? ` against ${bin ? `${fmt(e.reduce((t, q) => t + q, 0), 1)} expected (observed / expected ${fmt(oe, 2)})` : lg ? `${fmt(Math.exp(S.mean(e)), d)} expected (ratio ${fmt(Math.exp(S.mean(v) - S.mean(e)), 2)})` : `${fmt(S.mean(e), d)} expected`}` : ''}` : noLearn ? `stayed at or below the expected from the start, so no learning phase was seen (${n} cases, ${bin ? `${fmt(100 * S.mean(v), 1)}% observed vs ${fmt(100 * S.mean(e), 1)}% expected` : `${fmt(S.mean(v), d)} observed vs ${fmt(S.mean(e), d)} expected`})` : cutIn >= 1 && cutIn < n ? `was split at case ${tp} of ${n}, the chosen end of the learning phase` : `peaked at case ${tp} of ${n}, marking the end of the learning phase`}${noLearn || monitor ? '.' : '; '}${noLearn || monitor ? '' : B.length ? `the ${B.length} later cases had ${better} ${bin ? `“${pos}” (${fmt(100 * S.mean(B), 1)}% vs ${fmt(100 * S.mean(A), 1)}%${ex ? `; expected ${fmt(100 * S.mean(eB), 1)}% vs ${fmt(100 * S.mean(eA), 1)}%` : ''})` : `values (${fmt(S.mean(B), d)} vs ${fmt(S.mean(A), d)}${ex ? `; expected ${fmt(S.mean(eB), d)} vs ${fmt(S.mean(eA), d)}` : ''})`}${isFinite(p) ? `, a difference that was ${p <= alpha ? '' : 'not '}statistically significant${ex ? ' after allowing for case risk' : ''} (P value ${pTxt(p)})` : ''}.` : 'no later cases remained.'}`
-        + (vladOn ? ` By the last case, the VLAD showed ${Math.abs(vg) < 0.05 ? `as many “${pos}” as expected` : `${fmt(Math.abs(vg), 1)} ${vg > 0 ? 'fewer' : 'more'} “${pos}” than expected`} (${v.filter(x => x).length} observed, ${fmt(e.reduce((t, q) => t + q, 0), 1)} expected)${vlad.indexOf(Math.min(...vlad)) > 0 ? `, its lowest point at case ${vlad.indexOf(Math.min(...vlad)) + 1}` : ''}.` : '')
+        + (vladOn && !bin ? ` By the last case, the VLAD showed ${fmt(Math.abs(vg), 0)} ${unitW} ${vg >= 0 ? 'saved against' : 'used beyond'} the expected (observed ${fmt(v.reduce((t, x) => t + oD(x), 0), 0)}, expected ${fmt(e.reduce((t, q) => t + eD(q), 0), 0)})${vlad.indexOf(Math.min(...vlad)) > 0 && Math.min(...vlad) < 0 ? `, its lowest point at case ${caseTxt(L, vlad.indexOf(Math.min(...vlad)) + 1)}` : ''}.` : '')
+        + (vladOn && bin ? ` By the last case, the VLAD showed ${Math.abs(vg) < 0.05 ? `as many “${pos}” as expected` : `${fmt(Math.abs(vg), 1)} ${vg > 0 ? 'fewer' : 'more'} “${pos}” than expected`} (${v.filter(x => x).length} observed, ${fmt(e.reduce((t, q) => t + q, 0), 1)} expected)${vlad.indexOf(Math.min(...vlad)) > 0 ? `, its lowest point at case ${vlad.indexOf(Math.min(...vlad)) + 1}` : ''}.` : '')
         + (tabOn ? ` The tabular CUSUM (k = ${fmt(kN, 2)} SD, h = ${fmt(hN, 2)}) ${tsU.length ? `signalled ${lg ? 'longer' : 'higher'} values ${hiW} at case ${caseTxt(L, tsU[0])}${tsU.length > 1 ? ` (${tsU.length} signals in all)` : ''}` : `gave no signal of ${lg ? 'longer' : 'higher'} values`}${tsL.length ? ` and ${lg ? 'shorter' : 'lower'} values at case ${caseTxt(L, tsL[0])}${tsL.length > 1 ? ` (${tsL.length} signals)` : ''}` : ''}.` : '')
         + (ewOn ? ` The risk-adjusted EWMA (λ = ${fmt(lam, 3)}) ${ewSig !== null ? `rose above its upper limit from case ${caseTxt(L, ewSig)} (${ewN} case${ewN > 1 ? 's' : ''} above it in all)` : 'stayed within its limits'}.` : '')
         + (bin && ex ? ` The risk-adjusted CUSUM (Steiner) ${worse !== null ? `signalled worse-than-expected results at case ${caseTxt(L, worse)}${reset && nW > 1 ? ` (${nW} signals in all, restarting after each: cases ${listJoin(sigW.map(String))})` : ''}` : 'never signalled worse-than-expected results'}${better2 !== null ? ` and better-than-expected results from case ${better2}` : ''}.` : '')
@@ -26523,19 +26529,20 @@ const Analysis = (() => {
       ser.push({ name: `Decision limits (±${fmt(hR, 2)})`, x: [1, N], y: [hR, hR], dash: true, color: '#555' }, { x: [1, N], y: [-hR, -hR], dash: true, color: '#555' });
       figs.push({ sig: true, caption: `Risk-adjusted CUSUM (Steiner) of “${pos}” by ${byLab.toLowerCase()}: above zero, worse than expected (odds ratio ${fmt(RA, 2)}); below zero, better than expected (odds ratio ${fmt(1 / RA, 2)}); a dot marks the first signal`,
         spec: { type: 'xy', hline: 0, ymin: -1.3 * hR, ymax: 1.3 * hR, xLabel: `Case number (of each ${byLab.toLowerCase()})`, yLabel: 'Log-likelihood ratio CUSUM', legend: true, series: ser } }); }
-    if (vladS.length === 1) figs.push({ sig: true, caption: `Variable life-adjusted display (VLAD) of “${pos}”: cumulative expected − observed (rising = fewer than expected)`,
-      spec: { type: 'xy', hline: 0, xLabel: 'Case number', yLabel: `“${pos}” avoided (expected − observed)`, legend: false, series: vladS } });
+    const vW = bin ? `“${pos}”` : lowerFirst(lab), vRise = bin ? 'fewer than expected' : unitW === 'bed-days' ? 'shorter stays than expected' : 'lower than expected';
+    if (vladS.length === 1) figs.push({ sig: true, caption: `Variable life-adjusted display (VLAD) of ${vW}: cumulative expected − observed (rising = ${vRise})`,
+      spec: { type: 'xy', hline: 0, xLabel: 'Case number', yLabel: bin ? `“${pos}” avoided (expected − observed)` : `${unitW[0].toUpperCase() + unitW.slice(1)} saved (expected − observed)`, legend: false, series: vladS } });
     // VLAD of every surgeon: each line labelled at its end with a dot at its lowest point; with more than six, only the surgeons the Steiner chart flagged
     // (or, if none, the lowest and highest at the end) keep a colour
     if (vladS.length > 1) { const many = vladS.length > 6, last = r => r.y[r.y.length - 1];
       let hl = new Set(vladS.filter(r => vladSig.get(r))); if (many && !hl.size) { const srt = [...vladS].sort((x, y) => last(x) - last(y)); hl = new Set([srt[0], srt[srt.length - 1]]); }
       const ser = []; let ci = 0, greyNamed = false;
-      [...vladS.filter(r => many && !hl.has(r)), ...vladS.filter(r => !many || hl.has(r))].forEach(r => { const grey = many && !hl.has(r), look = grey ? { color: '#C3C8D1', width: 3 } : { pi: ci++, width: 4 };
+      [...vladS.filter(r => many && !hl.has(r)), ...vladS.filter(r => !many || hl.has(r))].forEach(r => { const grey = many && !hl.has(r), look = grey ? { color: '#C3C8D1', width: 3 } : (many && !bin ? { color: ['#2E4A7D', '#C0392B', '#E67E22', '#1E8449', '#8E44AD', '#16A085', '#B7950B', '#D35400'][ci++ % 8], width: 4 } : { pi: ci++, width: 4 });
         const name = grey ? (greyNamed ? '' : `Other ${byLab.toLowerCase()}s`) : r.name; if (grey) greyNamed = true; const j = r.y.indexOf(Math.min(...r.y));
         ser.push({ name, x: r.x, y: r.y, ...look, ...(grey ? {} : { label: r.name.replace(new RegExp('^' + byLab.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*', 'i'), '') }) });
         if (!grey) ser.push({ x: [j + 1], y: [r.y[j]], points: true, size: 9, ...look }); });
-      figs.push({ sig: true, caption: `Variable life-adjusted display (VLAD) of “${pos}” by ${byLab.toLowerCase()}: cumulative expected − observed (rising = fewer than expected); a dot marks each ${byLab.toLowerCase()}'s lowest point`,
-        spec: { type: 'xy', hline: 0, xLabel: `Case number (of each ${byLab.toLowerCase()})`, yLabel: `“${pos}” avoided (expected − observed)`, legend: true, series: ser } }); }
+      figs.push({ sig: true, caption: `Variable life-adjusted display (VLAD) of ${vW} by ${byLab.toLowerCase()}: cumulative expected − observed (rising = ${vRise}); a dot marks each ${byLab.toLowerCase()}'s lowest point`,
+        spec: { type: 'xy', hline: 0, xLabel: `Case number (of each ${byLab.toLowerCase()})`, yLabel: bin ? `“${pos}” avoided (expected − observed)` : `${unitW[0].toUpperCase() + unitW.slice(1)} saved (expected − observed)`, legend: true, series: ser } }); }
     if (raSeries && steinOn) { const N = raSeries.up.length, xs = raSeries.up.map((_, j) => j + 1);
       figs.push({ sig: true, caption: `Risk-adjusted CUSUM (Steiner) of “${pos}”: worse than expected (odds ratio ${fmt(RA, 2)}) above zero, better than expected (odds ratio ${fmt(1 / RA, 2)}) below`,
         spec: { type: 'xy', hline: 0, ymin: -1.3 * hR, ymax: 1.3 * hR, xLabel: 'Case number', yLabel: 'Log-likelihood ratio CUSUM', series: [{ name: 'Worse than expected', x: xs, y: raSeries.up, color: '#C0392B' }, { name: 'Better than expected', x: xs, y: raSeries.lo, color: '#1E8449' },
@@ -26598,7 +26605,7 @@ const Analysis = (() => {
         lg ? `${lowerFirst(lab)} analysed on the log scale (skewed): observed and expected shown as geometric means, ratio = geometric observed / expected` : '',
         wp ? `values capped at the ${fmt(100 - wp, 1)}th and ${fmt(wp, 1)}th percentiles (${fmt(capLo, d)} and ${fmt(capHi, d)}; ${nCap} value${nCap === 1 ? '' : 's'} capped)` : '',
         tabOn ? `tabular CUSUM: z = (x − ${ex ? 'expected' : isFinite(tg) ? `target ${fmt(tg, d)}` : `overall mean ${fmt(lg ? Math.exp(mu0) : mu0, d)}`})${lg ? ' on log values' : ''} / σ, σ = ${fmt(sigN, 3)} (pooled SD within ${a.by ? `${byLab.toLowerCase()}s` : 'the series'}); C⁺ = max(0, C⁺ + z − k), C⁻ = max(0, C⁻ − z − k), k = ${fmt(kN, 2)}, signal at h = ${fmt(hN, 2)} (about ${(b => { const one = (Math.exp(2 * kN * b) - 2 * kN * b - 1) / (2 * kN * kN); return fmt(Math.round(one / 2 / 10) * 10, 0); })(hN + 1.166)} cases between false alarms when nothing has changed, both sides together, Siegmund's approximation)${fir ? '' : ''}, then restart at ${fir ? 'h / 2 (fast initial response)' : 'zero'}${fir ? ', also the starting value' : ''}` : '',
-        vladOn ? `VLAD: cumulative sum of (expected risk − x), positive values are “${pos}” avoided compared with the expected` : '',
+        vladOn ? (bin ? `VLAD: cumulative sum of (expected risk − x), positive values are “${pos}” avoided compared with the expected` : `VLAD: cumulative sum of (expected − observed ${lowerFirst(lab)})${lg ? `, in the original units: observed as recorded${wp ? ' (after capping)' : ''}, expected = exp(expected log value + σ²/2) with σ² = ${fmt(s2V, 3)}, the residual variance on the log scale` : ''}; positive values are ${unitW} saved against the expected${/bed-days/.test(unitW) ? ' (one bed-day = one patient-day in hospital)' : ''}`) : '',
         bin && ex ? `risk-adjusted CUSUM (Steiner): log-likelihood ratio for an odds ratio of ${fmt(RA, 2)} (worse) and ${fmt(1 / RA, 2)} (better) against the expected risk, decision limit h = ${fmt(hR, 2)}${reset ? ', restarted at zero after each signal' : ''}` : '', minN !== 10 && a.by ? `${byLab.toLowerCase()}s with fewer than ${minN} cases left out` : ''].filter(Boolean).join('; ') + '.',
       comment: sent.join(' '), figures: figs.filter(Boolean), meta: {} };
   }
@@ -33399,7 +33406,7 @@ const Examples = (() => {
         { type: 'funnel', outcome: 'Postoperative_death', positive: 'Yes', by: 'Hospital', riskCol: 'Predicted_mortality_pct', limits: 'bernoulli', od: true, labels: 'outliers' },
         { type: 'funnel', outcome: 'Hospital_stay_days', by: 'Hospital', log: true },
         { type: 'funnel', outcome: 'Hospital_stay_days', by: 'Hospital', log: true, predictors: ['Age_years', 'LVEF', 'Urgency', 'Redo_surgery', 'Diabetes'], cater: true },
-        { type: 'cusum', outcome: 'Hospital_stay_days', second: 'Op_date', by: 'Hospital', predictors: ['Age_years', 'LVEF', 'Urgency', 'Redo_surgery', 'Diabetes'], log: true, wins: '99', mode: 'monitor', tab: true, hN: '7', dates: true, curveFig: false },
+        { type: 'cusum', outcome: 'Hospital_stay_days', second: 'Op_date', by: 'Hospital', predictors: ['Age_years', 'LVEF', 'Urgency', 'Redo_surgery', 'Diabetes'], log: true, wins: '99', mode: 'monitor', tab: true, hN: '7', dates: true, curveFig: false, vlad: true },
         { type: 'cusum', outcome: 'Postoperative_death', positive: 'Yes', second: 'Op_date', by: 'Hospital', riskCol: 'Predicted_mortality_pct', mode: 'monitor', reset: true, ewma: '0.01', vlad: false },
         { type: 'cusum', outcome: 'Postoperative_death', positive: 'Yes', second: 'Op_date', riskCol: 'Predicted_mortality_pct', mode: 'monitor', period: 'quarter', curveFig: false, steinFig: false, vlad: false }],
       rows() {
@@ -37983,6 +37990,7 @@ if (typeof module !== 'undefined') module.exports = Sav;
           + select('riskCol', isC ? 'Predicted risk of each case (e.g. POSSUM %; or tick risk factors below)' : 'Expected value of each case (or tick risk factors below)', num.filter(c => c.col !== a.outcome), a.riskCol)
           + (isC && (a.riskCol || (a.predictors || []).length) ? inp('orA', 'Steiner CUSUM: odds ratio to detect', '2', a.orA, 'number') + inp('hR', 'Decision limit h', '4.5', a.hR, 'number')
             + `<div><label class="check" style="margin-top:22px"><input type="checkbox" data-af="vlad" ${a.vlad !== false ? 'checked' : ''}><span>VLAD chart (cumulative expected − observed)</span></label></div>` : '')
+          + (oc && !isC && (a.riskCol || (a.predictors || []).length) ? `<div><label class="check" style="margin-top:22px"><input type="checkbox" data-af="vlad" ${a.vlad === true ? 'checked' : ''}><span>VLAD chart: cumulative expected − observed (e.g. bed-days saved)</span></label></div>` : '')
           + `<div class="adv-sep" style="grid-column:1/-1;margin:10px 0 0">More options</div>`
           + `<div><label class="f">Purpose</label><select data-af="mode"><option value="">Learning curve (turning point, learning vs mastery phase)</option><option value="monitor" ${a.mode === 'monitor' ? 'selected' : ''}>Ongoing monitoring (observed vs expected, every signal)</option></select></div>`
           + inp('minN', 'Minimum cases per operator', '10', a.minN, 'number')

@@ -250,6 +250,11 @@ This writes `Prof_MSE_Easy_Stat.html` at the repository root.
 
 ## Newest additions
 
+- **VLAD chart for length of stay per hospital** (CUSUM → a numeric outcome with risk adjustment → **VLAD chart**). The running total of expected − observed, in the outcome's own units: for hospital stay, **bed-days saved** (rising = shorter stays than expected).
+  - On the log scale, each patient's expected stay is converted back to an expected mean in days, exp(expected log + σ²/2), so the totals balance.
+  - The table gives each hospital's VLAD at the last case. With more than six hospitals, those the tabular CUSUM flags keep a colour and the others are grey.
+  - In the 12-hospital example, Hospital 05 turns down from July 2023 to about 575 bed-days over expected, and Hospital 08 saves about 344.
+
 - **CUSUM chart for length of stay per hospital**, plus new CUSUM options for numeric outcomes:
   - **Log scale:** for skewed values such as hospital stay. The table shows geometric observed [expected] and an observed / expected ratio, and the by-period chart shows the geometric ratio.
   - **Cap extreme values at a percentile** (winsorising, for example 99). The caps and the number of values capped are reported.

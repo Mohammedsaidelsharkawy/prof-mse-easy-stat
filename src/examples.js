@@ -505,7 +505,7 @@ const Examples = (() => {
         { type: 'funnel', outcome: 'Postoperative_death', positive: 'Yes', by: 'Hospital', riskCol: 'Predicted_mortality_pct', limits: 'bernoulli', od: true, labels: 'outliers' },
         { type: 'funnel', outcome: 'Hospital_stay_days', by: 'Hospital', log: true },
         { type: 'funnel', outcome: 'Hospital_stay_days', by: 'Hospital', log: true, predictors: ['Age_years', 'LVEF', 'Urgency', 'Redo_surgery', 'Diabetes'], cater: true },
-        { type: 'cusum', outcome: 'Hospital_stay_days', second: 'Op_date', by: 'Hospital', predictors: ['Age_years', 'LVEF', 'Urgency', 'Redo_surgery', 'Diabetes'], log: true, wins: '99', mode: 'monitor', tab: true, hN: '7', dates: true, curveFig: false },
+        { type: 'cusum', outcome: 'Hospital_stay_days', second: 'Op_date', by: 'Hospital', predictors: ['Age_years', 'LVEF', 'Urgency', 'Redo_surgery', 'Diabetes'], log: true, wins: '99', mode: 'monitor', tab: true, hN: '7', dates: true, curveFig: false, vlad: true },
         { type: 'cusum', outcome: 'Postoperative_death', positive: 'Yes', second: 'Op_date', by: 'Hospital', riskCol: 'Predicted_mortality_pct', mode: 'monitor', reset: true, ewma: '0.01', vlad: false },
         { type: 'cusum', outcome: 'Postoperative_death', positive: 'Yes', second: 'Op_date', riskCol: 'Predicted_mortality_pct', mode: 'monitor', period: 'quarter', curveFig: false, steinFig: false, vlad: false }],
       rows() {
