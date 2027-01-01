@@ -250,6 +250,15 @@ This writes `Prof_MSE_Easy_Stat.html` at the repository root.
 
 ## Newest additions
 
+- **Funnel plot to compare surgeons or units** (step 8 → Learning curves & quality). Each surgeon is a point: their rate (or mean) against their number of cases. The centre line is the overall value, with funnel-shaped 95% and 99.8% control limits (exact binomial with interpolation, Spiegelhalter), so low-volume surgeons are not flagged by chance.
+  - Works for yes/no outcomes (complications) and numbers (hospital stay).
+  - Optional risk adjustment, the same as in the CUSUM: a predicted-risk column or ticked risk factors.
+    - Yes/no outcomes use indirect standardisation: observed / expected × overall rate. The expected counts are recalibrated to the series, and the observed / expected ratio is shown.
+    - Numbers show the overall mean + mean of (observed − expected).
+  - The table gives each surgeon's cases, observed, expected, adjusted rate, 95% limits and position (within limits, above 95% = alert, above 99.8% = alarm, or below). The comment names the outliers.
+  - New example **Surgeon outcomes audit — 14 surgeons**, with crude and risk-adjusted funnel plots. One surgeon who takes most of the emergencies is flagged on crude rates and clears after adjustment; another stays flagged.
+- Fix: the "Tidy the data?" check no longer offers to merge numbered labels such as "Surgeon 01" and "Surgeon 03" (or "Ward 1" and "Ward 2") as if they were misspellings.
+
 - **VLAD chart for the learning curve** (variable life-adjusted display, in the risk-adjusted CUSUM of step 8 for yes/no outcomes). It is the running total of (expected risk − outcome): the line rises when a case goes well and drops by about 1 at each complication, so its height is the number of complications avoided compared with expected.
   - One line per operator when the curves are split (for example by surgeon).
   - The table gives the VLAD at the last case. The comment gives observed against expected events and the case where the VLAD was lowest. The methods section gets a sentence on it.

@@ -1982,6 +1982,20 @@ const Analysis = (() => {
   }
   // CUSUM learning curve: the cumulative sum of (value − mean) over consecutive cases; its peak (the turning point) ends the learning phase.
   // With an acceptable and an unacceptable failure rate, a Bernoulli CUSUM (Bolsin & Colson) with decision limits is added (α = β = 0.10).
+  // expected outcome of each case for risk adjustment: from a predicted-risk column, or a model of the ticked risk factors fitted on all the cases
+  function expectedOutcome(a, cfg, rows, bin, val, skip) {
+    let ex = null, riskTxt = '';
+    if (a.riskCol) { const raw = rows.map(r => toNum(r[a.riskCol])), pct = bin && raw.some(v => v > 1);
+      ex = raw.map(v => !isFinite(v) ? NaN : bin ? Math.min(0.999, Math.max(0.001, pct ? v / 100 : v)) : v); riskTxt = `expected ${bin ? 'risk' : 'value'} of each case from the column “${plain(columnLabel(cfg, a.riskCol))}”`; }
+    else if ((a.predictors || []).length) {
+      const P = a.predictors.filter(c => ![a.outcome, ...skip].includes(c)).map(c => encode(cfg, rows, c)).filter(e => e.terms.length);
+      const rs = rows.map((r, i) => [r, i]).filter(([r]) => isFinite(val(r)) && P.every(e => e.ok(r))), X = rs.map(([r]) => P.flatMap(e => e.terms.map(t => t.get(r)))), y = rs.map(([r]) => val(r));
+      const m = P.length && rs.length >= X[0].length + 10 && (!bin || (y.some(v => v) && y.some(v => !v))) ? (bin ? S.logisticRegression(X, y) : S.linearRegression(X, y)) : null;
+      if (m) { const B = m.terms.map(t => t.B); ex = rows.map(() => NaN); rs.forEach(([, i], k) => { const eta = B[0] + X[k].reduce((t, v, j) => t + v * B[j + 1], 0); ex[i] = bin ? Math.min(0.999, Math.max(0.001, 1 / (1 + Math.exp(-eta)))) : eta; });
+        riskTxt = `expected ${bin ? 'risk' : 'value'} from a ${bin ? 'logistic' : 'linear'} regression of all the cases on ${listJoin(P.map(e => lowerFirst(plain(e.label))))}${bin ? ` (Nagelkerke R² = ${fmt(m.nagelkerke, 2)})` : ` (R² = ${fmt(m.r2, 2)})`}, fitted on the same cases, so part of the learning effect may be absorbed by the risk factors`; }
+    }
+    return { ex, riskTxt };
+  }
   function cusumSection(a, cfg, rows, alpha, d, used) {
     if (!a.outcome) return null;
     const bin = columnKind(cfg, rows, a.outcome) !== 'numeric', pos = a.positive;
@@ -1989,17 +2003,7 @@ const Analysis = (() => {
     const val = r => bin ? (toCat(r[a.outcome]) === null ? NaN : +(toCat(r[a.outcome]).toLowerCase() === String(pos).toLowerCase())) : toNum(r[a.outcome]);
     const ord = v => { if (v instanceof Date) return +v; const n = toNum(v); if (isFinite(n)) return n; const t = Date.parse(String(v ?? '')); return isFinite(t) ? t : NaN; };
     const lab = plain(columnLabel(cfg, a.outcome)), byLab = a.by ? plain(columnLabel(cfg, a.by)) : '';
-    // risk adjustment: the expected outcome of each case, from a predicted-risk column or a model of the ticked risk factors fitted on all the cases
-    let ex = null, riskTxt = '';
-    if (a.riskCol) { const raw = rows.map(r => toNum(r[a.riskCol])), pct = bin && raw.some(v => v > 1);
-      ex = raw.map(v => !isFinite(v) ? NaN : bin ? Math.min(0.999, Math.max(0.001, pct ? v / 100 : v)) : v); riskTxt = `expected ${bin ? 'risk' : 'value'} of each case from the column “${plain(columnLabel(cfg, a.riskCol))}”`; }
-    else if ((a.predictors || []).length) {
-      const P = a.predictors.filter(c => ![a.outcome, a.by, a.second].includes(c)).map(c => encode(cfg, rows, c)).filter(e => e.terms.length);
-      const rs = rows.map((r, i) => [r, i]).filter(([r]) => isFinite(val(r)) && P.every(e => e.ok(r))), X = rs.map(([r]) => P.flatMap(e => e.terms.map(t => t.get(r)))), y = rs.map(([r]) => val(r));
-      const m = P.length && rs.length >= X[0].length + 10 && (!bin || (y.some(v => v) && y.some(v => !v))) ? (bin ? S.logisticRegression(X, y) : S.linearRegression(X, y)) : null;
-      if (m) { const B = m.terms.map(t => t.B); ex = rows.map(() => NaN); rs.forEach(([, i], k) => { const eta = B[0] + X[k].reduce((t, v, j) => t + v * B[j + 1], 0); ex[i] = bin ? Math.min(0.999, Math.max(0.001, 1 / (1 + Math.exp(-eta)))) : eta; });
-        riskTxt = `expected ${bin ? 'risk' : 'value'} from a ${bin ? 'logistic' : 'linear'} regression of all the cases on ${listJoin(P.map(e => lowerFirst(plain(e.label))))}${bin ? ` (Nagelkerke R² = ${fmt(m.nagelkerke, 2)})` : ` (R² = ${fmt(m.r2, 2)})`}, fitted on the same cases, so part of the learning effect may be absorbed by the risk factors`; }
-    }
+    const { ex, riskTxt } = expectedOutcome(a, cfg, rows, bin, val, [a.by, a.second]);
     const vladOn = bin && !!ex && a.vlad !== false;
     const RA = bin && ex ? (+a.orA > 1 ? +a.orA : 2) : NaN, hR = bin && ex ? (+a.hR > 0 ? +a.hR : 4.5) : NaN, W = (R0, q, y) => y * Math.log(R0) - Math.log(1 - q + R0 * q);
     const sets = new Map(); rows.forEach((r, i) => { const v = val(r); if (!isFinite(v) || (ex && !isFinite(ex[i]))) return; const k = a.by ? toCat(r[a.by]) : 'All cases'; if (k === null) return;
@@ -2069,6 +2073,62 @@ const Analysis = (() => {
         vladOn ? `VLAD: cumulative sum of (expected risk − x), positive values are “${pos}” avoided compared with the expected` : '',
         bin && ex ? `risk-adjusted CUSUM (Steiner): log-likelihood ratio for an odds ratio of ${fmt(RA, 2)} (worse) and ${fmt(1 / RA, 2)} (better) against the expected risk, decision limit h = ${fmt(hR, 2)}` : ''].filter(Boolean).join('; ') + '.',
       comment: sent.join(' '), figures: figs, meta: {} };
+  }
+  // funnel plot: each unit's (risk-adjusted) rate or mean against its number of cases, with 95% and 99.8% control limits around the overall value
+  function funnelSection(a, cfg, rows, alpha, d, used) {
+    if (!a.outcome || !a.by) return null;
+    const bin = columnKind(cfg, rows, a.outcome) !== 'numeric', pos = a.positive;
+    if (bin && !pos) return null;
+    const val = r => bin ? (toCat(r[a.outcome]) === null ? NaN : +(toCat(r[a.outcome]).toLowerCase() === String(pos).toLowerCase())) : toNum(r[a.outcome]);
+    const { ex, riskTxt } = expectedOutcome(a, cfg, rows, bin, val, [a.by]);
+    const lab = plain(columnLabel(cfg, a.outcome)), byLab = plain(columnLabel(cfg, a.by)), units = new Map(); let all = [];
+    rows.forEach((r, i) => { const v = val(r), k = toCat(r[a.by]); if (!isFinite(v) || k === null || (ex && !isFinite(ex[i]))) return; const c = { v, e: ex ? ex[i] : NaN }; all.push(c); if (!units.has(k)) units.set(k, []); units.get(k).push(c); });
+    if (units.size < 3 || all.length < 20) return null;
+    const N = all.length, c0 = S.mean(all.map(c => c.v)), sc = bin ? 100 : 1;
+    // the predicted risks are recalibrated to this department (expected total = observed total), so the adjusted rates centre on the overall rate
+    const cal = ex && bin ? all.reduce((t, c) => t + c.v, 0) / all.reduce((t, c) => t + c.e, 0) : 1;
+    // numeric: spread of the case values (or of observed − expected) within the units
+    const resid = c => ex ? c.v - c.e : c.v, sdW = bin ? NaN : Math.sqrt([...units.values()].reduce((t, L) => { const m = S.mean(L.map(resid)); return t + L.reduce((u, c) => u + (resid(c) - m) ** 2, 0); }, 0) / Math.max(1, N - units.size));
+    // exact binomial limits, interpolated (Spiegelhalter 2005)
+    const binLim = (n, P) => { const p = Math.min(0.999, Math.max(0.001, c0)); let f = Math.pow(1 - p, n), F = f, r = 0, Fprev = 0;
+      while (F < P && r < n) { Fprev = F; r++; f *= (n - r + 1) / r * p / (1 - p); F += f; }
+      const al = F - Fprev > 0 ? (F - P) / (F - Fprev) : 0; return Math.max(0, Math.min(1, (r - al) / n)); };
+    const lim = (n, P) => bin ? binLim(n, P) : c0 + jStat.normal.inv(P, 0, 1) * sdW / Math.sqrt(n);
+    const Ps = [0.001, 0.025, 0.975, 0.999];
+    const out = [...units.entries()].map(([name, L]) => { const n = L.length, O = L.reduce((t, c) => t + c.v, 0), E = ex ? L.reduce((t, c) => t + c.e, 0) : NaN;
+      const y = ex ? (bin ? (E > 0 ? Math.min(1, O / (E * cal) * c0) : NaN) : S.mean(L.map(resid)) + c0) : O / n, [l3, l2, u2, u3] = Ps.map(P => lim(n, P));
+      const where = y > u3 ? 3 : y > u2 ? 2 : y < l3 ? -3 : y < l2 ? -2 : 0; return { name, n, O, E, y, L, where };
+    }).sort((x, y) => String(x.name).localeCompare(String(y.name), undefined, { numeric: true }));
+    const posTxt = { 3: 'Above 99.8% limit', 2: 'Above 95% limit', 0: 'Within limits', '-2': 'Below 95% limit', '-3': 'Below 99.8% limit' };
+    const head = [byLab, 'Cases', bin ? `Observed “${pos}”, n (%)` : `Observed, ${meanSdName()}`, ...(ex ? [bin ? 'Expected, n (%)' : 'Expected, mean', bin ? 'Risk-adjusted rate (%)' : 'Risk-adjusted mean'] : []), ...(ex && bin ? ['Observed / expected'] : []), '95% limits', 'Position'];
+    const rowsT = out.map(u => { const [l3, l2, u2, u3] = Ps.map(P => lim(u.n, P));
+      return [{ t: [String(u.name)], b: true }, { t: [String(u.n)] }, { t: [bin ? npc(u.O, 100 * u.O / u.n, u.n) : msd(S.mean(u.L.map(c => c.v)), S.sd(u.L.map(c => c.v)), d)] },
+        ...(ex ? [{ t: [bin ? `${fmt(u.E, 1)} (${fmt(100 * u.E / u.n, 1)}%)` : fmt(u.E / u.n, d)] }, { t: [fmt(sc * u.y, bin ? 1 : d)] }] : []), ...(ex && bin ? [{ t: [u.E > 0 ? fmt(u.O / u.E, 2) : '—'] }] : []),
+        { t: [`${fmt(sc * l2, bin ? 1 : d)} to ${fmt(sc * u2, bin ? 1 : d)}`] }, { t: [posTxt[u.where]], b: u.where !== 0 }]; });
+    // the funnel: limits over a grid of case numbers, one labelled point per unit
+    const nMax = Math.max(...out.map(u => u.n)) * 1.08, nMin = Math.max(1, Math.min(...out.map(u => u.n)) * 0.8), grid = [];
+    for (let k = 0; k <= 80; k++) grid.push(Math.max(1, Math.round(nMin * Math.pow(nMax / nMin, k / 80)))); const gx = [...new Set(grid)];
+    const curve = (P, name, color, dash) => ({ name, x: gx, y: gx.map(n => sc * lim(n, P)), color, dash, width: 3 });
+    const series = [{ name: `Overall (${fmt(sc * c0, bin ? 1 : d)}${bin ? '%' : ''})`, x: [gx[0], gx[gx.length - 1]], y: [sc * c0, sc * c0], color: '#555', width: 3 },
+      curve(0.975, '95% limits', '#E67E22', true), curve(0.025, '', '#E67E22', true), curve(0.999, '99.8% limits', '#C0392B', true), curve(0.001, '', '#C0392B', true),
+      ...out.map(u => ({ x: [u.n], y: [sc * u.y], points: true, line: true, size: 9, color: u.where > 0 ? '#C0392B' : u.where < 0 ? '#1E8449' : '#2E4A7D', label: String(u.name).replace(new RegExp('^' + byLab.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*', 'i'), '') }))];
+    const yLo = Math.min(...out.map(u => sc * u.y), sc * lim(Math.round(nMin), 0.001)), yHi = Math.max(...out.map(u => sc * u.y), sc * lim(Math.round(nMin), 0.999));
+    const what = bin ? `${ex ? 'risk-adjusted ' : ''}rate of ${lowerFirst(lab)} (“${pos}”)` : `${ex ? 'risk-adjusted ' : ''}${lowerFirst(lab)}`;
+    const grp = w => out.filter(u => w(u.where)).map(u => `${u.name} (${fmt(sc * u.y, bin ? 1 : d)}${bin ? '%' : ''}, ${u.n} cases)`);
+    const hi3 = grp(w => w === 3), hi2 = grp(w => w === 2), lo = grp(w => w < 0);
+    const comment = `The funnel plot compared the ${what} of ${out.length} ${byLab.toLowerCase()}s (${N} cases; overall ${fmt(sc * c0, bin ? 1 : d)}${bin ? '%' : ''}). `
+      + (!hi3.length && !hi2.length && !lo.length ? `All of them lay within the 95% control limits, so the differences between them are compatible with chance.`
+        : [hi3.length ? `${listJoin(hi3)} lay above the 99.8% limit${bin ? ', an alarm that calls for review' : ''}.` : '', hi2.length ? `${listJoin(hi2)} lay above the 95% limit only${bin ? ' (an alert)' : ''}.` : '',
+          lo.length ? `${listJoin(lo)} lay below the lower limit${bin ? `, with fewer events than ${ex ? 'expected' : 'the overall rate'}` : ''}.` : '', `The other ${out.length - hi3.length - hi2.length - lo.length} lay within the 95% limits.`].filter(Boolean).join(' '))
+      + (ex ? ` ${bin ? 'Rates' : 'Values'} were adjusted for case mix, so a surgeon who operates on higher-risk patients is not penalised for it.` : '');
+    used.add('funnel');
+    return { kind: 'funnel', title: `Funnel plot of the ${what} by ${byLab.toLowerCase()}`, head, rows: rowsT,
+      footnote: [`Centre line: the overall ${bin ? 'rate' : 'mean'} of all ${N} cases; control limits at about 2 (95%) and 3 (99.8%) standard deviations, ${bin ? 'exact binomial with interpolation (Spiegelhalter)' : 'overall mean ± z × within-unit SD / √cases'}`,
+        ex ? `${riskTxt}; ${bin ? `risk-adjusted rate = observed / expected × overall rate (indirect standardisation), with the expected counts recalibrated to this series (overall observed / expected = ${fmt(cal, 2)}); the observed / expected column is against the uncalibrated risks` : 'risk-adjusted mean = overall mean + mean of (observed − expected)'}` : 'not adjusted for case mix',
+        'a point outside the limits is unlikely to be chance alone; it is a signal to look at the cases, not a verdict'].join('; ') + '.',
+      comment, figures: [{ sig: true, caption: `Funnel plot of the ${what} by ${byLab.toLowerCase()}, with 95% and 99.8% control limits`,
+        spec: { type: 'xy', xLabel: `Number of cases (per ${byLab.toLowerCase()})`, yLabel: bin ? `${ex ? 'Risk-adjusted rate' : 'Rate'} of ${lowerFirst(lab)} (%)` : `${ex ? 'Risk-adjusted ' : ''}${lowerFirst(lab)}`,
+          xmin: 0, ymin: Math.max(bin ? 0 : -Infinity, yLo - 0.05 * (yHi - yLo)), ymax: yHi + 0.05 * (yHi - yLo), legend: true, series } }], meta: {} };
   }
   // difference-in-differences: two study groups before and after, regression with the group × period interaction
   function didSection(a, cfg, rows, alpha, d, used, G) {
@@ -4234,7 +4294,7 @@ const Analysis = (() => {
         cif: () => a.event && a.positive && a.competing, tdroc: () => a.event && a.positive && (a.predictors || []).length, quantreg: () => (a.predictors || []).length, fleiss: () => (a.predictors || []).length >= 2,
         rmcorr: () => a.second && a.idcol, crossover: () => a.second && a.seqCol, upset: () => (a.predictors || []).length >= 2, alluvial: () => a.rvar, weighted: () => a.wcol && (a.predictors || []).length, kendallw: () => (a.predictors || []).length >= 2, noninf: () => a.margin !== undefined && a.margin !== '', gee: () => a.rvar, firth: () => a.positive && (a.predictors || []).length, mi: () => (a.predictors || []).length,
         finegray: () => a.event && a.positive && a.competing && (a.predictors || []).length, rmst: () => a.event && a.positive, phcheck: () => a.event && a.positive && (a.predictors || []).length, subgroups: () => (a.predictors || []).length,
-        kalpha: () => (a.predictors || []).length >= 2, calib: () => a.positive && (a.probCol || (a.predictors || []).length), multilevel: () => a.idcol, cusum: () => true, its: () => a.second && a.cut !== undefined && a.cut !== '', did: () => a.second && a.preVal,
+        kalpha: () => (a.predictors || []).length >= 2, calib: () => a.positive && (a.probCol || (a.predictors || []).length), multilevel: () => a.idcol, cusum: () => true, funnel: () => true, its: () => a.second && a.cut !== undefined && a.cut !== '', did: () => a.second && a.preVal,
         ipwsurv: () => a.event && a.positive && (a.predictors || []).length, iv: () => a.xvar && a.second, lca: () => (a.predictors || []).length >= 3, kmeans: () => (a.predictors || []).length >= 2, efa: () => (a.predictors || []).length >= 4,
         rasch: () => (a.predictors || []).length >= 3, ssize: () => true, icer: () => a.second, bayeslogit: () => a.positive && (a.predictors || []).length, lasso: () => (a.predictors || []).length >= 2, cfa: () => (a.predictors || []).length >= 3, sem: () => String(a.model || '').includes('~'), invariance: () => (a.predictors || []).length >= 3, gam: () => (a.predictors || []).length, joint: () => a.idcol && a.second && a.stime && a.event,
         mixedapa: () => a.rvar, winratio: () => a.k1, nricat: () => a.cuts, bayesanova: () => true
@@ -4245,7 +4305,7 @@ const Analysis = (() => {
       const make = { roc: rocSection, ancova: ancovaSection, survival: survivalSection, cox: coxSection, mcnemar: mcnemarSection, kappa: kappaSection,
         agreement: agreementSection, diagnostic: diagnosticSection, cronbach: cronbachSection, cochran: cochranSection, count: countSection, ordinal: ordinalSection, multinom: ordinalSection, methodcomp: methodSection, pca: pcaSection, partial: partialSection, anova2: anova2Section, mediation: mediationSection, psm: psmSection, lmm: lmmSection, tost: tostSection, mh: mhSection, clogit: clogitSection, linear: regressionSection, logistic: regressionSection, correlation: advCorrelationSection, paired: pairedSection,
         cif: cifSection, tdroc: tdrocSection, quantreg: quantregSection, fleiss: fleissSection, rmcorr: rmcorrSection, crossover: crossoverSection, upset: upsetSection, alluvial: alluvialSection, weighted: weightedSection, kendallw: kendallWSection, noninf: noninfSection, gee: geeSection, firth: firthSection, mi: miSection,
-        finegray: finegraySection, rmst: rmstSection, phcheck: phcheckSection, subgroups: subgroupsSection, kalpha: kalphaSection, calib: calibSection, multilevel: multilevelSection, its: itsSection, cusum: cusumSection, did: didSection, ipwsurv: ipwsurvSection, iv: ivSection, lca: lcaSection, kmeans: kmeansSection, efa: efaSection, rasch: raschSection, ssize: ssizeSection, icer: icerSection, bayeslogit: bayeslogitSection, lasso: lassoSection, cfa: cfaSection, sem: semSection, invariance: invarianceSection, gam: gamSection, joint: jointSection, mixedapa: mixedApaSection, winratio: winRatioSection, nricat: nriCatSection, bayesanova: bayesAnovaSection }[a.type];
+        finegray: finegraySection, rmst: rmstSection, phcheck: phcheckSection, subgroups: subgroupsSection, kalpha: kalphaSection, calib: calibSection, multilevel: multilevelSection, its: itsSection, cusum: cusumSection, funnel: funnelSection, did: didSection, ipwsurv: ipwsurvSection, iv: ivSection, lca: lcaSection, kmeans: kmeansSection, efa: efaSection, rasch: raschSection, ssize: ssizeSection, icer: icerSection, bayeslogit: bayeslogitSection, lasso: lassoSection, cfa: cfaSection, sem: semSection, invariance: invarianceSection, gam: gamSection, joint: jointSection, mixedapa: mixedApaSection, winratio: winRatioSection, nricat: nriCatSection, bayesanova: bayesAnovaSection }[a.type];
       // patients: all, each study group separately, or one group (not for analyses that compare the groups)
       const compares = ['invariance', 'mixedapa', 'winratio', 'bayesanova', 'joint', 'subgroups', 'rmst', 'did', 'ipwsurv', 'icer', 'ssize', 'ancova', 'survival', 'cif', 'noninf', 'gee', 'weighted', 'mcnemar', 'cochran', 'tost', 'mh', 'anova2', 'psm', 'lmm'].includes(a.type);
       const subsets = compares || !a.subset || a.subset === 'all' ? [{ g: null, rows }]
@@ -4936,7 +4996,7 @@ const Analysis = (() => {
       finegray: 'Competing-risks regression used the Fine-Gray subdistribution hazards model.', rmst: 'Restricted mean survival times (the area under the Kaplan-Meier curve up to a fixed time) were compared between the groups; landmark analyses followed the patients still event-free at the landmark time.',
       phcheck: 'The proportional hazards assumption was checked with the Grambsch-Therneau test of scaled Schoenfeld residuals and log(−log) survival plots; discrimination with Harrell\'s C-index.', subgroups: 'Treatment effects in subgroups were compared with a test of interaction (Cochran Q) and I².',
       kalpha: "Inter-rater reliability was assessed with Krippendorff's alpha and Gwet's AC1, with bootstrap confidence intervals.", calib: 'Model performance was assessed by discrimination (C-statistic), the Brier score, calibration-in-the-large, the calibration slope and a calibration plot with a LOWESS smoother.',
-      multilevel: 'Clustering of patients was handled with multilevel (random-intercept) regression models.', racusum: 'Learning curves were analysed by the risk-adjusted cumulative sum method: the cumulative sum of observed minus expected outcomes over consecutive cases, with the expected outcome of each case from its risk factors; the turning point divided the learning and mastery phases, which were compared after allowing for case risk.', vlad: 'Performance against the expected risk was shown as a variable life-adjusted display (VLAD), the cumulative sum of expected minus observed events.', cusum: 'Learning curves were analysed by the cumulative sum (CUSUM) method over consecutive cases; the case at the peak of the curve (the turning point) divided the learning and mastery phases, which were compared.', its: 'Interrupted time series were analysed by segmented regression with Newey-West standard errors.', did: 'Differences-in-differences were estimated by regression with a group × period interaction.',
+      multilevel: 'Clustering of patients was handled with multilevel (random-intercept) regression models.', racusum: 'Learning curves were analysed by the risk-adjusted cumulative sum method: the cumulative sum of observed minus expected outcomes over consecutive cases, with the expected outcome of each case from its risk factors; the turning point divided the learning and mastery phases, which were compared after allowing for case risk.', funnel: 'Outcomes of each surgeon were compared on a funnel plot against the number of cases, with 95% and 99.8% control limits around the overall value (exact binomial limits for rates).', vlad: 'Performance against the expected risk was shown as a variable life-adjusted display (VLAD), the cumulative sum of expected minus observed events.', cusum: 'Learning curves were analysed by the cumulative sum (CUSUM) method over consecutive cases; the case at the peak of the curve (the turning point) divided the learning and mastery phases, which were compared.', its: 'Interrupted time series were analysed by segmented regression with Newey-West standard errors.', did: 'Differences-in-differences were estimated by regression with a group × period interaction.',
       ipwsurv: 'Baseline differences in survival analyses were balanced by inverse probability of treatment weighting (stabilised weights from a propensity score), with weighted Kaplan-Meier curves and a weighted Cox model with robust standard errors.',
       iv: 'An instrumental variable analysis used two-stage least squares, with the first-stage F statistic for instrument strength and the Durbin-Wu-Hausman test for endogeneity.', lca: 'Latent class analysis of the binary items compared models with one to four classes by the Bayesian information criterion.',
       kmeans: 'Cluster analysis used k-means on standardised variables, with the number of clusters chosen by the silhouette width.', efa: 'Exploratory factor analysis used principal axis factoring, with the number of factors from parallel analysis, after checking the KMO measure and Bartlett\'s test.',

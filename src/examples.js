@@ -434,6 +434,32 @@ const Examples = (() => {
         }
         return out;
       }
+    },
+    {
+      id: 'surgeon-audit-funnel', name: 'Surgeon outcomes audit — 14 surgeons (funnel plot)', noGroups: true,
+      description: 'One year of general-surgery operations by 14 consultant surgeons with very different volumes and case mix: complications, readmission and hospital stay, with a predicted risk for each patient. Good for funnel plots, crude and risk-adjusted, and seeing why a surgeon who takes the emergencies should not be judged on crude rates.',
+      title: 'Comparing surgeon outcomes with funnel plots: a one-year departmental audit of complications and hospital stay',
+      options: { figNotes: true },
+      levels: { ASA_class: ['I', 'II', 'III', 'IV'] },
+      advanced: [{ type: 'funnel', outcome: 'Complication', positive: 'Yes', by: 'Surgeon' },
+        { type: 'funnel', outcome: 'Complication', positive: 'Yes', by: 'Surgeon', riskCol: 'Predicted_risk_pct' },
+        { type: 'funnel', outcome: 'Hospital_stay_days', by: 'Surgeon', predictors: ['Age_years', 'ASA_class', 'Emergency'] }],
+      rows() {
+        const R = rng(1414), out = [];
+        // volume, share of emergencies and the surgeon's own effect on the odds of a complication
+        const S = [[60, 0.15, 0], [85, 0.2, 0], [120, 0.15, -1.2], [45, 0.2, 0], [70, 0.2, 0.15], [30, 0.25, 0], [95, 0.2, 1.3], [55, 0.15, 0], [110, 0.2, 0.1],
+          [40, 0.2, -0.1], [75, 0.15, 0], [55, 0.8, 0], [65, 0.2, 0], [14, 0.2, 0.3]];
+        let id = 0;
+        S.forEach(([n, em, eff], si) => { for (let k = 0; k < n; k++) {
+          const emg = R.yes(em), age = Math.round(clamp(R.n(emg === 'Yes' ? 61 : 54, 15), 18, 92)), asa = R.pick(['I', 'II', 'III', 'IV'], emg === 'Yes' ? [10, 35, 40, 15] : [25, 50, 22, 3]);
+          const bmi = r1(clamp(R.n(28, 5), 17, 48)), risk = -3.3 + 1.1 * (emg === 'Yes') + [0, 0.4, 1.0, 1.7][['I', 'II', 'III', 'IV'].indexOf(asa)] + 0.025 * (age - 55) + 0.03 * (bmi - 28);
+          const comp = R.yes(1 / (1 + Math.exp(-(risk + eff))));
+          out.push({ Patient_ID: ++id, Surgeon: 'Surgeon ' + String(si + 1).padStart(2, '0'), Age_years: age, Sex: R.pick(['Male', 'Female'], [48, 52]), BMI_kg_m2: bmi, ASA_class: asa, Emergency: emg,
+            Predicted_risk_pct: r1(100 / (1 + Math.exp(-risk))), Complication: comp, Readmission_30d: R.yes(0.04 + (comp === 'Yes' ? 0.18 : 0)),
+            Hospital_stay_days: Math.max(1, Math.round(Math.exp(R.n(Math.log(2.2 + 2 * (emg === 'Yes') + 0.8 * ['I', 'II', 'III', 'IV'].indexOf(asa) + 0.03 * (age - 55) + 4 * (comp === 'Yes') + (si === 6 ? 1.2 : 0)), 0.35)))) });
+        } });
+        return out;
+      }
     }
   ];
 
