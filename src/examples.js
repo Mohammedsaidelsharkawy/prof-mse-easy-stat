@@ -493,6 +493,34 @@ const Examples = (() => {
         }
         return out;
       }
+    },
+    {
+      id: 'cardiac-multicentre-funnel', name: 'Multicentre audit — cardiac surgery in 12 hospitals (funnel outliers)', noGroups: true,
+      description: 'Three years of adult cardiac surgery in 12 hospitals (3,810 operations), each patient with a predicted in-hospital mortality. One hospital is truly worse than expected, one is borderline, one is better, and one looks bad on crude rates only because it takes most of the emergencies. Good for funnel plots with Bernoulli limits, a caterpillar plot, overdispersion, and risk-adjusted CUSUM and EWMA monitoring per hospital.',
+      title: 'Risk-adjusted comparison of in-hospital mortality after cardiac surgery across 12 hospitals: funnel plots and CUSUM monitoring',
+      options: { figNotes: true },
+      levels: { LVEF: ['Good', 'Moderate', 'Poor'], Urgency: ['Elective', 'Urgent', 'Emergency'] },
+      advanced: [{ type: 'funnel', outcome: 'Postoperative_death', positive: 'Yes', by: 'Hospital' },
+        { type: 'funnel', outcome: 'Postoperative_death', positive: 'Yes', by: 'Hospital', riskCol: 'Predicted_mortality_pct', limits: 'bernoulli', cater: true },
+        { type: 'funnel', outcome: 'Postoperative_death', positive: 'Yes', by: 'Hospital', riskCol: 'Predicted_mortality_pct', limits: 'bernoulli', od: true, labels: 'outliers' },
+        { type: 'cusum', outcome: 'Postoperative_death', positive: 'Yes', second: 'Op_date', by: 'Hospital', riskCol: 'Predicted_mortality_pct', mode: 'monitor', reset: true, ewma: '0.01', vlad: false },
+        { type: 'cusum', outcome: 'Postoperative_death', positive: 'Yes', second: 'Op_date', riskCol: 'Predicted_mortality_pct', mode: 'monitor', period: 'quarter', curveFig: false, steinFig: false, vlad: false }],
+      rows() {
+        const R = rng(5159), out = [];
+        // volume, share of emergencies and the hospital's own effect on the odds of death (07 worse, 03 borderline, 10 better, 12 takes the emergencies)
+        const H = [[320, 0.1, 0.05], [280, 0.1, -0.1], [420, 0.1, 0.5], [260, 0.1, 0.1], [350, 0.1, -0.05], [180, 0.1, 0.15], [460, 0.1, 0.85], [300, 0.1, -0.15], [390, 0.1, 0], [410, 0.1, -0.7], [240, 0.1, 0.1], [200, 0.5, 0]];
+        const t0 = Date.UTC(2022, 0, 1), span = 3 * 365 * 86400000;
+        H.forEach(([n, em, eff], hi) => { for (let k = 0; k < n; k++) {
+          const urg = R.u() < em ? 'Emergency' : R.pick(['Elective', 'Urgent'], [70, 30]), age = Math.round(clamp(R.n(66, 10), 25, 90)), lv = R.pick(['Good', 'Moderate', 'Poor'], [65, 27, 8]);
+          const redo = R.yes(0.07), dm = R.yes(0.3), risk = -4.3 + 0.05 * (age - 66) + [0, 0.5, 1.1][['Good', 'Moderate', 'Poor'].indexOf(lv)] + [0, 0.6, 1.7][['Elective', 'Urgent', 'Emergency'].indexOf(urg)] + 0.8 * (redo === 'Yes') + 0.3 * (dm === 'Yes');
+          const dead = R.yes(1 / (1 + Math.exp(-(risk + eff))));
+          out.push({ t: t0 + Math.floor(R.u() * span), Hospital: 'Hospital ' + String(hi + 1).padStart(2, '0'), Age_years: age, Sex: R.pick(['Male', 'Female'], [72, 28]), LVEF: lv, Urgency: urg,
+            Redo_surgery: redo, Diabetes: dm, Predicted_mortality_pct: r1(100 / (1 + Math.exp(-risk))), Postoperative_death: dead, Stroke: R.yes(0.015 + 0.02 * (urg === 'Emergency') + (dead === 'Yes' ? 0.06 : 0)),
+            Hospital_stay_days: Math.max(3, Math.round(Math.exp(R.n(Math.log(7 + 0.06 * (age - 66) + 4 * (urg === 'Emergency') + 2 * (lv === 'Poor')), 0.35)))) });
+        } });
+        out.sort((x, y) => x.t - y.t);
+        return out.map((r, i) => { const { t, ...rest } = r; return { Patient_ID: i + 1, Op_date: new Date(t).toISOString().slice(0, 10), ...rest }; });
+      }
     }
   ];
 

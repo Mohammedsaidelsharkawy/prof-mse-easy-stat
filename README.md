@@ -250,6 +250,16 @@ This writes `Prof_MSE_Easy_Stat.html` at the repository root.
 
 ## Newest additions
 
+- **New example: Multicentre audit, cardiac surgery in 12 hospitals.** 3,810 operations over three years, each with a predicted mortality. On crude rates the emergency centre (Hospital 12) looks like an outlier. Once each patient's own risk is counted it is within limits, while Hospital 07 alarms (above 99.8%), Hospital 03 alerts and Hospital 10 is better than expected. The risk-adjusted CUSUM and EWMA per hospital flag the same two hospitals.
+- **Funnel plot: new options.**
+  - **Overdispersion** (Spiegelhalter random-effects limits): with many units, the limits widen by the between-unit variance τ² when the z-scores spread more than chance allows. φ and τ are reported.
+  - **Caterpillar plot:** the units ranked, each with its 95% CI (Wilson for crude rates, exact Poisson for observed / expected).
+  - **Point labels:** all, outliers only, or none.
+  - **z-scores and P values** per unit. The Bernoulli table also gives the 95% CI of observed / expected.
+- **CUSUM: new options.**
+  - **Risk-adjusted EWMA chart** (set λ, for example 0.01): exponentially weighted observed and expected rates, with ±3 SD limits. It shows recent performance, and with several units it greys the ones that never signal.
+  - **Observed vs expected by month, quarter or year** (when the cases are ordered by a date), with 95% CIs. Without risk adjustment, it shows the rate or mean instead.
+
 - **Report language in the account menu.** When you're signed in on the website, the 🌐 language picker (English, Arabic, or both, for the labels of tables and figures) is a row in the account (avatar) menu instead of a header button. Offline, or when not signed in, it stays in the header.
 - **Funnel plot with Bernoulli limits** (funnel → Control limits → Bernoulli). Each patient is counted as a Bernoulli trial with their own predicted risk. The plot shows observed / expected against expected events, with centre line 1.
   - Each consultant's 95% and 99.8% limits come from the exact distribution of events given their own patients' risks (Poisson-binomial), so the limits reflect case mix as well as volume. They are tighter than binomial limits when risks vary.

@@ -2023,7 +2023,7 @@ const Analysis = (() => {
       : ['Turning point (case)', ex ? 'Learning phase (expected)' : 'Learning phase', ex ? 'Mastery phase (expected)' : 'Mastery phase', ex ? 'Risk-adjusted P value' : 'P value']), ...(bern ? ['Acceptable rate reached (case)', 'Unacceptable rate signalled (case)'] : []),
       ...(bin && ex ? ['Worse than expected signalled (case)', 'Better than expected signalled (case)'] : []), ...(vladOn ? [`VLAD at the last case (“${pos}” avoided)`] : [])];
     const eTxt = e => ex && e.length ? ` [${bin ? `${fmt(100 * S.mean(e), 1)}%` : fmt(S.mean(e), d)}]` : '';
-    const trows = [], series = [], vladS = [], sent = [], tests = new Set(); let vl = null, pi = 0, raSeries = null; const raAll = [], bAll = [], maAll = [], vladSig = new Map();
+    const trows = [], series = [], vladS = [], sent = [], tests = new Set(); let vl = null, pi = 0, raSeries = null; const raAll = [], bAll = [], maAll = [], vladSig = new Map(), ewAll = [];
     [...sets.entries()].sort((x, y) => (x[0] === 'All cases') - (y[0] === 'All cases') || String(x[0]).localeCompare(String(y[0]), undefined, { numeric: true })).forEach(([name, L]) => {
       if (L.length < minN) return;
       L.sort((x, y) => (isFinite(x.o) ? x.o : Infinity) - (isFinite(y.o) ? y.o : Infinity) || x.i - y.i);
@@ -2054,6 +2054,12 @@ const Analysis = (() => {
         if (u >= hR) { if (worse === null) worse = j + 1; if (!sigW.length || reset) { nW++; sigW.push(j + 1); } if (reset) u = 0; }
         if (l <= -hR) { if (better2 === null) better2 = j + 1; if (!sigB.length || reset) { nB++; sigB.push(j + 1); } if (reset) l = 0; } }); }
       const bl = []; if (bern) { let b = 0; v.forEach((x, j) => { b += x ? 1 - sB : -sB; bl.push(b); if (acc === null && b <= -hL) acc = j + 1; if (unacc === null && b >= hU) unacc = j + 1; }); bAll.push({ name: plain(String(name)), bl, acc, unacc }); }
+      // risk-adjusted EWMA: exponentially weighted observed and expected rates, limits expected ± 3 SD (the recent cases weigh most)
+      const lam = parseFloat(a.ewma), ewOn = bin && ex && lam > 0 && lam < 1; let ewSig = null, ewN = 0;
+      if (ewOn) { const p0e = S.mean(e); let zo = p0e, ze = p0e, vv = 0; const ob = [], exv = [], up = [], lw = [];
+        v.forEach((x, j) => { zo = lam * x + (1 - lam) * zo; ze = lam * e[j] + (1 - lam) * ze; vv = lam * lam * e[j] * (1 - e[j]) + (1 - lam) ** 2 * vv; const sd = Math.sqrt(vv);
+          ob.push(100 * zo); exv.push(100 * ze); up.push(100 * (ze + 3 * sd)); lw.push(100 * Math.max(0, ze - 3 * sd)); if (j >= 1 / lam && zo > ze + 3 * sd) { ewN++; if (ewSig === null) ewSig = j + 1; } });
+        ewAll.push({ name: plain(String(name)), ob, exv, up, lw, ewSig, ewN }); }
       if (maW) { const y = v.map((_, j) => j + 1 < maW ? NaN : (bin ? 100 : 1) * S.mean(v.slice(j + 1 - maW, j + 1))); maAll.push({ name: plain(String(name)), v, y }); }
       const sigCell = (first, list) => first === null ? 'None' : monitor && reset ? list.join(', ') : String(first) + (reset && list.length > 1 ? ` (${list.length} signals)` : '');
       const oe = ex ? v.reduce((t, x) => t + x, 0) / e.reduce((t, q) => t + q, 0) : NaN;
@@ -2070,10 +2076,11 @@ const Analysis = (() => {
       const better = B.length && (S.mean(B) < S.mean(A)) ? (bin ? 'a lower rate of' : 'lower') : (bin ? 'a higher rate of' : 'higher');
       sent.push(`${sets.size > 1 ? `For ${String(name).toLowerCase().startsWith(byLab.toLowerCase()) ? name : `${byLab.toLowerCase()} ${name}`}, the` : 'The'} ${ex ? 'risk-adjusted (observed − expected) ' : ''}${monitor ? 'monitoring CUSUM' : 'CUSUM curve'} of ${lowerFirst(lab)}${bin ? ` (“${pos}”)` : ''} ${monitor ? `covered ${n} cases, with ${bin ? `${v.filter(x => x).length} “${pos}” observed (${fmt(100 * S.mean(v), 1)}%)` : `a mean of ${fmt(S.mean(v), d)}`}${ex ? ` against ${bin ? `${fmt(e.reduce((t, q) => t + q, 0), 1)} expected (observed / expected ${fmt(oe, 2)})` : `${fmt(S.mean(e), d)} expected`}` : ''}` : noLearn ? `stayed at or below the expected from the start, so no learning phase was seen (${n} cases, ${bin ? `${fmt(100 * S.mean(v), 1)}% observed vs ${fmt(100 * S.mean(e), 1)}% expected` : `${fmt(S.mean(v), d)} observed vs ${fmt(S.mean(e), d)} expected`})` : cutIn >= 1 && cutIn < n ? `was split at case ${tp} of ${n}, the chosen end of the learning phase` : `peaked at case ${tp} of ${n}, marking the end of the learning phase`}${noLearn || monitor ? '.' : '; '}${noLearn || monitor ? '' : B.length ? `the ${B.length} later cases had ${better} ${bin ? `“${pos}” (${fmt(100 * S.mean(B), 1)}% vs ${fmt(100 * S.mean(A), 1)}%${ex ? `; expected ${fmt(100 * S.mean(eB), 1)}% vs ${fmt(100 * S.mean(eA), 1)}%` : ''})` : `values (${fmt(S.mean(B), d)} vs ${fmt(S.mean(A), d)}${ex ? `; expected ${fmt(S.mean(eB), d)} vs ${fmt(S.mean(eA), d)}` : ''})`}${isFinite(p) ? `, a difference that was ${p <= alpha ? '' : 'not '}statistically significant${ex ? ' after allowing for case risk' : ''} (P value ${pTxt(p)})` : ''}.` : 'no later cases remained.'}`
         + (vladOn ? ` By the last case, the VLAD showed ${Math.abs(vg) < 0.05 ? `as many “${pos}” as expected` : `${fmt(Math.abs(vg), 1)} ${vg > 0 ? 'fewer' : 'more'} “${pos}” than expected`} (${v.filter(x => x).length} observed, ${fmt(e.reduce((t, q) => t + q, 0), 1)} expected)${vlad.indexOf(Math.min(...vlad)) > 0 ? `, its lowest point at case ${vlad.indexOf(Math.min(...vlad)) + 1}` : ''}.` : '')
+        + (ewOn ? ` The risk-adjusted EWMA (λ = ${fmt(lam, 3)}) ${ewSig !== null ? `rose above its upper limit from case ${ewSig} (${ewN} case${ewN > 1 ? 's' : ''} above it in all)` : 'stayed within its limits'}.` : '')
         + (bin && ex ? ` The risk-adjusted CUSUM (Steiner) ${worse !== null ? `signalled worse-than-expected results at case ${worse}${reset && nW > 1 ? ` (${nW} signals in all, restarting after each: cases ${listJoin(sigW.map(String))})` : ''}` : 'never signalled worse-than-expected results'}${better2 !== null ? ` and better-than-expected results from case ${better2}` : ''}.` : '')
         + (bern ? ` The Bernoulli CUSUM ${acc !== null ? `reached the acceptable rate of ${fmt(100 * p0, 1)}% at case ${acc}` : `did not reach the acceptable rate of ${fmt(100 * p0, 1)}%`}${unacc !== null ? ` and signalled the unacceptable rate of ${fmt(100 * p1, 1)}% at case ${unacc}` : ''}.` : ''));
     });
-    if (!trows.length) return null; used.add(ex ? (monitor ? 'racusum_monitor' : 'racusum') : 'cusum'); if (vladS.length) used.add('vlad');
+    if (!trows.length) return null; used.add(ex ? (monitor ? 'racusum_monitor' : 'racusum') : 'cusum'); if (vladS.length) used.add('vlad'); if (ewAll.length) used.add('ewma');
     const RAt = ex ? 'Risk-adjusted CUSUM' : 'CUSUM', figs = [!curveOn ? null : { sig: true, caption: `${RAt} ${monitor ? 'monitoring chart' : 'learning curve'} of ${lowerFirst(lab)}${bin ? ` (“${pos}”)` : ''}${sets.size > 1 ? ` by ${byLab.toLowerCase()}` : ''}`,
       spec: { type: 'xy', hline: 0, ...(vl ? { vline: vl } : {}), xLabel: 'Case number', yLabel: ex ? `Observed − expected ${bin ? `“${pos}”` : lowerFirst(lab)}` : bin ? `CUSUM of “${pos}”` : `CUSUM of ${lowerFirst(lab)}`, legend: sets.size > 1, series } }];
     // one Steiner chart for all the surgeons: each keeps one colour, worse than expected above zero and better below, a dot at the first signal
@@ -2120,6 +2127,33 @@ const Analysis = (() => {
       if (big) figs.push({ sig: true, caption: `Bernoulli CUSUM of “${pos}” with decision limits (acceptable ${fmt(100 * p0, 1)}%, unacceptable ${fmt(100 * p1, 1)}%)`,
         spec: { type: 'xy', hline: 0, ymin: -1.5 * hL, xLabel: 'Case number', yLabel: 'Bernoulli CUSUM', series: [{ name: 'CUSUM', x: big.map((_, j) => j + 1), y: big.map(x => (b += x ? 1 - sB : -sB)) },
           { name: `Unacceptable limit (+${fmt(hU, 2)})`, x: [1, N], y: [hU, hU], dash: true, color: '#C0392B' }, { name: `Acceptable limit (−${fmt(hL, 2)})`, x: [1, N], y: [-hL, -hL], dash: true, color: '#1E8449' }] } }); }
+    if (ewAll.length === 1) { const r = ewAll[0], xs = r.ob.map((_, j) => j + 1);
+      figs.push({ sig: true, caption: `Risk-adjusted EWMA of “${pos}” (λ = ${fmt(parseFloat(a.ewma), 3)}): observed against expected rate, with limits at expected ± 3 SD`,
+        spec: { type: 'xy', xLabel: 'Case number', yLabel: `Rate of “${pos}” (%), exponentially weighted`, ymin: 0, legend: true, series: [{ name: 'Observed (EWMA)', x: xs, y: r.ob, color: '#2E4A7D', width: 4 },
+          { name: 'Expected (EWMA)', x: xs, y: r.exv, color: '#555', width: 3 }, { name: 'Upper limit (+3 SD)', x: xs, y: r.up, color: '#C0392B', dash: true, width: 3 }, { name: 'Lower limit (−3 SD)', x: xs, y: r.lw, color: '#1E8449', dash: true, width: 3 },
+          ...(r.ewSig !== null ? [{ x: [r.ewSig], y: [r.ob[r.ewSig - 1]], points: true, size: 10, color: '#C0392B' }] : [])] } }); }
+    if (ewAll.length > 1) figs.push({ sig: true, caption: `Risk-adjusted EWMA of “${pos}” by ${byLab.toLowerCase()}: observed minus expected rate (λ = ${fmt(parseFloat(a.ewma), 3)}); a dot marks the first case above the upper limit`,
+      spec: { type: 'xy', hline: 0, xLabel: `Case number (of each ${byLab.toLowerCase()})`, yLabel: `Observed − expected “${pos}” (% points)`, legend: true,
+        series: (() => { const many = ewAll.length > 6; let gi = 0, fi = 0;
+          return ewAll.flatMap(r => { const quiet = many && r.ewSig === null, c = quiet ? { color: '#C3C8D1' } : { color: ['#2E4A7D', '#C0392B', '#E67E22', '#1E8449', '#8E44AD', '#16A085', '#B7950B', '#D35400'][fi++ % 8] }, nm = quiet ? (gi++ ? '' : `No signal (${ewAll.filter(q => q.ewSig === null).length} ${byLab.toLowerCase()}s)`) : r.name;
+            return [{ name: nm, x: r.ob.map((_, j) => j + 1), y: r.ob.map((o, j) => o - r.exv[j]), width: 3, ...c }, ...(r.ewSig !== null ? [{ x: [r.ewSig], y: [r.ob[r.ewSig - 1] - r.exv[r.ewSig - 1]], points: true, size: 9, ...c }] : [])]; })
+            .sort((x, y) => (x.color === '#C3C8D1' ? 0 : 1) - (y.color === '#C3C8D1' ? 0 : 1)); })() } });
+    // observed against expected (or the rate or mean) in each month, quarter or year, when the cases are ordered by a date
+    if (['month', 'quarter', 'year'].includes(a.period) && a.second) { const allC = [...sets.values()].flat().filter(c => isFinite(c.o) && c.o > 1e11), per = new Map();
+      allC.forEach(c => { const dt = new Date(c.o), y = dt.getUTCFullYear(), k = a.period === 'year' ? String(y) : a.period === 'quarter' ? `${y} Q${Math.floor(dt.getUTCMonth() / 3) + 1}` : `${y}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}`;
+        if (!per.has(k)) per.set(k, []); per.get(k).push(c); });
+      const keys = [...per.keys()].sort();
+      if (keys.length >= 2) { const pts = keys.map(k => { const L = per.get(k), n = L.length, O = L.reduce((t, c) => t + c.v, 0);
+          if (bin && ex) { const E = L.reduce((t, c) => t + c.e, 0), lo = O > 0 ? jStat.chisquare.inv(0.025, 2 * O) / 2 : 0, hi = jStat.chisquare.inv(0.975, 2 * O + 2) / 2; return { k, n, y: O / E, lo: lo / E, hi: hi / E }; }
+          if (bin) { const z = 1.959964, p = O / n, c = (p + z * z / (2 * n)) / (1 + z * z / n), h = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n); return { k, n, y: 100 * p, lo: 100 * Math.max(0, c - h), hi: 100 * Math.min(1, c + h) }; }
+          const r = L.map(c => ex ? c.v - c.e : c.v), m = S.mean(r), se = n > 1 ? S.sd(r) / Math.sqrt(n) : 0; return { k, n, y: m, lo: m - 1.959964 * se, hi: m + 1.959964 * se }; });
+        const perName = { month: 'month', quarter: 'quarter', year: 'year' }[a.period], cen = bin && ex ? 1 : bin ? 100 * S.mean(allC.map(c => c.v)) : ex ? 0 : S.mean(allC.map(c => c.v));
+        const worst = [...pts].sort((x, y) => y.y - x.y)[0];
+        sent.push(`By ${perName}, the ${bin && ex ? 'observed / expected ratio' : bin ? `rate of “${pos}”` : ex ? 'observed − expected' : lowerFirst(lab)} was highest in ${worst.k} (${fmt(worst.y, bin && ex ? 2 : bin ? 1 : d)}${bin && !ex ? '%' : ''}, ${worst.n} cases).`);
+        figs.push({ sig: true, caption: `${bin && ex ? `Observed / expected “${pos}”` : bin ? `Rate of “${pos}”` : ex ? `Observed − expected ${lowerFirst(lab)}` : lab} by ${perName}, with 95% confidence intervals`,
+          spec: { type: 'xy', xcats: keys.map(k => a.period === 'quarter' ? `${k.slice(5)} '${k.slice(2, 4)}` : a.period === 'month' ? `${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+k.slice(5) - 1]} '${k.slice(2, 4)}` : k), xLabel: perName[0].toUpperCase() + perName.slice(1), yLabel: bin && ex ? 'Observed / expected (95% CI)' : bin ? `Rate of “${pos}” (%, 95% CI)` : `${ex ? 'Observed − expected' : lab} (95% CI)`, ...(bin ? { ymin: 0 } : {}), legend: true,
+            series: [{ name: bin && ex ? 'Observed = expected (1)' : ex ? 'Observed = expected (0)' : `Overall (${fmt(cen, bin ? 1 : d)}${bin ? '%' : ''})`, x: [-0.3, keys.length - 0.7], y: [cen, cen], color: '#555', dash: true, width: 3 },
+              ...pts.map((q, i) => ({ x: [i, i], y: [q.lo, q.hi], color: '#2E4A7D', width: 5, alpha: 0.4 })), { name: bin && ex ? 'Observed / expected' : 'Estimate', x: pts.map((_, i) => i), y: pts.map(q => q.y), points: true, line: true, size: 8, color: '#2E4A7D', width: 3 }] } }); } }
     // moving average of the outcome over the last k cases, the classic learning-curve plot
     if (maAll.length) { const one = maAll.length === 1, r0 = maAll[0];
       figs.push({ sig: true, caption: `Moving average of ${lowerFirst(lab)}${bin ? ` (rate of “${pos}”, %)` : ''} over the last ${maW} cases${one ? '' : ` by ${byLab.toLowerCase()}`}`,
@@ -2130,6 +2164,7 @@ const Analysis = (() => {
       footnote: [`Cases in ${a.second ? `order of ${lowerFirst(plain(columnLabel(cfg, a.second)))}` : 'the order of the sheet'}; CUSUM = cumulative sum of (x − ${ex ? 'expected' : 'mean of the cases'}), x = ${bin ? `1 for “${pos}” and 0 otherwise` : 'the value of each case'}${ex ? `; ${riskTxt}` : ''}`,
         monitor ? 'ongoing monitoring: no turning point or phases' : cutIn >= 1 ? `learning phase: the first ${cutIn} cases, as chosen` : `turning point: the case where the curve is ${ex ? 'highest (the excess over expected stops growing)' : 'furthest from zero'}, ending the learning phase`, `${monitor ? 'observed' : 'phases'}: ${bin ? 'n (%)' : meanSdName()}${ex ? ' [expected]' : ''}${tests.size ? `, ${listJoin([...tests])}` : ''}`,
         bern ? `Bernoulli CUSUM: a failure adds ${fmt(1 - sB, 3)} and a success subtracts ${fmt(sB, 3)}; decision limits ${Math.abs(hU - hL) < 1e-9 ? `±${fmt(hU, 2)}` : `+${fmt(hU, 2)} and −${fmt(hL, 2)}`} (${bA === bB ? `α = β = ${bA.toFixed(2)}` : `α = ${bA.toFixed(2)}, β = ${bB.toFixed(2)}`})` : '',
+        ewAll.length ? `risk-adjusted EWMA: Z = λ·x + (1 − λ)·Z, with λ = ${fmt(parseFloat(a.ewma), 3)}, against the same weighting of the expected risks; limits expected ± 3 SD; signals counted after the first ${Math.ceil(1 / parseFloat(a.ewma))} cases` : '',
         vladOn ? `VLAD: cumulative sum of (expected risk − x), positive values are “${pos}” avoided compared with the expected` : '',
         bin && ex ? `risk-adjusted CUSUM (Steiner): log-likelihood ratio for an odds ratio of ${fmt(RA, 2)} (worse) and ${fmt(1 / RA, 2)} (better) against the expected risk, decision limit h = ${fmt(hR, 2)}${reset ? ', restarted at zero after each signal' : ''}` : '', minN !== 10 && a.by ? `${byLab.toLowerCase()}s with fewer than ${minN} cases left out` : ''].filter(Boolean).join('; ') + '.',
       comment: sent.join(' '), figures: figs.filter(Boolean), meta: {} };
@@ -2153,7 +2188,24 @@ const Analysis = (() => {
     const binLim = (n, P) => { const p = Math.min(0.999, Math.max(0.001, c0)); let f = Math.pow(1 - p, n), F = f, r = 0, Fprev = 0;
       while (F < P && r < n) { Fprev = F; r++; f *= (n - r + 1) / r * p / (1 - p); F += f; }
       const al = F - Fprev > 0 ? (F - P) / (F - Fprev) : 0; return Math.max(0, Math.min(1, (r - al) / n)); };
-    const lim = (n, P) => bin ? binLim(n, P) : c0 + jStat.normal.inv(P, 0, 1) * sdW / Math.sqrt(n);
+    let lim = (n, P) => bin ? binLim(n, P) : c0 + jStat.normal.inv(P, 0, 1) * sdW / Math.sqrt(n);
+    // overdispersion (Spiegelhalter 2005): winsorised z-scores (10% each tail); when I·φ > I − 1, an additive between-unit variance τ² widens the limits
+    const odEst = (U, th) => { const I = U.length, z = U.map(u => (u.y - th) / Math.sqrt(u.s2)), zs = [...z].sort((x, y) => x - y), zl = zs[Math.floor(0.1 * (I - 1))], zh = zs[Math.ceil(0.9 * (I - 1))];
+      const phi = z.reduce((t, x) => t + Math.min(zh, Math.max(zl, x)) ** 2, 0) / I, w = U.map(u => 1 / u.s2), sw = w.reduce((t, x) => t + x, 0), sw2 = w.reduce((t, x) => t + x * x, 0);
+      return { phi, tau2: I * phi > I - 1 ? (I * phi - (I - 1)) / (sw - sw2 / sw) : 0 }; };
+    const zq = P => jStat.normal.inv(P, 0, 1), pz = z => 2 * (1 - jStat.normal.cdf(Math.abs(z), 0, 1));
+    const poisCI = O => [O > 0 ? jStat.chisquare.inv(0.025, 2 * O) / 2 : 0, jStat.chisquare.inv(0.975, 2 * O + 2) / 2];
+    const wilson = (O, n) => { const z = 1.959964, p = O / n, c = (p + z * z / (2 * n)) / (1 + z * z / n), h = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n); return [Math.max(0, c - h), Math.min(1, c + h)]; };
+    const shortName = nm => String(nm).replace(new RegExp('^' + byLab.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*', 'i'), '');
+    const labelOf = u => a.labels === 'outliers' && !u.where ? undefined : a.labels === 'none' ? undefined : shortName(u.name);
+    const odTxt = (phi, tau2) => a.od ? (tau2 > 0 ? `overdispersion allowed for: φ = ${fmt(phi, 2)}, between-${byLab.toLowerCase()} SD τ = ${fmt(Math.sqrt(tau2), 3)}, limits widened to ± z × √(within-${byLab.toLowerCase()} variance + τ²) (Spiegelhalter, random effects)` : `overdispersion checked (φ = ${fmt(phi, 2)}): none beyond chance, so the limits were not widened`) : '';
+    // caterpillar plot: the units ranked by their estimate, each with its own 95% confidence interval
+    const caterFig = (U, centre, centreName, yLabel, what) => { const S2 = [...U].sort((x, y) => x.y - y.y);
+      return { sig: true, caption: `Caterpillar plot: ${what} of each ${byLab.toLowerCase()} with its 95% confidence interval, ranked`,
+        spec: { type: 'xy', xcats: S2.map(u => shortName(u.name)), xLabel: byLab, yLabel, ...(Math.min(...S2.map(u => u.lo)) >= 0 ? { ymin: Math.min(...S2.map(u => u.lo)) * 0.9 } : {}), legend: true,
+          series: [{ name: centreName, x: [-0.3, S2.length - 0.7], y: [centre, centre], color: '#555', width: 3, dash: true },
+            ...S2.map((u, k) => ({ x: [k, k], y: [u.lo, u.hi], color: u.where > 0 ? '#C0392B' : u.where < 0 ? '#1E8449' : '#2E4A7D', width: 5, alpha: 0.45 })),
+            ...S2.map((u, k) => ({ x: [k], y: [u.y], points: true, line: false, size: 8, color: u.where > 0 ? '#C0392B' : u.where < 0 ? '#1E8449' : '#2E4A7D' }))] } }; };
     if (a.limits === 'bernoulli' && bin && ex) return bernFunnel();
     // Bernoulli limits: each patient is a trial with their own (recalibrated) risk, so a unit's deaths follow a Poisson-binomial distribution;
     // plotted as observed / expected against expected events
@@ -2163,21 +2215,25 @@ const Analysis = (() => {
       const pbQ = (ps, P) => { let f = [1]; ps.forEach(q => { const g = new Array(f.length + 1).fill(0); f.forEach((v, k) => { g[k] += v * (1 - q); g[k + 1] += v * q; }); f = g; });
         let F = 0, r = -1, Fp = 0; while (F < P && r < f.length - 1) { Fp = F; r++; F += f[r]; } const al = F - Fp > 0 ? (F - P) / (F - Fp) : 0; return Math.max(0, r - al); };
       const pbar = all.reduce((t, c) => t + pq(c), 0) / N;
-      const U = [...units.entries()].map(([name, L]) => { const ps = L.map(pq), n = L.length, O = L.reduce((t, c) => t + c.v, 0), E = ps.reduce((t, q) => t + q, 0), Eraw = L.reduce((t, c) => t + c.e, 0);
+      const U = [...units.entries()].map(([name, L]) => { const ps = L.map(pq), n = L.length, O = L.reduce((t, c) => t + c.v, 0), E = ps.reduce((t, q) => t + q, 0), Eraw = L.reduce((t, c) => t + c.e, 0), V = ps.reduce((t, q) => t + q * (1 - q), 0);
         const [l3, l2, u2, u3] = Ps.map(P => pbQ(ps, P) / E), y = O / E, where = y > u3 ? 3 : y > u2 ? 2 : y < l3 ? -3 : y < l2 ? -2 : 0;
-        return { name, n, O, E, Eraw, y, l2, u2, where }; }).sort((x, y) => String(x.name).localeCompare(String(y.name), undefined, { numeric: true }));
+        return { name, n, O, E, Eraw, V, y, l2, u2, where, s2: V / (E * E) }; }).sort((x, y) => String(x.name).localeCompare(String(y.name), undefined, { numeric: true }));
+      let phi = NaN, tau2 = 0; if (a.od) ({ phi, tau2 } = odEst(U, 1));
+      // with overdispersion the limits are normal, widened by τ²
+      if (tau2 > 0) U.forEach(u => { const sd = Math.sqrt(u.s2 + tau2), [l3, l2, u2, u3] = Ps.map(P => 1 + zq(P) * sd); u.l2 = Math.max(0, l2); u.u2 = u2; u.where = u.y > u3 ? 3 : u.y > u2 ? 2 : u.y < l3 ? -3 : u.y < l2 ? -2 : 0; });
+      U.forEach(u => { u.z = (u.y - 1) / Math.sqrt(u.s2 + tau2); const [lo, hi] = poisCI(u.O); u.lo = lo / u.E; u.hi = hi / u.E; });
       const posTxt = { 3: 'Above 99.8% limit', 2: 'Above 95% limit', 0: 'Within limits', '-2': 'Below 95% limit', '-3': 'Below 99.8% limit' };
-      const head = [byLab, 'Cases', `Observed “${pos}”, n (%)`, 'Expected (recalibrated)', 'Observed / expected', '95% limits of observed / expected', 'Position'];
-      const rowsT = U.map(u => [{ t: [String(u.name)], b: true }, { t: [String(u.n)] }, { t: [npc(u.O, 100 * u.O / u.n, u.n)] }, { t: [fmt(u.E, 1)] }, { t: [fmt(u.y, 2)] },
-        { t: [`${fmt(u.l2, 2)} to ${fmt(u.u2, 2)}`] }, { t: [posTxt[u.where]], b: u.where !== 0 }]);
+      const head = [byLab, 'Cases', `Observed “${pos}”, n (%)`, 'Expected (recalibrated)', 'Observed / expected (95% CI)', '95% limits of observed / expected', 'z', 'P value', 'Position'];
+      const rowsT = U.map(u => [{ t: [String(u.name)], b: true }, { t: [String(u.n)] }, { t: [npc(u.O, 100 * u.O / u.n, u.n)] }, { t: [fmt(u.E, 1)] }, { t: [`${fmt(u.y, 2)} (${fmt(u.lo, 2)} to ${fmt(u.hi, 2)})`] },
+        { t: [`${fmt(u.l2, 2)} to ${fmt(u.u2, 2)}`] }, { t: [fmt(u.z, 2)] }, { t: [fmtP(pz(u.z), alpha)] }, { t: [posTxt[u.where]], b: u.where !== 0 }]);
       // the smooth funnel: a unit of average risk with E expected events has n = E / p̄ patients
       const eMax = Math.max(...U.map(u => u.E)) * 1.1, eMin = Math.max(0.5, Math.min(...U.map(u => u.E)) * 0.7), gx = [];
       for (let k = 0; k <= 80; k++) gx.push(eMin * Math.pow(eMax / eMin, k / 80));
-      const curveB = (P, name, color) => ({ name, x: gx, y: gx.map(E => { const n = Math.max(1, Math.round(E / pbar)); return pbQ(new Array(n).fill(pbar), P) / E; }), color, dash: true, width: 3 });
+      const curveB = (P, name, color) => ({ name, x: gx, y: gx.map(E => { if (tau2 > 0) return Math.max(0, 1 + zq(P) * Math.sqrt((1 - pbar) / E + tau2)); const n = Math.max(1, Math.round(E / pbar)); return pbQ(new Array(n).fill(pbar), P) / E; }), color, dash: true, width: 3 });
       const series = [{ name: 'Observed = expected (1)', x: [gx[0], gx[gx.length - 1]], y: [1, 1], color: '#555', width: 3 }, curveB(0.975, '95% limits', '#E67E22'), curveB(0.025, '', '#E67E22'),
         curveB(0.999, '99.8% limits', '#C0392B'), curveB(0.001, '', '#C0392B'),
         ...U.map((u, k) => ({ name: k ? '' : `Own 95% limits (each ${byLab.toLowerCase()}'s case mix)`, x: [u.E, u.E], y: [u.l2, u.u2], color: '#E67E22', width: 6, alpha: 0.35 })),
-        ...U.map(u => ({ x: [u.E], y: [u.y], points: true, line: true, size: 9, color: u.where > 0 ? '#C0392B' : u.where < 0 ? '#1E8449' : '#2E4A7D', label: String(u.name).replace(new RegExp('^' + byLab.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*', 'i'), '') }))];
+        ...U.map(u => ({ x: [u.E], y: [u.y], points: true, line: true, size: 9, color: u.where > 0 ? '#C0392B' : u.where < 0 ? '#1E8449' : '#2E4A7D', label: labelOf(u) }))];
       const yHi = Math.max(...U.map(u => u.y), ...series[3].y.slice(0, 1)) * 1.05;
       const grp = w => U.filter(u => w(u.where)).map(u => `${u.name} (observed / expected ${fmt(u.y, 2)}, ${u.O} of ${u.n})`), hi3 = grp(w => w === 3), hi2 = grp(w => w === 2), lo = grp(w => w < 0);
       const comment = `The funnel plot with Bernoulli limits compared observed with expected “${pos}” for ${U.length} ${byLab.toLowerCase()}s (${N} cases), each patient counted with their own predicted risk. `
@@ -2188,28 +2244,35 @@ const Analysis = (() => {
       return { kind: 'funnel', title: `Funnel plot of observed / expected ${lowerFirst(lab)} (“${pos}”) by ${byLab.toLowerCase()}, Bernoulli limits`, head, rows: rowsT,
         footnote: [`Each patient is a Bernoulli trial with their own expected risk (${riskTxt}); risks recalibrated to this series (overall observed / expected = ${fmt(cal, 2)}), so the centre line is 1`,
           `a ${byLab.toLowerCase()}'s limits come from the exact distribution of the number of events given their own patients' risks (Poisson-binomial, interpolated), so they reflect case mix as well as volume`,
-          'the funnel lines are drawn for a unit of average risk and the vertical bars show each unit\'s own 95% limits; a point outside the limits is a signal to look at the cases, not a verdict'].join('; ') + '.',
+          'the funnel lines are drawn for a unit of average risk and the vertical bars show each unit\'s own 95% limits; a point outside the limits is a signal to look at the cases, not a verdict',
+          `z = (observed / expected − 1) / its standard error under the null${tau2 > 0 ? ' plus τ²' : ''}; 95% CI of observed / expected: exact Poisson`, odTxt(phi, tau2)].filter(Boolean).join('; ') + '.',
         comment, figures: [{ sig: true, caption: `Funnel plot of observed / expected “${pos}” by ${byLab.toLowerCase()} against expected events, with 95% and 99.8% Bernoulli (Poisson-binomial) limits`,
-          spec: { type: 'xy', xLabel: `Expected “${pos}” (per ${byLab.toLowerCase()})`, yLabel: 'Observed / expected', xmin: 0, ymin: 0, ymax: yHi, legend: true, series } }], meta: {} };
+          spec: { type: 'xy', xLabel: `Expected “${pos}” (per ${byLab.toLowerCase()})`, yLabel: 'Observed / expected', xmin: 0, ymin: 0, ymax: yHi, legend: true, series } },
+          ...(a.cater ? [caterFig(U, 1, 'Observed = expected (1)', 'Observed / expected (95% CI)', 'observed / expected')] : [])], meta: {} };
     }
     const Ps = [0.001, 0.025, 0.975, 0.999];
+    const s2f = n => bin ? c0 * (1 - c0) / n : sdW * sdW / n, uy = L => { const n = L.length, O = L.reduce((t, c) => t + c.v, 0), E = ex ? L.reduce((t, c) => t + c.e, 0) : NaN;
+      return ex ? (bin ? (E > 0 ? Math.min(1, O / (E * cal) * c0) : NaN) : S.mean(L.map(resid)) + c0) : O / n; };
+    let phi = NaN, tau2 = 0;
+    if (a.od) { ({ phi, tau2 } = odEst([...units.values()].map(L => ({ y: uy(L), s2: s2f(L.length) })), c0));
+      if (tau2 > 0) lim = (n, P) => { const v = c0 + zq(P) * Math.sqrt(s2f(n) + tau2); return bin ? Math.max(0, Math.min(1, v)) : v; }; }
     const out = [...units.entries()].map(([name, L]) => { const n = L.length, O = L.reduce((t, c) => t + c.v, 0), E = ex ? L.reduce((t, c) => t + c.e, 0) : NaN;
       const y = ex ? (bin ? (E > 0 ? Math.min(1, O / (E * cal) * c0) : NaN) : S.mean(L.map(resid)) + c0) : O / n, [l3, l2, u2, u3] = Ps.map(P => lim(n, P));
       const where = y > u3 ? 3 : y > u2 ? 2 : y < l3 ? -3 : y < l2 ? -2 : 0; return { name, n, O, E, y, L, where };
     }).sort((x, y) => String(x.name).localeCompare(String(y.name), undefined, { numeric: true }));
     const posTxt = { 3: 'Above 99.8% limit', 2: 'Above 95% limit', 0: 'Within limits', '-2': 'Below 95% limit', '-3': 'Below 99.8% limit' };
-    const head = [byLab, 'Cases', bin ? `Observed “${pos}”, n (%)` : `Observed, ${meanSdName()}`, ...(ex ? [bin ? 'Expected, n (%)' : 'Expected, mean', bin ? 'Risk-adjusted rate (%)' : 'Risk-adjusted mean'] : []), ...(ex && bin ? ['Observed / expected'] : []), '95% limits', 'Position'];
+    const head = [byLab, 'Cases', bin ? `Observed “${pos}”, n (%)` : `Observed, ${meanSdName()}`, ...(ex ? [bin ? 'Expected, n (%)' : 'Expected, mean', bin ? 'Risk-adjusted rate (%)' : 'Risk-adjusted mean'] : []), ...(ex && bin ? ['Observed / expected'] : []), '95% limits', ...(a.od ? ['z', 'P value'] : []), 'Position'];
     const rowsT = out.map(u => { const [l3, l2, u2, u3] = Ps.map(P => lim(u.n, P));
       return [{ t: [String(u.name)], b: true }, { t: [String(u.n)] }, { t: [bin ? npc(u.O, 100 * u.O / u.n, u.n) : msd(S.mean(u.L.map(c => c.v)), S.sd(u.L.map(c => c.v)), d)] },
         ...(ex ? [{ t: [bin ? `${fmt(u.E, 1)} (${fmt(100 * u.E / u.n, 1)}%)` : fmt(u.E / u.n, d)] }, { t: [fmt(sc * u.y, bin ? 1 : d)] }] : []), ...(ex && bin ? [{ t: [u.E > 0 ? fmt(u.O / u.E, 2) : '—'] }] : []),
-        { t: [`${fmt(sc * l2, bin ? 1 : d)} to ${fmt(sc * u2, bin ? 1 : d)}`] }, { t: [posTxt[u.where]], b: u.where !== 0 }]; });
+        { t: [`${fmt(sc * l2, bin ? 1 : d)} to ${fmt(sc * u2, bin ? 1 : d)}`] }, ...(a.od ? (z => [{ t: [fmt(z, 2)] }, { t: [fmtP(pz(z), alpha)] }])((u.y - c0) / Math.sqrt(s2f(u.n) + tau2)) : []), { t: [posTxt[u.where]], b: u.where !== 0 }]; });
     // the funnel: limits over a grid of case numbers, one labelled point per unit
     const nMax = Math.max(...out.map(u => u.n)) * 1.08, nMin = Math.max(1, Math.min(...out.map(u => u.n)) * 0.8), grid = [];
     for (let k = 0; k <= 80; k++) grid.push(Math.max(1, Math.round(nMin * Math.pow(nMax / nMin, k / 80)))); const gx = [...new Set(grid)];
     const curve = (P, name, color, dash) => ({ name, x: gx, y: gx.map(n => sc * lim(n, P)), color, dash, width: 3 });
     const series = [{ name: `Overall (${fmt(sc * c0, bin ? 1 : d)}${bin ? '%' : ''})`, x: [gx[0], gx[gx.length - 1]], y: [sc * c0, sc * c0], color: '#555', width: 3 },
       curve(0.975, '95% limits', '#E67E22', true), curve(0.025, '', '#E67E22', true), curve(0.999, '99.8% limits', '#C0392B', true), curve(0.001, '', '#C0392B', true),
-      ...out.map(u => ({ x: [u.n], y: [sc * u.y], points: true, line: true, size: 9, color: u.where > 0 ? '#C0392B' : u.where < 0 ? '#1E8449' : '#2E4A7D', label: String(u.name).replace(new RegExp('^' + byLab.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*', 'i'), '') }))];
+      ...out.map(u => ({ x: [u.n], y: [sc * u.y], points: true, line: true, size: 9, color: u.where > 0 ? '#C0392B' : u.where < 0 ? '#1E8449' : '#2E4A7D', label: labelOf(u) }))];
     const yLo = Math.min(...out.map(u => sc * u.y), sc * lim(Math.round(nMin), 0.001)), yHi = Math.max(...out.map(u => sc * u.y), sc * lim(Math.round(nMin), 0.999));
     const what = bin ? `${ex ? 'risk-adjusted ' : ''}rate of ${lowerFirst(lab)} (“${pos}”)` : `${ex ? 'risk-adjusted ' : ''}${lowerFirst(lab)}`;
     const grp = w => out.filter(u => w(u.where)).map(u => `${u.name} (${fmt(sc * u.y, bin ? 1 : d)}${bin ? '%' : ''}, ${u.n} cases)`);
@@ -2223,10 +2286,13 @@ const Analysis = (() => {
     return { kind: 'funnel', title: `Funnel plot of the ${what} by ${byLab.toLowerCase()}`, head, rows: rowsT,
       footnote: [`Centre line: the overall ${bin ? 'rate' : 'mean'} of all ${N} cases; control limits at about 2 (95%) and 3 (99.8%) standard deviations, ${bin ? 'exact binomial with interpolation (Spiegelhalter)' : 'overall mean ± z × within-unit SD / √cases'}`,
         ex ? `${riskTxt}; ${bin ? `risk-adjusted rate = observed / expected × overall rate (indirect standardisation), with the expected counts recalibrated to this series (overall observed / expected = ${fmt(cal, 2)}); the observed / expected column is against the uncalibrated risks` : 'risk-adjusted mean = overall mean + mean of (observed − expected)'}` : 'not adjusted for case mix',
-        'a point outside the limits is unlikely to be chance alone; it is a signal to look at the cases, not a verdict'].join('; ') + '.',
+        'a point outside the limits is unlikely to be chance alone; it is a signal to look at the cases, not a verdict', odTxt(phi, tau2), a.cater ? `caterpillar plot: 95% CI ${bin ? (ex ? 'exact Poisson on the observed count' : 'Wilson') : 'mean ± 1.96 SD / √cases'}` : ''].filter(Boolean).join('; ') + '.',
       comment, figures: [{ sig: true, caption: `Funnel plot of the ${what} by ${byLab.toLowerCase()}, with 95% and 99.8% control limits`,
         spec: { type: 'xy', xLabel: `Number of cases (per ${byLab.toLowerCase()})`, yLabel: bin ? `${ex ? 'Risk-adjusted rate' : 'Rate'} of ${lowerFirst(lab)} (%)` : `${ex ? 'Risk-adjusted ' : ''}${lowerFirst(lab)}`,
-          xmin: 0, ymin: Math.max(bin ? 0 : -Infinity, yLo - 0.05 * (yHi - yLo)), ymax: yHi + 0.05 * (yHi - yLo), legend: true, series } }], meta: {} };
+          xmin: 0, ymin: Math.max(bin ? 0 : -Infinity, yLo - 0.05 * (yHi - yLo)), ymax: yHi + 0.05 * (yHi - yLo), legend: true, series } },
+        ...(a.cater ? [caterFig(out.map(u => { let lo, hi; if (bin && !ex) [lo, hi] = wilson(u.O, u.n); else if (bin) [lo, hi] = poisCI(u.O).map(o => Math.min(1, o / (u.E * cal) * c0));
+          else { const sd = S.sd(u.L.map(resid)) || 0; lo = u.y - 1.959964 * sd / Math.sqrt(u.n); hi = u.y + 1.959964 * sd / Math.sqrt(u.n); }
+          return { name: u.name, y: sc * u.y, lo: sc * lo, hi: sc * hi, where: u.where }; }), sc * c0, `Overall (${fmt(sc * c0, bin ? 1 : d)}${bin ? '%' : ''})`, bin ? `${ex ? 'Risk-adjusted rate' : 'Rate'} of ${lowerFirst(lab)} (%, 95% CI)` : `${lab} (95% CI)`, what)] : [])], meta: {} };
   }
   // difference-in-differences: two study groups before and after, regression with the group × period interaction
   function didSection(a, cfg, rows, alpha, d, used, G) {
@@ -5094,7 +5160,7 @@ const Analysis = (() => {
       finegray: 'Competing-risks regression used the Fine-Gray subdistribution hazards model.', rmst: 'Restricted mean survival times (the area under the Kaplan-Meier curve up to a fixed time) were compared between the groups; landmark analyses followed the patients still event-free at the landmark time.',
       phcheck: 'The proportional hazards assumption was checked with the Grambsch-Therneau test of scaled Schoenfeld residuals and log(−log) survival plots; discrimination with Harrell\'s C-index.', subgroups: 'Treatment effects in subgroups were compared with a test of interaction (Cochran Q) and I².',
       kalpha: "Inter-rater reliability was assessed with Krippendorff's alpha and Gwet's AC1, with bootstrap confidence intervals.", calib: 'Model performance was assessed by discrimination (C-statistic), the Brier score, calibration-in-the-large, the calibration slope and a calibration plot with a LOWESS smoother.',
-      multilevel: 'Clustering of patients was handled with multilevel (random-intercept) regression models.', racusum_monitor: 'Outcomes were monitored over consecutive cases with a risk-adjusted cumulative sum (CUSUM) of observed minus expected events, the expected risk of each case coming from its predicted risk; a Steiner log-likelihood CUSUM signalled runs of worse- or better-than-expected results.', racusum: 'Learning curves were analysed by the risk-adjusted cumulative sum method: the cumulative sum of observed minus expected outcomes over consecutive cases, with the expected outcome of each case from its risk factors; the turning point divided the learning and mastery phases, which were compared after allowing for case risk.', funnel: 'Outcomes of each surgeon were compared on a funnel plot against the number of cases, with 95% and 99.8% control limits around the overall value (exact binomial limits for rates).', funnelbern: 'Outcomes of each surgeon were compared on a funnel plot of observed to expected events against expected events, with 95% and 99.8% limits from the exact distribution of events given each patient\'s predicted risk (Poisson-binomial).', vlad: 'Performance against the expected risk was shown as a variable life-adjusted display (VLAD), the cumulative sum of expected minus observed events.', cusum: 'Learning curves were analysed by the cumulative sum (CUSUM) method over consecutive cases; the case at the peak of the curve (the turning point) divided the learning and mastery phases, which were compared.', its: 'Interrupted time series were analysed by segmented regression with Newey-West standard errors.', did: 'Differences-in-differences were estimated by regression with a group × period interaction.',
+      multilevel: 'Clustering of patients was handled with multilevel (random-intercept) regression models.', ewma: 'A risk-adjusted exponentially weighted moving average (EWMA) of observed and expected outcomes, with limits at three standard deviations, showed recent performance.', racusum_monitor: 'Outcomes were monitored over consecutive cases with a risk-adjusted cumulative sum (CUSUM) of observed minus expected events, the expected risk of each case coming from its predicted risk; a Steiner log-likelihood CUSUM signalled runs of worse- or better-than-expected results.', racusum: 'Learning curves were analysed by the risk-adjusted cumulative sum method: the cumulative sum of observed minus expected outcomes over consecutive cases, with the expected outcome of each case from its risk factors; the turning point divided the learning and mastery phases, which were compared after allowing for case risk.', funnel: 'Outcomes of each surgeon were compared on a funnel plot against the number of cases, with 95% and 99.8% control limits around the overall value (exact binomial limits for rates).', funnelbern: 'Outcomes of each surgeon were compared on a funnel plot of observed to expected events against expected events, with 95% and 99.8% limits from the exact distribution of events given each patient\'s predicted risk (Poisson-binomial).', vlad: 'Performance against the expected risk was shown as a variable life-adjusted display (VLAD), the cumulative sum of expected minus observed events.', cusum: 'Learning curves were analysed by the cumulative sum (CUSUM) method over consecutive cases; the case at the peak of the curve (the turning point) divided the learning and mastery phases, which were compared.', its: 'Interrupted time series were analysed by segmented regression with Newey-West standard errors.', did: 'Differences-in-differences were estimated by regression with a group × period interaction.',
       ipwsurv: 'Baseline differences in survival analyses were balanced by inverse probability of treatment weighting (stabilised weights from a propensity score), with weighted Kaplan-Meier curves and a weighted Cox model with robust standard errors.',
       iv: 'An instrumental variable analysis used two-stage least squares, with the first-stage F statistic for instrument strength and the Durbin-Wu-Hausman test for endogeneity.', lca: 'Latent class analysis of the binary items compared models with one to four classes by the Bayesian information criterion.',
       kmeans: 'Cluster analysis used k-means on standardised variables, with the number of clusters chosen by the silhouette width.', efa: 'Exploratory factor analysis used principal axis factoring, with the number of factors from parallel analysis, after checking the KMO measure and Bartlett\'s test.',
