@@ -1,0 +1,23 @@
+name: UI check
+on:
+  push:
+    paths: ['src/**', 'tests/**', '.github/workflows/ui-check.yml']
+  pull_request:
+  workflow_dispatch:
+jobs:
+  ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build the app from src/
+        run: python3 src/build.py
+      - name: Install Playwright and Chromium
+        run: |
+          npm i --no-save playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - name: Browser checks (menus, layout at 6 widths, all example reports and the Word report unchanged)
+        run: node tests/ui-check.js
