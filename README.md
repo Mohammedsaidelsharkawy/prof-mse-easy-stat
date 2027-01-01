@@ -250,6 +250,13 @@ This writes `Prof_MSE_Easy_Stat.html` at the repository root.
 
 ## Newest additions
 
+- **CUSUM chart for ICU admission per hospital** in the 12-hospital cardiac example: a risk-adjusted (Steiner) monitoring CUSUM fitted from age, LVEF, urgency, redo and diabetes, restarting after each signal, with dates and a VLAD of ICU admissions avoided.
+  - Hospital 11 signals **6 times** (every 40 or so cases from May 2022): its ICU policy really differs.
+  - Hospitals 04 (higher) and 02, 05, 10 (lower) give one or two signals each: the smaller policy differences that the overdispersion funnel treats as normal variation.
+  - CUSUM and EWMA captions now name the outcome (for example "Risk-adjusted CUSUM (Steiner) of ICU admission (“Yes”)") instead of only “Yes”.
+  - With restart on, the Steiner caption says that a dot marks each signal.
+  - With more than six units, the Steiner and VLAD charts give flagged units distinct strong colours, with no grey or look-alike blues.
+
 - **Funnel plot for ICU admission per hospital** in the 12-hospital cardiac example. It has a new ICU_admission column: after surgery, patients go either to ICU or to a fast-track recovery unit, driven by case mix *and* each hospital's policy. Three funnels show the steps:
   1. **Crude rates:** Hospitals 11 and 12 alarm, and four more are outside the 95% limits.
   2. **Adjusted for case mix** (Bernoulli limits, caterpillar plot): Hospital 12's high rate is explained by its emergencies. But 7 of 12 hospitals are still outside, far more than chance: overdispersion from policy differences.

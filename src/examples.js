@@ -506,6 +506,7 @@ const Examples = (() => {
         { type: 'funnel', outcome: 'ICU_admission', positive: 'Yes', by: 'Hospital' },
         { type: 'funnel', outcome: 'ICU_admission', positive: 'Yes', by: 'Hospital', predictors: ['Age_years', 'LVEF', 'Urgency', 'Redo_surgery', 'Diabetes'], limits: 'bernoulli', cater: true },
         { type: 'funnel', outcome: 'ICU_admission', positive: 'Yes', by: 'Hospital', predictors: ['Age_years', 'LVEF', 'Urgency', 'Redo_surgery', 'Diabetes'], limits: 'bernoulli', od: true },
+        { type: 'cusum', outcome: 'ICU_admission', positive: 'Yes', second: 'Op_date', by: 'Hospital', predictors: ['Age_years', 'LVEF', 'Urgency', 'Redo_surgery', 'Diabetes'], mode: 'monitor', reset: true, dates: true, curveFig: false },
         { type: 'funnel', outcome: 'Hospital_stay_days', by: 'Hospital', log: true },
         { type: 'funnel', outcome: 'Hospital_stay_days', by: 'Hospital', log: true, predictors: ['Age_years', 'LVEF', 'Urgency', 'Redo_surgery', 'Diabetes'], cater: true },
         { type: 'cusum', outcome: 'Hospital_stay_days', second: 'Op_date', by: 'Hospital', predictors: ['Age_years', 'LVEF', 'Urgency', 'Redo_surgery', 'Diabetes'], log: true, wins: '99', mode: 'monitor', tab: true, hN: '7', dates: true, curveFig: false, vlad: true, ewma: '0.05', ewL: '3.5' },

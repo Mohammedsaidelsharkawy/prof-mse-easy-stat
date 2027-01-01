@@ -2133,29 +2133,29 @@ const Analysis = (() => {
       // more than six surgeons: only those who signal keep a colour, the others are drawn in grey behind them
       const many = raAll.length > 6, sig = r => r.worse !== null || r.better2 !== null; let ci = 0, greyNamed = false;
       [...raAll.filter(r => many && !sig(r)), ...raAll.filter(r => !many || sig(r))].forEach(r => { const xs = r.up.map((_, j) => j + 1), grey = many && !sig(r), k = grey ? 0 : ci++;
-        const look = grey ? { color: '#C3C8D1', width: 3 } : { pi: k, width: 4 }, name = grey ? (greyNamed ? '' : `Other ${byLab.toLowerCase()}s (no signal)`) : r.name; if (grey) greyNamed = true;
+        const look = grey ? { color: '#C3C8D1', width: 3 } : many ? { color: ['#2E4A7D', '#C0392B', '#E67E22', '#1E8449', '#8E44AD', '#16A085', '#B7950B', '#D35400'][k % 8], width: 4 } : { pi: k, width: 4 }, name = grey ? (greyNamed ? '' : `Other ${byLab.toLowerCase()}s (no signal)`) : r.name; if (grey) greyNamed = true;
         ser.push({ name, x: xs, y: r.up, ...look }, { x: xs, y: r.lo, ...look });
         r.sigW.forEach(c => ser.push({ x: [c], y: [r.up[c - 1]], points: true, size: 10, ...look }));
         r.sigB.forEach(c => ser.push({ x: [c], y: [r.lo[c - 1]], points: true, size: 10, ...look })); });
       ser.push({ name: `Decision limits (±${fmt(hR, 2)})`, x: [1, N], y: [hR, hR], dash: true, color: '#555' }, { x: [1, N], y: [-hR, -hR], dash: true, color: '#555' });
-      figs.push({ sig: true, caption: `Risk-adjusted CUSUM (Steiner) of “${pos}” by ${byLab.toLowerCase()}: above zero, worse than expected (odds ratio ${fmt(RA, 2)}); below zero, better than expected (odds ratio ${fmt(1 / RA, 2)}); a dot marks the first signal`,
+      figs.push({ sig: true, caption: `Risk-adjusted CUSUM (Steiner) of ${lowerFirst(lab)} (“${pos}”) by ${byLab.toLowerCase()}: above zero, worse than expected (odds ratio ${fmt(RA, 2)}); below zero, better than expected (odds ratio ${fmt(1 / RA, 2)}); a dot marks ${reset ? 'each signal, after which the sum restarts at zero' : 'the first signal'}`,
         spec: { type: 'xy', hline: 0, ymin: -1.3 * hR, ymax: 1.3 * hR, xLabel: `Case number (of each ${byLab.toLowerCase()})`, yLabel: 'Log-likelihood ratio CUSUM', legend: true, series: ser } }); }
-    const vW = bin ? `“${pos}”` : lowerFirst(lab), vRise = bin ? 'fewer than expected' : unitW === 'bed-days' ? 'shorter stays than expected' : 'lower than expected';
+    const vW = bin ? `${lowerFirst(lab)} (“${pos}”)` : lowerFirst(lab), vRise = bin ? 'fewer than expected' : unitW === 'bed-days' ? 'shorter stays than expected' : 'lower than expected';
     if (vladS.length === 1) figs.push({ sig: true, caption: `Variable life-adjusted display (VLAD) of ${vW}: cumulative expected − observed (rising = ${vRise})`,
-      spec: { type: 'xy', hline: 0, xLabel: 'Case number', yLabel: bin ? `“${pos}” avoided (expected − observed)` : `${unitW[0].toUpperCase() + unitW.slice(1)} saved (expected − observed)`, legend: false, series: vladS } });
+      spec: { type: 'xy', hline: 0, xLabel: 'Case number', yLabel: bin ? `${lab} (“${pos}”) avoided (expected − observed)` : `${unitW[0].toUpperCase() + unitW.slice(1)} saved (expected − observed)`, legend: false, series: vladS } });
     // VLAD of every surgeon: each line labelled at its end with a dot at its lowest point; with more than six, only the surgeons the Steiner chart flagged
     // (or, if none, the lowest and highest at the end) keep a colour
     if (vladS.length > 1) { const many = vladS.length > 6, last = r => r.y[r.y.length - 1];
       let hl = new Set(vladS.filter(r => vladSig.get(r))); if (many && !hl.size) { const srt = [...vladS].sort((x, y) => last(x) - last(y)); hl = new Set([srt[0], srt[srt.length - 1]]); }
       const ser = []; let ci = 0, greyNamed = false;
-      [...vladS.filter(r => many && !hl.has(r)), ...vladS.filter(r => !many || hl.has(r))].forEach(r => { const grey = many && !hl.has(r), look = grey ? { color: '#C3C8D1', width: 3 } : (many && !bin ? { color: ['#2E4A7D', '#C0392B', '#E67E22', '#1E8449', '#8E44AD', '#16A085', '#B7950B', '#D35400'][ci++ % 8], width: 4 } : { pi: ci++, width: 4 });
+      [...vladS.filter(r => many && !hl.has(r)), ...vladS.filter(r => !many || hl.has(r))].forEach(r => { const grey = many && !hl.has(r), look = grey ? { color: '#C3C8D1', width: 3 } : (many ? { color: ['#2E4A7D', '#C0392B', '#E67E22', '#1E8449', '#8E44AD', '#16A085', '#B7950B', '#D35400'][ci++ % 8], width: 4 } : { pi: ci++, width: 4 });
         const name = grey ? (greyNamed ? '' : `Other ${byLab.toLowerCase()}s`) : r.name; if (grey) greyNamed = true; const j = r.y.indexOf(Math.min(...r.y));
         ser.push({ name, x: r.x, y: r.y, ...look, ...(grey ? {} : { label: r.name.replace(new RegExp('^' + byLab.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*', 'i'), '') }) });
         if (!grey) ser.push({ x: [j + 1], y: [r.y[j]], points: true, size: 9, ...look }); });
       figs.push({ sig: true, caption: `Variable life-adjusted display (VLAD) of ${vW} by ${byLab.toLowerCase()}: cumulative expected − observed (rising = ${vRise}); a dot marks each ${byLab.toLowerCase()}'s lowest point`,
-        spec: { type: 'xy', hline: 0, xLabel: `Case number (of each ${byLab.toLowerCase()})`, yLabel: bin ? `“${pos}” avoided (expected − observed)` : `${unitW[0].toUpperCase() + unitW.slice(1)} saved (expected − observed)`, legend: true, series: ser } }); }
+        spec: { type: 'xy', hline: 0, xLabel: `Case number (of each ${byLab.toLowerCase()})`, yLabel: bin ? `${lab} (“${pos}”) avoided (expected − observed)` : `${unitW[0].toUpperCase() + unitW.slice(1)} saved (expected − observed)`, legend: true, series: ser } }); }
     if (raSeries && steinOn) { const N = raSeries.up.length, xs = raSeries.up.map((_, j) => j + 1);
-      figs.push({ sig: true, caption: `Risk-adjusted CUSUM (Steiner) of “${pos}”: worse than expected (odds ratio ${fmt(RA, 2)}) above zero, better than expected (odds ratio ${fmt(1 / RA, 2)}) below`,
+      figs.push({ sig: true, caption: `Risk-adjusted CUSUM (Steiner) of ${lowerFirst(lab)} (“${pos}”): worse than expected (odds ratio ${fmt(RA, 2)}) above zero, better than expected (odds ratio ${fmt(1 / RA, 2)}) below`,
         spec: { type: 'xy', hline: 0, ymin: -1.3 * hR, ymax: 1.3 * hR, xLabel: 'Case number', yLabel: 'Log-likelihood ratio CUSUM', series: [{ name: 'Worse than expected', x: xs, y: raSeries.up, color: '#C0392B' }, { name: 'Better than expected', x: xs, y: raSeries.lo, color: '#1E8449' },
           { name: `Decision limit (±${fmt(hR, 2)})`, x: [1, N], y: [hR, hR], dash: true, color: '#555' }, { x: [1, N], y: [-hR, -hR], dash: true, color: '#555' },
           ...(reset ? [...raSeries.sigW.map(c => ({ x: [c], y: [raSeries.up[c - 1]], points: true, size: 10, color: '#C0392B' })), ...raSeries.sigB.map(c => ({ x: [c], y: [raSeries.lo[c - 1]], points: true, size: 10, color: '#1E8449' }))] : [])] } }); }
@@ -2167,14 +2167,14 @@ const Analysis = (() => {
         [r.acc, r.unacc].forEach(c => { if (c !== null) ser.push({ x: [c], y: [r.bl[c - 1]], points: true, size: 10, ...look }); }); });
       const lo = Math.min(-1.5 * hL, ...bAll.flatMap(r => r.bl)), hi = Math.max(1.3 * hU, ...bAll.flatMap(r => r.bl));
       ser.push({ name: `Unacceptable limit (+${fmt(hU, 2)})`, x: [1, N], y: [hU, hU], dash: true, color: '#C0392B' }, { name: `Acceptable limit (−${fmt(hL, 2)})`, x: [1, N], y: [-hL, -hL], dash: true, color: '#1E8449' });
-      figs.push({ sig: true, caption: `Bernoulli CUSUM of “${pos}” by ${byLab.toLowerCase()} (acceptable ${fmt(100 * p0, 1)}%, unacceptable ${fmt(100 * p1, 1)}%); a dot marks where each reached the acceptable rate or signalled the unacceptable rate`,
+      figs.push({ sig: true, caption: `Bernoulli CUSUM of ${lowerFirst(lab)} (“${pos}”) by ${byLab.toLowerCase()} (acceptable ${fmt(100 * p0, 1)}%, unacceptable ${fmt(100 * p1, 1)}%); a dot marks where each reached the acceptable rate or signalled the unacceptable rate`,
         spec: { type: 'xy', hline: 0, ymin: lo, ymax: hi, xLabel: `Case number (of each ${byLab.toLowerCase()})`, yLabel: 'Bernoulli CUSUM', legend: true, series: ser } }); }
     if (bern && bernOn) { const N = Math.max(...series.map(x => x.x.length)); let b = 0; const big = [...sets.values()].length === 1 ? [...sets.values()][0].map(c => c.v) : null;
-      if (big) figs.push({ sig: true, caption: `Bernoulli CUSUM of “${pos}” with decision limits (acceptable ${fmt(100 * p0, 1)}%, unacceptable ${fmt(100 * p1, 1)}%)`,
+      if (big) figs.push({ sig: true, caption: `Bernoulli CUSUM of ${lowerFirst(lab)} (“${pos}”) with decision limits (acceptable ${fmt(100 * p0, 1)}%, unacceptable ${fmt(100 * p1, 1)}%)`,
         spec: { type: 'xy', hline: 0, ymin: -1.5 * hL, xLabel: 'Case number', yLabel: 'Bernoulli CUSUM', series: [{ name: 'CUSUM', x: big.map((_, j) => j + 1), y: big.map(x => (b += x ? 1 - sB : -sB)) },
           { name: `Unacceptable limit (+${fmt(hU, 2)})`, x: [1, N], y: [hU, hU], dash: true, color: '#C0392B' }, { name: `Acceptable limit (−${fmt(hL, 2)})`, x: [1, N], y: [-hL, -hL], dash: true, color: '#1E8449' }] } }); }
     if (ewAll.length === 1) { const r = ewAll[0], xs = r.ob.map((_, j) => j + 1);
-      figs.push({ sig: true, caption: `Risk-adjusted EWMA of “${pos}” (λ = ${fmt(parseFloat(a.ewma), 3)}): observed against expected rate, with limits at expected ± 3 SD`,
+      figs.push({ sig: true, caption: `Risk-adjusted EWMA of ${lowerFirst(lab)} (“${pos}”) (λ = ${fmt(parseFloat(a.ewma), 3)}): observed against expected rate, with limits at expected ± 3 SD`,
         spec: { type: 'xy', xLabel: 'Case number', yLabel: `Rate of “${pos}” (%), exponentially weighted`, ymin: 0, legend: true, series: [{ name: 'Observed (EWMA)', x: xs, y: r.ob, color: '#2E4A7D', width: 4 },
           { name: 'Expected (EWMA)', x: xs, y: r.exv, color: '#555', width: 3 }, { name: 'Upper limit (+3 SD)', x: xs, y: r.up, color: '#C0392B', dash: true, width: 3 }, { name: 'Lower limit (−3 SD)', x: xs, y: r.lw, color: '#1E8449', dash: true, width: 3 },
           ...(r.ewSig !== null ? [{ x: [r.ewSig], y: [r.ob[r.ewSig - 1]], points: true, size: 10, color: '#C0392B' }] : [])] } }); }
@@ -2189,7 +2189,7 @@ const Analysis = (() => {
         [r.enU, r.enL].filter(j => j !== null).forEach(j => ser.push({ x: [j], y: [r.y[j - 1]], points: true, size: 9, color: col })); });
       figs.push({ sig: true, caption: `${ex ? 'Risk-adjusted ' : ''}EWMA of ${lg ? 'log ' : ''}${lowerFirst(lab)}${one ? '' : ` by ${byLab.toLowerCase()}`} (λ = ${fmt(lamN, 3)}), with ±${fmt(Lw, 1)} SD limits${lg ? ' (shown back-transformed)' : ''}; a dot marks the first case beyond a limit`,
         spec: { type: 'xy', xLabel: one ? 'Case number' : `Case number (of each ${byLab.toLowerCase()})`, yLabel: yName, legend: true, series: ser } }); }
-    if (ewAll.length > 1) figs.push({ sig: true, caption: `Risk-adjusted EWMA of “${pos}” by ${byLab.toLowerCase()}: observed minus expected rate (λ = ${fmt(parseFloat(a.ewma), 3)}); a dot marks the first case above the upper limit`,
+    if (ewAll.length > 1) figs.push({ sig: true, caption: `Risk-adjusted EWMA of ${lowerFirst(lab)} (“${pos}”) by ${byLab.toLowerCase()}: observed minus expected rate (λ = ${fmt(parseFloat(a.ewma), 3)}); a dot marks the first case above the upper limit`,
       spec: { type: 'xy', hline: 0, xLabel: `Case number (of each ${byLab.toLowerCase()})`, yLabel: `Observed − expected “${pos}” (% points)`, legend: true,
         series: (() => { const many = ewAll.length > 6; let gi = 0, fi = 0;
           return ewAll.flatMap(r => { const quiet = many && r.ewSig === null, c = quiet ? { color: '#C3C8D1' } : { color: ['#2E4A7D', '#C0392B', '#E67E22', '#1E8449', '#8E44AD', '#16A085', '#B7950B', '#D35400'][fi++ % 8] }, nm = quiet ? (gi++ ? '' : `No signal (${ewAll.filter(q => q.ewSig === null).length} ${byLab.toLowerCase()}s)`) : r.name;
