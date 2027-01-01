@@ -250,6 +250,12 @@ This writes `Prof_MSE_Easy_Stat.html` at the repository root.
 
 ## Newest additions
 
+- **Funnel plot for ICU admission per hospital** in the 12-hospital cardiac example. It has a new ICU_admission column: after surgery, patients go either to ICU or to a fast-track recovery unit, driven by case mix *and* each hospital's policy. Three funnels show the steps:
+  1. **Crude rates:** Hospitals 11 and 12 alarm, and four more are outside the 95% limits.
+  2. **Adjusted for case mix** (Bernoulli limits, caterpillar plot): Hospital 12's high rate is explained by its emergencies. But 7 of 12 hospitals are still outside, far more than chance: overdispersion from policy differences.
+  3. **Allowing for overdispersion:** only Hospital 11 remains (observed / expected 1.48), the hospital whose ICU policy really differs.
+  - The Bernoulli funnel's caption and x-axis now name the outcome (for example "Expected ICU admission (“Yes”)") instead of only “Yes”.
+
 - **EWMA chart for length of stay per hospital** (CUSUM → a numeric outcome → **EWMA chart: λ**, optional **limits L**, default 3 SD). An exponentially weighted moving average of observed − expected (or of the value against the target or the overall mean), with exact time-varying limits ±L·σ·√(λ/(2−λ)·(1−(1−λ)^2t)). It signals both ways, with the case and date of the first crossing.
   - On the log scale it reads as a running **observed / expected stay ratio** (1.20 = 20% longer than expected), or as a geometric mean when there is no risk adjustment.
   - With more than six hospitals, those that never cross a limit are grey.

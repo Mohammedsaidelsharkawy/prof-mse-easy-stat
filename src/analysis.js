@@ -2312,8 +2312,8 @@ const Analysis = (() => {
           `a ${byLab.toLowerCase()}'s limits come from the exact distribution of the number of events given their own patients' risks (Poisson-binomial, interpolated), so they reflect case mix as well as volume`,
           'the funnel lines are drawn for a unit of average risk and the vertical bars show each unit\'s own 95% limits; a point outside the limits is a signal to look at the cases, not a verdict',
           `z = (observed / expected − 1) / its standard error under the null${tau2 > 0 ? ' plus τ²' : ''}; 95% CI of observed / expected: exact Poisson`, odTxt(phi, tau2)].filter(Boolean).join('; ') + '.',
-        comment, figures: [{ sig: true, caption: `Funnel plot of observed / expected “${pos}” by ${byLab.toLowerCase()} against expected events, with 95% and 99.8% Bernoulli (Poisson-binomial) limits`,
-          spec: { type: 'xy', xLabel: `Expected “${pos}” (per ${byLab.toLowerCase()})`, yLabel: 'Observed / expected', xmin: 0, ymin: 0, ymax: yHi, legend: true, series } },
+        comment, figures: [{ sig: true, caption: `Funnel plot of observed / expected ${lowerFirst(lab)} (“${pos}”) by ${byLab.toLowerCase()} against expected events, with 95% and 99.8% Bernoulli (Poisson-binomial) limits`,
+          spec: { type: 'xy', xLabel: `Expected ${lowerFirst(lab)} (“${pos}”, per ${byLab.toLowerCase()})`, yLabel: 'Observed / expected', xmin: 0, ymin: 0, ymax: yHi, legend: true, series } },
           ...(a.cater ? [caterFig(U, 1, 'Observed = expected (1)', 'Observed / expected (95% CI)', 'observed / expected')] : [])], meta: {} };
     }
     const Ps = [0.001, 0.025, 0.975, 0.999];

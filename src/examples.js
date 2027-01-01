@@ -496,13 +496,16 @@ const Examples = (() => {
     },
     {
       id: 'cardiac-multicentre-funnel', name: 'Multicentre audit — cardiac surgery in 12 hospitals (funnel outliers)', noGroups: true,
-      description: 'Three years of adult cardiac surgery in 12 hospitals (3,810 operations), each patient with a predicted in-hospital mortality. One hospital is truly worse than expected, one is borderline, one is better, and one looks bad on crude rates only because it takes most of the emergencies. Hospital stay also differs: one hospital starts keeping patients longer in mid-2023 and one discharges sooner throughout. Good for funnel plots with Bernoulli limits, a length-of-stay funnel on the log scale, a caterpillar plot, overdispersion, and risk-adjusted CUSUM and EWMA monitoring per hospital.',
+      description: 'Three years of adult cardiac surgery in 12 hospitals (3,810 operations), each patient with a predicted in-hospital mortality. One hospital is truly worse than expected, one is borderline, one is better, and one looks bad on crude rates only because it takes most of the emergencies. ICU admission (the rest go to a fast-track unit) varies with each hospital’s policy as well as case mix. Hospital stay also differs: one hospital starts keeping patients longer in mid-2023 and one discharges sooner throughout. Good for funnel plots with Bernoulli limits, a length-of-stay funnel on the log scale, a caterpillar plot, overdispersion, and risk-adjusted CUSUM and EWMA monitoring per hospital.',
       title: 'Risk-adjusted comparison of in-hospital mortality after cardiac surgery across 12 hospitals: funnel plots and CUSUM monitoring',
       options: { figNotes: true },
       levels: { LVEF: ['Good', 'Moderate', 'Poor'], Urgency: ['Elective', 'Urgent', 'Emergency'] },
       advanced: [{ type: 'funnel', outcome: 'Postoperative_death', positive: 'Yes', by: 'Hospital' },
         { type: 'funnel', outcome: 'Postoperative_death', positive: 'Yes', by: 'Hospital', riskCol: 'Predicted_mortality_pct', limits: 'bernoulli', cater: true },
         { type: 'funnel', outcome: 'Postoperative_death', positive: 'Yes', by: 'Hospital', riskCol: 'Predicted_mortality_pct', limits: 'bernoulli', od: true, labels: 'outliers' },
+        { type: 'funnel', outcome: 'ICU_admission', positive: 'Yes', by: 'Hospital' },
+        { type: 'funnel', outcome: 'ICU_admission', positive: 'Yes', by: 'Hospital', predictors: ['Age_years', 'LVEF', 'Urgency', 'Redo_surgery', 'Diabetes'], limits: 'bernoulli', cater: true },
+        { type: 'funnel', outcome: 'ICU_admission', positive: 'Yes', by: 'Hospital', predictors: ['Age_years', 'LVEF', 'Urgency', 'Redo_surgery', 'Diabetes'], limits: 'bernoulli', od: true },
         { type: 'funnel', outcome: 'Hospital_stay_days', by: 'Hospital', log: true },
         { type: 'funnel', outcome: 'Hospital_stay_days', by: 'Hospital', log: true, predictors: ['Age_years', 'LVEF', 'Urgency', 'Redo_surgery', 'Diabetes'], cater: true },
         { type: 'cusum', outcome: 'Hospital_stay_days', second: 'Op_date', by: 'Hospital', predictors: ['Age_years', 'LVEF', 'Urgency', 'Redo_surgery', 'Diabetes'], log: true, wins: '99', mode: 'monitor', tab: true, hN: '7', dates: true, curveFig: false, vlad: true, ewma: '0.05', ewL: '3.5' },
@@ -524,7 +527,11 @@ const Examples = (() => {
             Hospital_stay_days: Math.max(3, Math.round(Math.exp(R.n(Math.log((7 + 0.06 * (age - 66) + 4 * (urg === 'Emergency') + 2 * (lv === 'Poor')) * losF), 0.35)))) });
         } });
         out.sort((x, y) => x.t - y.t);
-        return out.map((r, i) => { const { t, ...rest } = r; return { Patient_ID: i + 1, Op_date: new Date(t).toISOString().slice(0, 10), ...rest }; });
+        // ICU admission after surgery (the others recover in a fast-track unit): case mix plus each hospital's own policy, from a separate stream so the other columns stay as they were
+        const R2 = rng(5160), POL = [0.2, -0.3, 0.1, 0.5, -0.1, 0, 0.2, 0.3, -0.2, 0.1, 1.3, 0.1];
+        return out.map((r, i) => { const { t, Stroke, Hospital_stay_days, ...rest } = r, hi = +r.Hospital.slice(-2) - 1;
+          const lp = -0.9 + 0.03 * (r.Age_years - 66) + [0, 0.5, 1.2][['Good', 'Moderate', 'Poor'].indexOf(r.LVEF)] + [0, 0.9, 2.6][['Elective', 'Urgent', 'Emergency'].indexOf(r.Urgency)] + 0.8 * (r.Redo_surgery === 'Yes') + 0.2 * (r.Diabetes === 'Yes') + POL[hi];
+          return { Patient_ID: i + 1, Op_date: new Date(t).toISOString().slice(0, 10), ...rest, ICU_admission: R2.yes(1 / (1 + Math.exp(-lp))), Stroke, Hospital_stay_days }; });
       }
     }
   ];
